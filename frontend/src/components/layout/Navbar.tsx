@@ -1,19 +1,20 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { 
-  Briefcase, 
-  UserCheck, 
-  ShieldAlert, 
-  LogOut, 
-  ChevronDown, 
-  Bookmark, 
-  LayoutDashboard, 
-  Kanban, 
-  Calendar, 
-  FileText, 
-  Building2, 
+import {
+  Briefcase,
+  UserCheck,
+  ShieldAlert,
+  LogOut,
+  ChevronDown,
+  Bookmark,
+  LayoutDashboard,
+  Kanban,
+  Calendar,
+  FileText,
+  Building2,
   ExternalLink,
-  Users 
+  Users
 } from 'lucide-react';
 import { UserRole } from '../../types';
 
@@ -42,35 +43,32 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setCurrentTab }) => 
           <div className="inline-flex rounded-md bg-slate-800 p-0.5 border border-slate-700">
             <button
               onClick={() => { setActivePortal('PUBLIC'); setCurrentTab('home'); }}
-              className={`px-2.5 py-1 rounded transition-all font-medium flex items-center gap-1.5 ${
-                activePortal === 'PUBLIC' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:text-white'
-              }`}
+              className={`px-2.5 py-1 rounded transition-all font-medium flex items-center gap-1.5 ${activePortal === 'PUBLIC' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:text-white'
+                }`}
             >
               <ExternalLink className="w-3.5 h-3.5" />
               1. Public Website
             </button>
             <button
-              onClick={() => { 
+              onClick={() => {
                 if (currentRole !== 'ROLE_CANDIDATE') loginAs('ROLE_CANDIDATE');
-                setActivePortal('CANDIDATE'); 
-                setCurrentTab('candidate-dashboard'); 
+                setActivePortal('CANDIDATE');
+                setCurrentTab('candidate-dashboard');
               }}
-              className={`px-2.5 py-1 rounded transition-all font-medium flex items-center gap-1.5 ${
-                activePortal === 'CANDIDATE' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:text-white'
-              }`}
+              className={`px-2.5 py-1 rounded transition-all font-medium flex items-center gap-1.5 ${activePortal === 'CANDIDATE' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:text-white'
+                }`}
             >
               <UserCheck className="w-3.5 h-3.5" />
               2. Candidate Portal
             </button>
             <button
-              onClick={() => { 
+              onClick={() => {
                 if (currentRole === 'ROLE_CANDIDATE') loginAs('ROLE_HR_MANAGER');
-                setActivePortal('ADMIN'); 
-                setCurrentTab('admin-dashboard'); 
+                setActivePortal('ADMIN');
+                setCurrentTab('admin-dashboard');
               }}
-              className={`px-2.5 py-1 rounded transition-all font-medium flex items-center gap-1.5 ${
-                activePortal === 'ADMIN' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:text-white'
-              }`}
+              className={`px-2.5 py-1 rounded transition-all font-medium flex items-center gap-1.5 ${activePortal === 'ADMIN' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-300 hover:text-white'
+                }`}
             >
               <ShieldAlert className="w-3.5 h-3.5" />
               3. Admin / ATS Portal
@@ -96,56 +94,55 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setCurrentTab }) => 
           </button>
 
           <div className="relative">
-          <div className="flex items-center gap-2">
-            <span className="text-slate-400 hidden sm:inline">Thử nghiệm vai trò:</span>
-            <button
-              onClick={() => setShowRoleMenu(!showRoleMenu)}
-              className="bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700/60 text-indigo-200 px-3 py-1 rounded flex items-center gap-2 font-medium"
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              <span>{currentUser ? currentUser.fullName : 'Chưa đăng nhập'}</span>
-              <ChevronDown className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {showRoleMenu && (
-            <div className="absolute right-0 mt-2 w-72 bg-white text-slate-800 rounded-lg shadow-xl border border-slate-200 py-1.5 z-50">
-              <div className="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-100">
-                Chuyển đổi Role để trải nghiệm
-              </div>
-              {rolesList.map(item => (
-                <button
-                  key={item.role}
-                  onClick={() => {
-                    loginAs(item.role);
-                    setShowRoleMenu(false);
-                    if (item.role === 'ROLE_CANDIDATE') {
-                      setCurrentTab('candidate-dashboard');
-                    } else {
-                      setCurrentTab('admin-dashboard');
-                    }
-                  }}
-                  className={`w-full text-left px-3 py-2 text-xs flex flex-col hover:bg-slate-50 transition-colors ${
-                    currentRole === item.role ? 'bg-indigo-50 text-indigo-700 font-semibold' : ''
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span>{item.label}</span>
-                    {currentRole === item.role && <span className="text-[10px] bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded">Đang chọn</span>}
-                  </div>
-                  <span className="text-[11px] text-slate-500 font-normal">{item.desc}</span>
-                </button>
-              ))}
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400 hidden sm:inline">Thử nghiệm vai trò:</span>
+              <button
+                onClick={() => setShowRoleMenu(!showRoleMenu)}
+                className="bg-indigo-950/80 hover:bg-indigo-900 border border-indigo-700/60 text-indigo-200 px-3 py-1 rounded flex items-center gap-2 font-medium"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>{currentUser ? currentUser.fullName : 'Chưa đăng nhập'}</span>
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
             </div>
-          )}
+
+            {showRoleMenu && (
+              <div className="absolute right-0 mt-2 w-72 bg-white text-slate-800 rounded-lg shadow-xl border border-slate-200 py-1.5 z-50">
+                <div className="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                  Chuyển đổi Role để trải nghiệm
+                </div>
+                {rolesList.map(item => (
+                  <button
+                    key={item.role}
+                    onClick={() => {
+                      loginAs(item.role);
+                      setShowRoleMenu(false);
+                      if (item.role === 'ROLE_CANDIDATE') {
+                        setCurrentTab('candidate-dashboard');
+                      } else {
+                        setCurrentTab('admin-dashboard');
+                      }
+                    }}
+                    className={`w-full text-left px-3 py-2 text-xs flex flex-col hover:bg-slate-50 transition-colors ${currentRole === item.role ? 'bg-indigo-50 text-indigo-700 font-semibold' : ''
+                      }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span>{item.label}</span>
+                      {currentRole === item.role && <span className="text-[10px] bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded">Đang chọn</span>}
+                    </div>
+                    <span className="text-[11px] text-slate-500 font-normal">{item.desc}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
-    </div>
 
       {/* Main Navbar */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Brand Logo */}
-        <div 
+        <div
           onClick={() => {
             if (activePortal === 'PUBLIC') setCurrentTab('home');
             else if (activePortal === 'CANDIDATE') setCurrentTab('candidate-dashboard');
@@ -159,10 +156,9 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setCurrentTab }) => 
           <div>
             <div className="font-bold text-lg text-slate-900 leading-tight tracking-tight flex items-center gap-2">
               RECRUIT<span className="text-indigo-600">PRO</span>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wide ${
-                activePortal === 'ADMIN' ? 'bg-rose-100 text-rose-700' :
+              <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wide ${activePortal === 'ADMIN' ? 'bg-rose-100 text-rose-700' :
                 activePortal === 'CANDIDATE' ? 'bg-emerald-100 text-emerald-700' : 'bg-indigo-100 text-indigo-700'
-              }`}>
+                }`}>
                 {activePortal}
               </span>
             </div>
@@ -210,13 +206,6 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setCurrentTab }) => 
               >
                 <FileText className="w-4 h-4" />
                 Hồ sơ đã nộp & Tracking
-              </button>
-              <button
-                onClick={() => setCurrentTab('candidate-profile')}
-                className={`px-3.5 py-2 rounded-lg transition-colors flex items-center gap-1.5 ${currentTab === 'candidate-profile' ? 'text-indigo-600 bg-indigo-50 font-semibold' : 'hover:text-slate-900 hover:bg-slate-100'}`}
-              >
-                <UserCheck className="w-4 h-4" />
-                Hồ sơ & CV của tôi
               </button>
               <button
                 onClick={() => setCurrentTab('candidate-interviews')}
@@ -287,21 +276,25 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setCurrentTab }) => 
         <div className="flex items-center gap-3">
           {currentUser ? (
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2.5">
+              <Link
+                to={currentUser.role === 'ROLE_CANDIDATE' ? '/candidate/profile' : '/admin/profile'}
+                title="Nhấn để xem hồ sơ cá nhân của tôi (Profile Me)"
+                className="flex items-center gap-2.5 hover:opacity-85 transition-all cursor-pointer group"
+              >
                 <img
                   src={currentUser.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100'}
                   alt={currentUser.fullName}
-                  className="w-9 h-9 rounded-full object-cover border-2 border-indigo-200"
+                  className="w-9 h-9 rounded-full object-cover border-2 border-indigo-200 group-hover:border-indigo-400 transition-colors"
                 />
                 <div className="hidden sm:block text-left">
-                  <div className="text-xs font-bold text-slate-800 leading-none">{currentUser.fullName}</div>
+                  <div className="text-xs font-bold text-slate-800 leading-none group-hover:text-indigo-600 transition-colors">{currentUser.fullName}</div>
                   <div className="text-[10px] text-slate-500 mt-1 uppercase tracking-wider font-semibold">
                     {typeof currentUser.role === 'string'
                       ? currentUser.role.replace('ROLE_', '').replace(/_/g, ' ')
                       : (currentUser.role as any)?.name?.replace('ROLE_', '').replace(/_/g, ' ') || 'USER'}
                   </div>
                 </div>
-              </div>
+              </Link>
               <button
                 onClick={logout}
                 title="Đăng xuất"

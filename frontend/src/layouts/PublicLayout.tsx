@@ -34,8 +34,7 @@ export const PublicLayout: React.FC<{ onApplyClick?: (job: any) => void }> = ({ 
               to={appConfig.routes.public.home}
               end
               className={({ isActive }) =>
-                `px-3.5 py-2 rounded-lg transition-colors ${
-                  isActive ? 'text-indigo-600 bg-indigo-50 font-semibold' : 'hover:text-slate-900 hover:bg-slate-100'
+                `px-3.5 py-2 rounded-lg transition-colors ${isActive ? 'text-indigo-600 bg-indigo-50 font-semibold' : 'hover:text-slate-900 hover:bg-slate-100'
                 }`
               }
             >
@@ -44,8 +43,7 @@ export const PublicLayout: React.FC<{ onApplyClick?: (job: any) => void }> = ({ 
             <NavLink
               to={appConfig.routes.public.jobs}
               className={({ isActive }) =>
-                `px-3.5 py-2 rounded-lg transition-colors ${
-                  isActive ? 'text-indigo-600 bg-indigo-50 font-semibold' : 'hover:text-slate-900 hover:bg-slate-100'
+                `px-3.5 py-2 rounded-lg transition-colors ${isActive ? 'text-indigo-600 bg-indigo-50 font-semibold' : 'hover:text-slate-900 hover:bg-slate-100'
                 }`
               }
             >
@@ -54,8 +52,7 @@ export const PublicLayout: React.FC<{ onApplyClick?: (job: any) => void }> = ({ 
             <NavLink
               to={appConfig.routes.public.culture}
               className={({ isActive }) =>
-                `px-3.5 py-2 rounded-lg transition-colors ${
-                  isActive ? 'text-indigo-600 bg-indigo-50 font-semibold' : 'hover:text-slate-900 hover:bg-slate-100'
+                `px-3.5 py-2 rounded-lg transition-colors ${isActive ? 'text-indigo-600 bg-indigo-50 font-semibold' : 'hover:text-slate-900 hover:bg-slate-100'
                 }`
               }
             >
@@ -85,12 +82,16 @@ export const PublicLayout: React.FC<{ onApplyClick?: (job: any) => void }> = ({ 
                   </Link>
                 )}
 
-                <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-                  <div className="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs">
+                <Link
+                  to={currentUser.role === 'ROLE_CANDIDATE' ? '/candidate/profile' : '/admin/profile'}
+                  title="Nhấn để xem hồ sơ cá nhân của tôi (Profile Me)"
+                  className="flex items-center gap-2 pl-2 border-l border-slate-200 hover:opacity-80 transition-all cursor-pointer group"
+                >
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-600 text-white flex items-center justify-center font-bold text-xs group-hover:ring-2 group-hover:ring-indigo-400 transition-all">
                     {currentUser.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'U'}
                   </div>
                   <div className="hidden lg:block text-left text-xs">
-                    <p className="font-semibold text-slate-800 leading-tight">{currentUser.fullName}</p>
+                    <p className="font-semibold text-slate-800 leading-tight group-hover:text-indigo-600 transition-colors">{currentUser.fullName}</p>
                     <p className="text-[10px] text-slate-500 capitalize">
                       {(() => {
                         const r = typeof currentUser.role === 'string' ? currentUser.role : (currentUser.role as any)?.name;
@@ -98,17 +99,17 @@ export const PublicLayout: React.FC<{ onApplyClick?: (job: any) => void }> = ({ 
                       })()}
                     </p>
                   </div>
-                  <button
-                    onClick={() => {
-                      logout();
-                      navigate('/');
-                    }}
-                    title="Đăng xuất"
-                    className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors ml-1"
-                  >
-                    <LogOut className="w-4 h-4" />
-                  </button>
-                </div>
+                </Link>
+                <button
+                  onClick={() => {
+                    logout();
+                    navigate('/');
+                  }}
+                  title="Đăng xuất"
+                  className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors ml-1"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
               </div>
             ) : (
               <div className="flex items-center gap-2">

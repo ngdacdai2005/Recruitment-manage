@@ -83,4 +83,22 @@ export const authApi = {
   getCurrentUser: async (): Promise<User> => {
     return request<User>('/auth/me');
   },
+
+  getProfile: async (): Promise<any> => {
+    return request<any>('/auth/me');
+  },
+
+  updateProfile: async (data: { fullName?: string; phone?: string; avatarUrl?: string }): Promise<any> => {
+    return request<any>('/auth/me', {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  changePassword: async (oldPassword: string, newPassword: string): Promise<void> => {
+    return request<void>('/auth/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ oldPassword, newPassword }),
+    });
+  },
 };

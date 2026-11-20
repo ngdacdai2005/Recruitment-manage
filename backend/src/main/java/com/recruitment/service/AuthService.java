@@ -10,6 +10,7 @@ import com.recruitment.entity.Role;
 import com.recruitment.entity.User;
 import com.recruitment.exception.AppException;
 import com.recruitment.repository.CandidateRepository;
+import com.recruitment.repository.EmployeeRepository;
 import com.recruitment.repository.RoleRepository;
 import com.recruitment.repository.UserRepository;
 import com.recruitment.security.*;
@@ -48,6 +49,7 @@ public class AuthService {
     private final JwtTokenService jwtTokenService;
     private final TokenStateService tokenStateService;
     private final EmailService emailService;
+    private final EmployeeRepository employeeRepository;
 
     /**
      * POST /login: Kiểm tra password -> revoke session cũ -> tạo Access + Refresh Token
@@ -274,5 +276,98 @@ public class AuthService {
                 .email(request.getEmail())
                 .password(request.getPassword())
                 .build(), response);
+    }
+
+    /**
+     * Lấy thông tin chi tiết của người dùng đang đăng nhập (bao gồm cả hồ sơ nhân sự công ty nếu có)
+     */
+    public java.util.Map<String, Object> getProfile(Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException("Người dùng không tồn tại", HttpStatus.NOT_FOUND));
+
+        java.util.Map<String, Object> data = new java.util.HashMap<>();
+        data.put("id", user.getId());
+        data.put("email", user.getEmail());
+        data.put("fullName", user.getFullName());
+        data.put("phone", user.getPhone() != null ? user.getPhone() : "");
+        data.put("avatarUrl", user.getAvatarUrl() != null ? user.getAvatarUrl() : "");
+        data.put("role", user.getRole() != null ? user.getRole().getName() : "ROLE_CANDIDATE");
+        data.put("roleDescription", user.getRole() != null ? user.getRole().getDescription() : "");
+        data.put("isActive", user.getIsActive() != null ? user.getIsActive() : true);
+        data.put("createdAt", user.getCreatedAt() != null ? user.getCreatedAt().toString() : "");
+
+        // Nếu là nhân sự/nhân viên công ty (Employee), đính kèm thêm thông tin hồ sơ nhân sự
+        employeeRepository.findByUserId(userId).ifPresent(emp -> {
+            java.util.Map<String, Object> empData = new java.util.HashMap<>();
+            empData.put("id", emp.getId());
+            empData.put("employeeCode", emp.getEmployeeCode());
+            empData.put("shortName", emp.getShortName());
+            empData.put("phone", emp.getPhone());
+            empData.put("dob", emp.getDob() != null ? emp.getDob().toString() : "");
+            empData.put("gender", emp.getGender() != null ? emp.getGender().name() : "");
+            empData.put("address", emp.getAddress());
+            empData.put("department", emp.getDepartment() != null ? emp.getDepartment().getName() : "");
+            empData.put("departmentCode", emp.getDepartment() != null ? emp.getDepartment().getCode() : "");
+            empData.put("position", emp.getPosition() != null ? emp.getPosition().getName() : "");
+            empData.put("contractType", emp.getContractType() != null ? emp.getContractType().name() : "");
+            empData.put("joinDate", emp.getJoinDate() != null ? emp.getJoinDate().toString() : "");
+            empData.put("bankAccount", emp.getBankAccount());
+            empData.put("bankName", emp.getBankName());
+            empData.put("cccd", emp.getCccd());
+            empData.put("status", emp.getStatus());
+            data.put("employeeInfo", empData);
+        });
+
+        return data;
+    }
+
+    /**
+     * Cập nhật thông tin cá nhân của người dùng
+     */
+    @Transactional
+    public java.util.Map<String, Object> updateProfile(Long userId, String fullName, String phone, String avatarUrl) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException("Người dùng không tồn tại", HttpStatus.NOT_FOUND));
+
+        if (fullName != null && !fullName.trim().isEmpty()) {
+            user.setFullName(fullName.trim());
+        }
+        if (phone != null) {
+            user.setPhone(phone.trim());
+        }
+        if (avatarUrl != null) {
+            user.setAvatarUrl(avatarUrl.trim());
+        }
+
+        userRepository.save(user);
+
+        // Đồng bộ cập nhật số điện thoại và avatar sang hồ sơ Employee nếu có
+        employeeRepository.findByUserId(userId).ifPresent(emp -> {
+            if (phone != null && !phone.trim().isEmpty()) emp.setPhone(phone.trim());
+            if (avatarUrl != null && !avatarUrl.trim().isEmpty()) emp.setAvatar(avatarUrl.trim());
+            employeeRepository.save(emp);
+        });
+
+        return getProfile(userId);
+    }
+
+    /**
+     * Đổi mật khẩu cho người dùng đang đăng nhập
+     */
+    @Transactional
+    public void changePassword(Long userId, String oldPassword, String newPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AppException("Người dùng không tồn tại", HttpStatus.NOT_FOUND));
+
+        if (!passwordEncoder.matches(oldPassword, user.getPasswordHash())) {
+            throw new AppException("Mật khẩu hiện tại không chính xác", HttpStatus.BAD_REQUEST);
+        }
+        if (newPassword == null || newPassword.length() < 6) {
+            throw new AppException("Mật khẩu mới phải có ít nhất 6 ký tự", HttpStatus.BAD_REQUEST);
+        }
+
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        user.setTokenVersion(user.getTokenVersion() != null ? user.getTokenVersion() + 1 : 1);
+        userRepository.save(user);
     }
 }

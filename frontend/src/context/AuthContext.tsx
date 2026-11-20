@@ -9,6 +9,7 @@ interface AuthContextType {
   isBackendOnline: boolean;
   isLoading: boolean;
   setActivePortal: (portal: 'PUBLIC' | 'CANDIDATE' | 'ADMIN') => void;
+  setCurrentUser: React.Dispatch<React.SetStateAction<User | null>>;
   loginAs: (role: UserRole) => Promise<void> | void;
   login: (email: string, pass: string) => Promise<User | null>;
   register: (data: RegisterRequest) => Promise<User>;
@@ -47,9 +48,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setCurrentUser(me);
             setActivePortal(me.role === 'ROLE_CANDIDATE' ? 'CANDIDATE' : 'ADMIN');
           }
-        } catch {
-          removeToken();
-          setCurrentUser(null);
+        } catch (err: any) {
+          if (err?.status === 401 || err?.response?.status === 401) {
+            removeToken();
+            setCurrentUser(null);
+          } else {
+            console.warn('Backend tạm thời không phản hồi phiên xác thực:', err);
+          }
         }
       }
       setIsLoading(false);
@@ -68,7 +73,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setSavedJobIds(saved.map(item => item.job?.id || (item as any).jobId).filter(Boolean));
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     } else if (!currentUser) {
       setSavedJobIds([]);
     }
@@ -76,10 +81,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const loginAs = async (role: UserRole) => {
     const roleEmailMap: Record<string, string> = {
+      ROLE_ADMIN: 'admin@recruitment.com',
       ROLE_SUPER_ADMIN: 'admin@recruitment.com',
-      ROLE_HR_MANAGER: 'hr.manager@recruitment.com',
-      ROLE_RECRUITER: 'recruiter@recruitment.com',
-      ROLE_INTERVIEWER: 'techlead@recruitment.com',
+      ROLE_HR: 'hr@recruitment.com',
+      ROLE_HR_MANAGER: 'hr@recruitment.com',
+      ROLE_LEADER: 'leader@recruitment.com',
+      ROLE_INTERVIEWER: 'leader@recruitment.com',
       ROLE_CANDIDATE: 'candidate@example.com',
     };
 
@@ -132,7 +139,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
-    authApi.logout().catch(() => {});
+    authApi.logout().catch(() => { });
     removeToken();
     setCurrentUser(null);
     setSavedJobIds([]);
@@ -170,6 +177,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isBackendOnline,
       isLoading,
       setActivePortal,
+      setCurrentUser,
       loginAs,
       login,
       register,

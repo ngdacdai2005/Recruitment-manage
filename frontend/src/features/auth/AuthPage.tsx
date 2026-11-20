@@ -37,6 +37,15 @@ export const AuthPage: React.FC = () => {
     setSearchParams({ mode: newMode });
   };
 
+  if (!isLoading && currentUser) {
+    return (
+      <div className="min-h-[50vh] flex flex-col items-center justify-center p-8 space-y-3">
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-600"></div>
+        <p className="text-xs text-slate-500 font-medium">Bạn đã đăng nhập hệ thống. Đang chuyển hướng...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="auth-page-container flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 shadow-xl p-8 space-y-5">

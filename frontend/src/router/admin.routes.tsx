@@ -1,5 +1,5 @@
 import React from 'react';
-import { RouteObject } from 'react-router-dom';
+import { RouteObject, Navigate } from 'react-router-dom';
 import { AdminLayout } from '../layouts/AdminLayout';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { JobsPage } from '../features/jobs/JobsPage';
@@ -8,7 +8,7 @@ import { InterviewsPage } from '../features/interviews/InterviewsPage';
 import { EmployeesPage } from '../features/employees/EmployeesPage';
 import { DepartmentsPage } from '../features/departments/DepartmentsPage';
 import { ApplicationsPage } from '../features/applications/ApplicationsPage';
-import { UsersPage } from '../features/users/UsersPage';
+import { UserProfilePage } from '../features/profile/UserProfilePage';
 import { ProtectedRoute } from './guards/ProtectedRoute';
 
 export const adminRoutes: RouteObject[] = [
@@ -130,15 +130,12 @@ export const adminRoutes: RouteObject[] = [
         ),
       },
       {
+        path: 'profile',
+        element: <UserProfilePage />,
+      },
+      {
         path: 'users',
-        element: (
-          <ProtectedRoute
-            allowedRoles={['ROLE_ADMIN', 'ROLE_SUPER_ADMIN']}
-            moduleName="Hệ thống & Phân quyền IAM"
-          >
-            <UsersPage />
-          </ProtectedRoute>
-        ),
+        element: <Navigate to="/admin/profile" replace />,
       },
     ],
   },

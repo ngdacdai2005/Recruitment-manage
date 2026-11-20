@@ -125,20 +125,6 @@ export const APP_MODULES: AppModule[] = [
     groupLabel: 'Quản trị Nhân sự (HRM)',
     allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_DEPARTMENT_HEAD'],
   },
-
-  // ==========================================
-  // NHÓM 3: HỆ THỐNG & BẢO MẬT (System & IAM)
-  // ==========================================
-  {
-    key: 'users',
-    path: '/admin/users',
-    label: 'Tài khoản & Phân quyền',
-    description: 'Quản lý tài khoản đăng nhập, phiên xác thực JWT và vai trò RBAC',
-    icon: 'ShieldAlert',
-    group: 'SYSTEM',
-    groupLabel: 'Hệ thống & Bảo mật',
-    allowedRoles: ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN'],
-  },
 ];
 
 export const getModulesByRole = (role?: UserRole | null): AppModule[] => {

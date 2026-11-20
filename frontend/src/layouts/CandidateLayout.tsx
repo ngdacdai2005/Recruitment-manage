@@ -61,17 +61,6 @@ export const CandidateLayout: React.FC = () => {
               Hồ sơ đã nộp & Tracking
             </NavLink>
             <NavLink
-              to={appConfig.routes.candidate.profile}
-              className={({ isActive }) =>
-                `px-3 py-2 rounded-lg transition-colors flex items-center gap-1.5 ${
-                  isActive ? 'text-indigo-600 bg-indigo-50 font-semibold' : 'hover:text-slate-900 hover:bg-slate-100'
-                }`
-              }
-            >
-              <UserCheck className="w-4 h-4" />
-              Hồ sơ & CV của tôi
-            </NavLink>
-            <NavLink
               to={appConfig.routes.candidate.interviews}
               className={({ isActive }) =>
                 `px-3 py-2 rounded-lg transition-colors flex items-center gap-1.5 ${
@@ -102,13 +91,19 @@ export const CandidateLayout: React.FC = () => {
             </Link>
 
             <div className="flex items-center gap-2 pl-3 border-l border-slate-200">
-              <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs">
-                {currentUser?.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'U'}
-              </div>
-              <div className="hidden sm:block text-left text-xs">
-                <p className="font-semibold text-slate-800 leading-tight">{currentUser?.fullName || 'Ứng viên'}</p>
-                <p className="text-[10px] text-slate-500 font-medium">{currentUser?.email || ''}</p>
-              </div>
+              <Link
+                to="/candidate/profile"
+                title="Nhấn để xem và chỉnh sửa hồ sơ ứng viên"
+                className="flex items-center gap-2 hover:opacity-90 transition-all cursor-pointer group"
+              >
+                <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs group-hover:ring-2 group-hover:ring-emerald-400 transition-all">
+                  {currentUser?.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'U'}
+                </div>
+                <div className="hidden sm:block text-left text-xs">
+                  <p className="font-semibold text-slate-800 leading-tight group-hover:text-emerald-700 transition-colors">{currentUser?.fullName || 'Ứng viên'}</p>
+                  <p className="text-[10px] text-slate-500 font-medium">{currentUser?.email || ''}</p>
+                </div>
+              </Link>
 
               <button
                 onClick={() => {

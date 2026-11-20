@@ -84,17 +84,46 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    @Operation(summary = "Lấy thông tin tài khoản đang đăng nhập")
+    @Operation(summary = "Lấy thông tin tài khoản đang đăng nhập kèm hồ sơ nhân sự (nếu có)")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getCurrentUser(@AuthenticationPrincipal CustomUserDetails userDetails) {
         if (userDetails == null) {
             return ResponseEntity.status(401).body(ApiResponse.error("Chưa xác thực"));
         }
-        String role = userDetails.getAuthorities().iterator().next().getAuthority();
-        return ResponseEntity.ok(ApiResponse.ok(Map.of(
-                "id", userDetails.getId(),
-                "email", userDetails.getUsername(),
-                "fullName", userDetails.getFullName(),
-                "role", role
-        )));
+        return ResponseEntity.ok(ApiResponse.ok(authService.getProfile(userDetails.getId())));
+    }
+
+    @PutMapping("/me")
+    @Operation(summary = "Cập nhật thông tin cá nhân của tài khoản đang đăng nhập")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateProfile(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestBody Map<String, String> request
+    ) {
+        if (userDetails == null) {
+            return ResponseEntity.status(401).body(ApiResponse.error("Chưa xác thực"));
+        }
+        Map<String, Object> updated = authService.updateProfile(
+                userDetails.getId(),
+                request.get("fullName"),
+                request.get("phone"),
+                request.get("avatarUrl")
+        );
+        return ResponseEntity.ok(ApiResponse.ok("Cập nhật thông tin thành công", updated));
+    }
+
+    @PostMapping("/change-password")
+    @Operation(summary = "Đổi mật khẩu cho người dùng đang đăng nhập")
+    public ResponseEntity<ApiResponse<Void>> changePassword(
+            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @RequestBody Map<String, String> request
+    ) {
+        if (userDetails == null) {
+            return ResponseEntity.status(401).body(ApiResponse.error("Chưa xác thực"));
+        }
+        authService.changePassword(
+                userDetails.getId(),
+                request.get("oldPassword"),
+                request.get("newPassword")
+        );
+        return ResponseEntity.ok(ApiResponse.ok("Đổi mật khẩu thành công", null));
     }
 }

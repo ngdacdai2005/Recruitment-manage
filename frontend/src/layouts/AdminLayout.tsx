@@ -64,15 +64,23 @@ export const AdminLayout: React.FC = () => {
             </Link>
 
             <div className="flex items-center gap-2 pl-3 border-l border-slate-200">
-              <div className="w-8 h-8 rounded-full bg-rose-600 text-white flex items-center justify-center font-bold text-xs">
-                {currentUser?.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'A'}
-              </div>
-              <div className="hidden sm:block text-left text-xs">
-                <p className="font-semibold text-slate-800 leading-tight">{currentUser?.fullName || 'Quản trị viên'}</p>
-                <p className="text-[10px] text-slate-500 font-medium">
-                  {getRoleDisplayName(currentRole)}
-                </p>
-              </div>
+              <Link
+                to="/admin/profile"
+                title="Nhấn để xem và chỉnh sửa hồ sơ cá nhân của tôi (Profile Me)"
+                className="flex items-center gap-2 hover:opacity-85 transition-all cursor-pointer group"
+              >
+                <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-600 text-white flex items-center justify-center font-bold text-xs shadow-sm group-hover:ring-2 group-hover:ring-indigo-400 transition-all shrink-0">
+                  {currentUser?.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'A'}
+                </div>
+                <div className="hidden sm:block text-left text-xs">
+                  <p className="font-semibold text-slate-800 leading-tight group-hover:text-indigo-600 transition-colors">
+                    {currentUser?.fullName || 'Quản trị viên'}
+                  </p>
+                  <p className="text-[10px] text-slate-500 font-medium">
+                    {getRoleDisplayName(currentRole)}
+                  </p>
+                </div>
+              </Link>
 
               <button
                 onClick={() => {
@@ -97,10 +105,9 @@ export const AdminLayout: React.FC = () => {
                 key={mod.key}
                 to={mod.path}
                 className={({ isActive }) =>
-                  `px-3 py-1.5 rounded-xl whitespace-nowrap transition-all flex items-center gap-1.5 text-xs font-medium shrink-0 ${
-                    isActive
-                      ? 'bg-indigo-600 text-white font-semibold shadow-sm'
-                      : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                  `px-3 py-1.5 rounded-xl whitespace-nowrap transition-all flex items-center gap-1.5 text-xs font-medium shrink-0 ${isActive
+                    ? 'bg-indigo-600 text-white font-semibold shadow-sm'
+                    : 'text-slate-600 hover:bg-white hover:text-slate-900'
                   }`
                 }
               >
