@@ -14,6 +14,10 @@ const initialStats: DashboardStats = {
   totalHired: 0,
   statusBreakdown: {
     APPLIED: 0,
+    SENT_TO_LEADER: 0,
+    PENDING_SCHEDULE: 0,
+    INTERVIEW_SCHEDULED: 0,
+    INTERVIEW_PASSED: 0,
     SCREENING: 0,
     INTERVIEW: 0,
     ASSESSMENT: 0,

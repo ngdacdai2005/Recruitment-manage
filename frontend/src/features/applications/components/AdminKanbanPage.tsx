@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Kanban, 
   ChevronRight, 
@@ -14,11 +14,20 @@ import {
   XCircle, 
   Award, 
   HelpCircle,
-  Eye
+  Eye,
+  UserCheck,
+  Clock,
+  Sparkles,
+  ArrowRight,
+  ShieldCheck,
+  Check,
+  Send
 } from 'lucide-react';
 import { Application, ApplicationStatus, Job } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { ApplicationDetailDrawer } from './ApplicationDetailDrawer';
+import { applicationApi, Reviewer } from '@/api/applicationApi';
+import { Link } from 'react-router-dom';
 
 const formatDate = (val: any): string => {
   if (!val) return 'Gần đây';
@@ -34,36 +43,79 @@ const formatDate = (val: any): string => {
 interface AdminKanbanPageProps {
   applications: Application[];
   jobs?: Job[];
-  onUpdateStatus: (appId: number, toStatus: ApplicationStatus, reason?: string) => void;
+  onUpdateStatus: (appId: number, toStatus: ApplicationStatus, reason?: string) => Promise<void> | void;
+  onAssignLeader?: (appId: number, leaderId: number, note?: string) => Promise<void> | void;
+  onLeaderReview?: (appId: number, approved: boolean, note?: string) => Promise<void> | void;
 }
 
 export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
   applications,
   jobs = [],
-  onUpdateStatus
+  onUpdateStatus,
+  onAssignLeader,
+  onLeaderReview
 }) => {
-  const { currentUser } = useAuth();
+  const { currentUser, currentRole } = useAuth();
   const [selectedJobId, setSelectedJobId] = useState<number | 'ALL'>('ALL');
+  const [selectedLeaderFilter, setSelectedLeaderFilter] = useState<string>('ALL');
   const [selectedAppDetail, setSelectedAppDetail] = useState<Application | null>(null);
   
   // Rejection modal state
   const [rejectingApp, setRejectingApp] = useState<Application | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
+  
+  // Assign Leader modal state
+  const [assigningApp, setAssigningApp] = useState<Application | null>(null);
+  const [selectedLeaderId, setSelectedLeaderId] = useState<number | null>(null);
+  const [assignNote, setAssignNote] = useState('');
+  const [reviewers, setReviewers] = useState<Reviewer[]>([]);
+  const [loadingReviewers, setLoadingReviewers] = useState(false);
+
+  // Hire Confirmation modal state
+  const [hiringApp, setHiringApp] = useState<Application | null>(null);
+  const [hiredSuccessToast, setHiredSuccessToast] = useState<{ candidateName: string } | null>(null);
+
   const [businessError, setBusinessError] = useState<string | null>(null);
 
-  // Define Kanban columns
-  const columns: { id: ApplicationStatus; title: string; color: string; badgeBg: string }[] = [
-    { id: 'APPLIED', title: '1. Đã ứng tuyển', color: 'border-slate-300', badgeBg: 'bg-slate-100 text-slate-700' },
-    { id: 'SCREENING', title: '2. Sàng lọc CV', color: 'border-blue-300', badgeBg: 'bg-blue-50 text-blue-700' },
-    { id: 'INTERVIEW', title: '3. Phỏng vấn', color: 'border-amber-300', badgeBg: 'bg-amber-50 text-amber-700' },
-    { id: 'ASSESSMENT', title: '4. Đánh giá / Test', color: 'border-sky-300', badgeBg: 'bg-sky-50 text-sky-700' },
-    { id: 'OFFER', title: '5. Đề nghị (Offer)', color: 'border-purple-300', badgeBg: 'bg-purple-50 text-purple-700' },
-    { id: 'HIRED', title: '6. Tuyển thành công', color: 'border-emerald-400', badgeBg: 'bg-emerald-50 text-emerald-700' },
-    { id: 'REJECTED', title: '7. Từ chối hồ sơ', color: 'border-rose-300', badgeBg: 'bg-rose-50 text-rose-700' },
+  // Load Reviewers / Leaders for assignment
+  useEffect(() => {
+    setLoadingReviewers(true);
+    applicationApi.getReviewers()
+      .then(res => {
+        setReviewers(res || []);
+        if (res && res.length > 0) {
+          setSelectedLeaderId(res[0].id);
+        }
+      })
+      .catch(err => {
+        console.warn('Could not load reviewers:', err);
+        // Fallback default leader
+        setReviewers([
+          { id: 3, fullName: 'Phạm Công Nghệ (Tech Leader)', email: 'leader@recruitment.com' }
+        ]);
+        setSelectedLeaderId(3);
+      })
+      .finally(() => {
+        setLoadingReviewers(false);
+      });
+  }, []);
+
+  // 6 official Kanban columns representing the complete ATS lifecycle
+  const columns: { id: ApplicationStatus; title: string; color: string; badgeBg: string; description: string }[] = [
+    { id: 'APPLIED', title: '1. Đã ứng tuyển', color: 'border-slate-300', badgeBg: 'bg-slate-100 text-slate-700', description: 'Ứng viên nộp hồ sơ, HR duyệt sơ bộ' },
+    { id: 'SENT_TO_LEADER', title: '2. Leader đánh giá CV', color: 'border-amber-300', badgeBg: 'bg-amber-50 text-amber-700', description: 'Leader chuyên môn xem xét & duyệt CV' },
+    { id: 'PENDING_SCHEDULE', title: '3. Chờ lập lịch PV', color: 'border-blue-300', badgeBg: 'bg-blue-50 text-blue-700', description: 'CV đạt, chờ HR xếp lịch phỏng vấn' },
+    { id: 'INTERVIEW_SCHEDULED', title: '4. Chờ phỏng vấn', color: 'border-indigo-300', badgeBg: 'bg-indigo-50 text-indigo-700', description: 'Đã lên lịch, chờ tới ngày phỏng vấn' },
+    { id: 'INTERVIEW_PASSED', title: '5. Đạt PV / Chờ việc', color: 'border-purple-300', badgeBg: 'bg-purple-50 text-purple-700', description: 'Đạt phỏng vấn, chuẩn bị nhận việc' },
+    { id: 'HIRED', title: '6. Tuyển dụng thành công', color: 'border-emerald-400', badgeBg: 'bg-emerald-50 text-emerald-700', description: 'Đã nhận việc & Tự động tạo Hồ sơ nhân sự' },
+    { id: 'REJECTED', title: '7. Từ chối hồ sơ', color: 'border-rose-300', badgeBg: 'bg-rose-50 text-rose-700', description: 'Chưa phù hợp tiêu chí tuyển dụng' },
   ];
 
   const filteredApps = applications.filter(app => {
     if (selectedJobId !== 'ALL' && app.job?.id !== selectedJobId) return false;
+    if (selectedLeaderFilter === 'MY' && currentUser) {
+      return app.assignedLeader?.id === currentUser.id || app.assignedLeader?.email === currentUser.email;
+    }
     return true;
   });
 
@@ -84,9 +136,22 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
       return;
     }
 
-    // Rule: Cannot jump to HIRED without OFFER
-    if (targetStatus === 'HIRED' && app.currentStatus !== 'OFFER') {
-      setBusinessError('Quy tắc nghiệp vụ: Ứng viên bắt buộc phải trải qua giai đoạn gửi Offer trước khi chuyển sang Tuyển thành công (HIRED).');
+    // Rule: When moving from APPLIED to SENT_TO_LEADER, prompt for Leader assignment
+    if (app.currentStatus === 'APPLIED' && targetStatus === 'SENT_TO_LEADER') {
+      setAssigningApp(app);
+      setAssignNote('');
+      return;
+    }
+
+    // Rule: Cannot jump to HIRED without INTERVIEW_PASSED or OFFER
+    if (targetStatus === 'HIRED' && app.currentStatus !== 'INTERVIEW_PASSED' && app.currentStatus !== 'OFFER') {
+      setBusinessError('Quy tắc nghiệp vụ: Ứng viên bắt buộc phải trải qua giai đoạn Đạt phỏng vấn (INTERVIEW_PASSED) trước khi chuyển sang Tuyển thành công (HIRED).');
+      return;
+    }
+
+    // If moving to HIRED, show confirmation modal highlighting auto Employee creation
+    if (targetStatus === 'HIRED') {
+      setHiringApp(app);
       return;
     }
 
@@ -106,35 +171,111 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
     setRejectingApp(null);
   };
 
+  const handleConfirmAssignLeader = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!assigningApp || !selectedLeaderId) return;
+
+    if (onAssignLeader) {
+      await onAssignLeader(assigningApp.id, selectedLeaderId, assignNote);
+    } else {
+      await onUpdateStatus(assigningApp.id, 'SENT_TO_LEADER', assignNote);
+    }
+    setAssigningApp(null);
+  };
+
+  const handleConfirmHire = async () => {
+    if (!hiringApp) return;
+    const candidateName = hiringApp.candidate?.fullName || 'Ứng viên';
+    await onUpdateStatus(hiringApp.id, 'HIRED', 'Ứng viên nhận việc ngày đầu tiên. Tự động khởi tạo hồ sơ nhân sự.');
+    setHiringApp(null);
+    setHiredSuccessToast({ candidateName });
+    setTimeout(() => {
+      setHiredSuccessToast(null);
+    }, 8000);
+  };
+
   return (
-    <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    <div className="max-w-[1700px] mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Top Filter Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
             <Kanban className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="font-extrabold text-lg text-slate-900 leading-tight">Quy Trình Tuyển Dụng (Kanban Pipeline ATS)</h1>
-            <p className="text-xs text-slate-500">Quản lý và điều phối luồng ứng viên qua từng vòng tuyển dụng</p>
+            <h1 className="font-extrabold text-lg text-slate-900 leading-tight flex items-center gap-2">
+              <span>Quy Trình Tuyển Dụng (Kanban Pipeline ATS)</span>
+              <span className="text-[10px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full uppercase">
+                Enterprise ATS & HRM
+              </span>
+            </h1>
+            <p className="text-xs text-slate-500">Phân luồng thẩm định: HR Sơ lọc ➔ Leader duyệt CV ➔ Lập lịch PV ➔ Tuyển dụng & Tự động tạo Hồ sơ nhân sự</p>
           </div>
         </div>
 
-        {/* Filter by Job Post */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">Lọc theo vị trí:</span>
-          <select
-            value={selectedJobId}
-            onChange={(e) => setSelectedJobId(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
-            className="bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl px-3 py-2 font-medium focus:outline-none"
-          >
-            <option value="ALL">Tất cả vị trí tuyển dụng ({applications.length} hồ sơ)</option>
-            {(jobs.length > 0 ? jobs : Array.from(new Map(applications.filter(a => a?.job?.id).map(a => [a.job.id, a.job])).values())).map(j => (
-              <option key={j.id} value={j.id}>{j.title}</option>
-            ))}
-          </select>
+        {/* Filter Controls */}
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Filter by Job Post */}
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">Vị trí:</span>
+            <select
+              value={selectedJobId}
+              onChange={(e) => setSelectedJobId(e.target.value === 'ALL' ? 'ALL' : Number(e.target.value))}
+              className="bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl px-3 py-2 font-medium focus:outline-none"
+            >
+              <option value="ALL">Tất cả vị trí ({applications.length} hồ sơ)</option>
+              {(jobs.length > 0 ? jobs : Array.from(new Map(applications.filter(a => a?.job?.id).map(a => [a.job.id, a.job])).values())).map(j => (
+                <option key={j.id} value={j.id}>{j.title}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Leader Quick Filter */}
+          {(currentRole === 'ROLE_LEADER' || currentRole === 'ROLE_ADMIN') && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">Phân công:</span>
+              <select
+                value={selectedLeaderFilter}
+                onChange={(e) => setSelectedLeaderFilter(e.target.value)}
+                className="bg-slate-50 border border-slate-200 text-slate-800 text-xs rounded-xl px-3 py-2 font-medium focus:outline-none"
+              >
+                <option value="ALL">Tất cả hồ sơ</option>
+                <option value="MY">Chỉ hồ sơ tôi thẩm định</option>
+              </select>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* Success Celebration Toast when Hired */}
+      {hiredSuccessToast && (
+        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs text-emerald-900 flex items-center justify-between shadow-md animate-in slide-in-from-top">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="font-bold text-sm text-emerald-900">
+                🎉 Tuyển dụng thành công ứng viên {hiredSuccessToast.candidateName}!
+              </p>
+              <p className="text-xs text-emerald-700">
+                Hệ thống đã <strong>tự động tạo mới 1 Hồ sơ nhân sự</strong> tương ứng trong danh sách nhân viên công ty.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link
+              to="/admin/employees"
+              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors"
+            >
+              Xem Hồ Sơ Nhân Sự
+            </Link>
+            <button onClick={() => setHiredSuccessToast(null)} className="text-emerald-600 hover:text-emerald-800 p-1">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Business Error Banner */}
       {businessError && (
@@ -150,21 +291,36 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
       )}
 
       {/* Kanban Board Container */}
-      <div className="flex gap-4 overflow-x-auto pb-8 items-start min-h-[650px]">
+      <div className="flex gap-4 overflow-x-auto pb-8 items-start min-h-[700px]">
         {columns.map((col, colIdx) => {
-          const appsInCol = filteredApps.filter(a => a.currentStatus === col.id);
+          // Match current status or backward compatible statuses
+          const appsInCol = filteredApps.filter(a => {
+            if (col.id === 'SENT_TO_LEADER') {
+              return a.currentStatus === 'SENT_TO_LEADER' || a.currentStatus === 'SCREENING' || a.currentStatus === 'ASSESSMENT';
+            }
+            if (col.id === 'INTERVIEW_SCHEDULED') {
+              return a.currentStatus === 'INTERVIEW_SCHEDULED' || a.currentStatus === 'INTERVIEW';
+            }
+            if (col.id === 'INTERVIEW_PASSED') {
+              return a.currentStatus === 'INTERVIEW_PASSED' || a.currentStatus === 'OFFER';
+            }
+            return a.currentStatus === col.id;
+          });
 
           return (
             <div
               key={col.id}
-              className={`w-72 shrink-0 bg-slate-100/70 rounded-2xl border ${col.color} p-3 flex flex-col max-h-[800px]`}
+              className={`w-72 shrink-0 bg-slate-100/70 rounded-2xl border ${col.color} p-3 flex flex-col max-h-[820px]`}
             >
               {/* Column Header */}
-              <div className="flex items-center justify-between px-2 py-2 mb-2">
-                <span className="font-bold text-xs text-slate-800">{col.title}</span>
-                <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${col.badgeBg}`}>
-                  {appsInCol.length}
-                </span>
+              <div className="px-2 py-2 mb-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-slate-800">{col.title}</span>
+                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${col.badgeBg}`}>
+                    {appsInCol.length}
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-400 mt-0.5 line-clamp-1">{col.description}</p>
               </div>
 
               {/* Cards List */}
@@ -182,7 +338,9 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
                     >
                       <div>
                         <div className="flex items-start justify-between gap-1">
-                          <h4 className="font-bold text-xs text-slate-900 group-hover:text-indigo-600 transition-colors line-clamp-1">{app.candidate?.fullName || 'Ứng viên'}</h4>
+                          <h4 className="font-bold text-xs text-slate-900 group-hover:text-indigo-600 transition-colors line-clamp-1">
+                            {app.candidate?.fullName || 'Ứng viên'}
+                          </h4>
                           <span className="text-[9px] bg-slate-100 text-slate-500 px-1.5 py-0.5 rounded uppercase font-semibold">
                             {app.job?.department?.code || 'IT'}
                           </span>
@@ -198,6 +356,15 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
                         </div>
                       </div>
 
+                      {/* Assigned Leader Badge */}
+                      {app.assignedLeader && (
+                        <div className="flex items-center gap-1.5 px-2 py-1 bg-amber-50/80 rounded-lg border border-amber-200/60 text-[10px] text-amber-900">
+                          <UserCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <span className="font-semibold truncate">Leader: {app.assignedLeader.fullName}</span>
+                        </div>
+                      )}
+
+                      {/* Rejection Reason display */}
                       {app.rejectionReason && (
                         <div className="p-2 bg-rose-50 rounded-lg text-[10px] text-rose-700 italic border border-rose-100 line-clamp-2">
                           Lý do: {app.rejectionReason}
@@ -221,27 +388,48 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
 
                         {col.id !== 'REJECTED' && col.id !== 'HIRED' && (
                           <div className="flex items-center gap-1">
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleMoveCandidate(app, 'REJECTED');
-                              }}
-                              className="px-2 py-0.5 text-[10px] font-semibold text-rose-600 hover:bg-rose-50 rounded transition-colors"
-                              title="Từ chối hồ sơ này"
-                            >
-                              Từ chối
-                            </button>
+                            {/* Fast-action button for APPLIED: Chỉ định Leader */}
+                            {col.id === 'APPLIED' ? (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setAssigningApp(app);
+                                  setAssignNote('');
+                                }}
+                                className="px-2 py-0.5 text-[10px] font-bold text-amber-700 bg-amber-100 hover:bg-amber-200 rounded transition-colors flex items-center gap-1"
+                                title="Chỉ định Leader thẩm định CV"
+                              >
+                                <UserCheck className="w-3 h-3" />
+                                <span>Gửi Leader</span>
+                              </button>
+                            ) : (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleMoveCandidate(app, 'REJECTED');
+                                }}
+                                className="px-2 py-0.5 text-[10px] font-semibold text-rose-600 hover:bg-rose-50 rounded transition-colors"
+                                title="Từ chối hồ sơ này"
+                              >
+                                Từ chối
+                              </button>
+                            )}
 
+                            {/* Move forward button */}
                             {colIdx < columns.length - 2 && (
                               <button
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   handleMoveCandidate(app, columns[colIdx + 1].id);
                                 }}
-                                className="px-2 py-0.5 text-[10px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded transition-colors flex items-center gap-0.5"
+                                className={`px-2 py-0.5 text-[10px] font-bold text-white rounded transition-colors flex items-center gap-0.5 ${
+                                  col.id === 'INTERVIEW_PASSED'
+                                    ? 'bg-emerald-600 hover:bg-emerald-700 shadow-xs'
+                                    : 'bg-indigo-600 hover:bg-indigo-700'
+                                }`}
                                 title="Chuyển sang vòng tiếp theo"
                               >
-                                <span>Tiếp</span>
+                                <span>{col.id === 'INTERVIEW_PASSED' ? 'Tuyển dụng' : 'Tiếp'}</span>
                                 <ChevronRight className="w-3 h-3" />
                               </button>
                             )}
@@ -257,10 +445,77 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
         })}
       </div>
 
-      {/* Reject Candidate Modal (Requires Reason) */}
+      {/* Modal 1: Assign Leader Modal */}
+      {assigningApp && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2 text-amber-600 font-bold text-sm">
+                <UserCheck className="w-5 h-5" />
+                <span>Chỉ định Leader thẩm định chuyên môn CV</span>
+              </div>
+              <button onClick={() => setAssigningApp(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Bạn đang chuyển hồ sơ của <strong className="text-slate-900">{assigningApp?.candidate?.fullName}</strong> sang vòng <strong>Leader đánh giá CV</strong>. Vui lòng chọn Trưởng bộ phận chuyên môn phụ trách.
+            </p>
+
+            <form onSubmit={handleConfirmAssignLeader} className="space-y-4">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">Chọn Leader thẩm định *</label>
+                <select
+                  required
+                  value={selectedLeaderId || ''}
+                  onChange={(e) => setSelectedLeaderId(Number(e.target.value))}
+                  className="w-full text-xs p-3 border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-amber-500 bg-white"
+                >
+                  {reviewers.map(r => (
+                    <option key={r.id} value={r.id}>
+                      {r.fullName} ({r.email})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">Ghi chú cho Leader (Tùy chọn)</label>
+                <textarea
+                  rows={2}
+                  value={assignNote}
+                  onChange={(e) => setAssignNote(e.target.value)}
+                  placeholder="Ví dụ: Ứng viên có kinh nghiệm Spring Boot 3 năm, nhờ anh xem xét dự án thanh toán..."
+                  className="w-full text-xs p-3 border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-amber-500"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setAssigningApp(null)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-xl shadow-md shadow-amber-200 flex items-center gap-1.5"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Gửi cho Leader</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal 2: Reject Candidate Modal (Requires Reason) */}
       {rejectingApp && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 space-y-4 animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2 text-rose-600 font-bold text-sm">
                 <XCircle className="w-5 h-5" />
@@ -272,7 +527,7 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
             </div>
 
             <p className="text-xs text-slate-600">
-              Bạn đang chuyển ứng viên <strong className="text-slate-900">{rejectingApp?.candidate?.fullName || 'Ứng viên'}</strong> sang trạng thái <strong>REJECTED</strong>. Theo quy chuẩn tuyển dụng, bắt buộc phải ghi nhận lý do từ chối để phục vụ báo cáo và lưu vào Talent Pool.
+              Bạn đang chuyển ứng viên <strong className="text-slate-900">{rejectingApp?.candidate?.fullName || 'Ứng viên'}</strong> sang trạng thái <strong>REJECTED</strong>. Bắt buộc phải ghi nhận lý do từ chối để phục vụ báo cáo tuyển dụng.
             </p>
 
             <form onSubmit={handleConfirmReject} className="space-y-4">
@@ -283,7 +538,7 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
                   required
                   value={rejectionReason}
                   onChange={(e) => setRejectionReason(e.target.value)}
-                  placeholder="Ví dụ: Chưa đáp ứng số năm kinh nghiệm yêu cầu; không đạt bài kiểm tra kỹ thuật..."
+                  placeholder="Ví dụ: Chưa đáp ứng số năm kinh nghiệm; kỹ năng chuyên môn chưa phù hợp..."
                   className="w-full text-xs p-3 border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-rose-500"
                 />
               </div>
@@ -307,6 +562,61 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
           </div>
         </div>
       )}
+
+      {/* Modal 3: Confirm Hire & Auto Create Employee Modal */}
+      {hiringApp && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-emerald-200 space-y-4 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2 text-emerald-600 font-bold text-base">
+                <Sparkles className="w-5 h-5 text-emerald-600" />
+                <span>Xác nhận tuyển dụng & Khởi tạo Nhân sự</span>
+              </div>
+              <button onClick={() => setHiringApp(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs text-slate-700 leading-relaxed">
+              <p>
+                Bạn đang chuyển ứng viên <strong className="text-slate-900 text-sm">{hiringApp.candidate?.fullName}</strong> sang trạng thái <strong>HIRED (Đã tuyển dụng)</strong>.
+              </p>
+              
+              <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200 space-y-2">
+                <p className="font-bold text-emerald-900 flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  Cơ chế tự động hóa phân hệ Quản lý nhân sự (HRM):
+                </p>
+                <ul className="list-disc pl-5 space-y-1 text-emerald-800">
+                  <li>Tự động tạo mới 1 bản ghi <strong>Hồ sơ nhân viên</strong> trong danh sách nhân sự.</li>
+                  <li>Tự sinh <strong>Mã nhân viên (EMP-xxx)</strong> duy nhất.</li>
+                  <li>Tự động gắn vào Phòng ban: <strong>{hiringApp.job?.department?.name || 'Kỹ thuật'}</strong>.</li>
+                  <li>Thiết lập loại hợp đồng thử việc (Probation Contract) 2 tháng.</li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setHiringApp(null)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmHire}
+                className="px-6 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-lg shadow-emerald-200 flex items-center gap-2"
+              >
+                <Check className="w-4 h-4" />
+                <span>Xác nhận Onboarding & Tạo Nhân sự</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Application Detail Drawer */}
       <ApplicationDetailDrawer
         application={selectedAppDetail}
@@ -316,13 +626,19 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
           handleMoveCandidate(app, targetStatus);
           setSelectedAppDetail(prev => prev ? { ...prev, currentStatus: targetStatus } : null);
         }}
+        onAssignLeaderClick={(app) => {
+          setAssigningApp(app);
+          setAssignNote('');
+        }}
         onRejectClick={(app) => {
           setRejectingApp(app);
           setRejectionReason('');
         }}
+        onLeaderReview={onLeaderReview}
         columns={columns}
       />
     </div>
   );
 };
 
+export default AdminKanbanPage;

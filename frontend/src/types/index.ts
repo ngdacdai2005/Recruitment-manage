@@ -82,13 +82,17 @@ export interface Candidate {
 
 export type ApplicationStatus = 
   | 'APPLIED'
+  | 'SENT_TO_LEADER'
+  | 'PENDING_SCHEDULE'
+  | 'INTERVIEW_SCHEDULED'
+  | 'INTERVIEW_PASSED'
+  | 'HIRED'
+  | 'REJECTED'
+  | 'WITHDRAWN'
   | 'SCREENING'
   | 'INTERVIEW'
   | 'ASSESSMENT'
-  | 'OFFER'
-  | 'HIRED'
-  | 'REJECTED'
-  | 'WITHDRAWN';
+  | 'OFFER';
 
 export interface Application {
   id: number;
@@ -115,6 +119,15 @@ export interface Application {
   availableDate?: string;
   currentStatus: ApplicationStatus;
   rejectionReason?: string;
+  assignedLeader?: {
+    id: number;
+    fullName: string;
+    email: string;
+    phone?: string;
+    avatarUrl?: string;
+  };
+  leaderReviewNote?: string;
+  leaderReviewedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -160,7 +173,7 @@ export interface DashboardStats {
   totalApplications: number;
   totalInterviews: number;
   totalHired: number;
-  statusBreakdown: Record<ApplicationStatus, number>;
+  statusBreakdown: Partial<Record<ApplicationStatus, number>> & Record<string, number>;
   conversionRate: number;
 }
 

@@ -12,5 +12,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByResetPasswordToken(String resetPasswordToken);
     boolean existsByEmail(String email);
     long countByRoleName(String roleName);
+    java.util.List<User> findByRoleName(String roleName);
+    java.util.List<User> findByRoleNameIn(java.util.List<String> roleNames);
 }
 

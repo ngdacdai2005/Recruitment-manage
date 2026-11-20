@@ -46,7 +46,7 @@ export const adminRoutes: RouteObject[] = [
         path: 'pipeline',
         element: (
           <ProtectedRoute
-            allowedRoles={['ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_TALENT_SOURCER']}
+            allowedRoles={['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_TALENT_SOURCER']}
             moduleName="Kanban Pipeline"
           >
             <ApplicationsPage />

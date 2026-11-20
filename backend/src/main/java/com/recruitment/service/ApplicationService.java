@@ -15,14 +15,17 @@ import com.recruitment.repository.ApplicationHistoryRepository;
 import com.recruitment.repository.ApplicationRepository;
 import com.recruitment.repository.CandidateRepository;
 import com.recruitment.repository.JobRepository;
+import com.recruitment.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -33,6 +36,8 @@ public class ApplicationService {
     private final ApplicationHistoryRepository historyRepository;
     private final CandidateRepository candidateRepository;
     private final JobRepository jobRepository;
+    private final EmployeeService employeeService;
+    private final UserRepository userRepository;
 
     @Transactional
     public Application applyJob(Long userId, ApplyJobRequest request) {
@@ -90,9 +95,69 @@ public class ApplicationService {
         return historyRepository.findByApplicationIdOrderByCreatedAtAsc(applicationId);
     }
 
-    public PageResponse<Application> getAdminApplications(Long jobId, ApplicationStatus status, String keyword, Pageable pageable) {
-        Page<Application> page = applicationRepository.searchAdminApplications(jobId, status, keyword, pageable);
+    public PageResponse<Application> getAdminApplications(Long jobId, ApplicationStatus status, Long leaderId, String keyword, Pageable pageable) {
+        Page<Application> page = applicationRepository.searchAdminApplications(jobId, status, leaderId, keyword, pageable);
         return PageResponse.from(page);
+    }
+
+    public List<User> getReviewers() {
+        return userRepository.findByRoleNameIn(List.of("ROLE_LEADER", "ROLE_ADMIN"));
+    }
+
+    @Transactional
+    public Application assignLeader(Long applicationId, Long leaderId, String note, User currentUser) {
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new AppException("Không tìm thấy đơn ứng tuyển", HttpStatus.NOT_FOUND));
+
+        User leader = userRepository.findById(leaderId)
+                .orElseThrow(() -> new AppException("Không tìm thấy Leader với ID: " + leaderId, HttpStatus.NOT_FOUND));
+
+        application.setAssignedLeader(leader);
+        ApplicationStatus prevStatus = application.getCurrentStatus();
+        application.setCurrentStatus(ApplicationStatus.SENT_TO_LEADER);
+
+        Application updated = applicationRepository.save(application);
+
+        ApplicationHistory history = ApplicationHistory.builder()
+                .application(updated)
+                .fromStatus(prevStatus)
+                .toStatus(ApplicationStatus.SENT_TO_LEADER)
+                .note("Đã chỉ định Leader chuyên môn: " + leader.getFullName() + (StringUtils.hasText(note) ? " - " + note : ""))
+                .changedBy(currentUser)
+                .build();
+        historyRepository.save(history);
+
+        return updated;
+    }
+
+    @Transactional
+    public Application leaderReview(Long applicationId, boolean approved, String note, User leader) {
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new AppException("Không tìm thấy đơn ứng tuyển", HttpStatus.NOT_FOUND));
+
+        ApplicationStatus fromStatus = application.getCurrentStatus();
+        ApplicationStatus toStatus = approved ? ApplicationStatus.PENDING_SCHEDULE : ApplicationStatus.REJECTED;
+
+        application.setCurrentStatus(toStatus);
+        application.setLeaderReviewNote(note);
+        application.setLeaderReviewedAt(LocalDateTime.now());
+        if (!approved) {
+            application.setRejectionReason(StringUtils.hasText(note) ? note : "Leader đánh giá CV chưa phù hợp tiêu chí chuyên môn");
+        }
+
+        Application updated = applicationRepository.save(application);
+
+        ApplicationHistory history = ApplicationHistory.builder()
+                .application(updated)
+                .fromStatus(fromStatus)
+                .toStatus(toStatus)
+                .note(approved ? ("Leader duyệt CV ĐẠT: " + (StringUtils.hasText(note) ? note : "Chờ HR lập lịch phỏng vấn")) : ("Leader đánh giá KHÔNG ĐẠT: " + note))
+                .rejectionReason(!approved ? application.getRejectionReason() : null)
+                .changedBy(leader)
+                .build();
+        historyRepository.save(history);
+
+        return updated;
     }
 
     @Transactional
@@ -103,8 +168,21 @@ public class ApplicationService {
         ApplicationStatus fromStatus = application.getCurrentStatus();
         ApplicationStatus toStatus = request.getToStatus();
 
+        // 1. Chỉ định Leader nếu có
+        if (request.getAssignedLeaderId() != null) {
+            User leader = userRepository.findById(request.getAssignedLeaderId())
+                    .orElseThrow(() -> new AppException("Không tìm thấy Leader với ID: " + request.getAssignedLeaderId(), HttpStatus.NOT_FOUND));
+            application.setAssignedLeader(leader);
+        }
+
+        // 2. Ghi nhận nhận xét Leader nếu có
+        if (StringUtils.hasText(request.getLeaderReviewNote())) {
+            application.setLeaderReviewNote(request.getLeaderReviewNote().trim());
+            application.setLeaderReviewedAt(LocalDateTime.now());
+        }
+
         if (fromStatus == toStatus) {
-            return application;
+            return applicationRepository.save(application);
         }
 
         // Quy tắc 1: Hồ sơ đã ở trạng thái kết thúc (REJECTED / WITHDRAWN) không được chuyển tiếp
@@ -117,15 +195,20 @@ public class ApplicationService {
             throw new AppException("Bắt buộc phải ghi nhận lý do từ chối hồ sơ ứng viên", HttpStatus.BAD_REQUEST);
         }
 
-        // Quy tắc 3: Không thể chuyển sang HIRED nếu chưa từng qua OFFER
-        if (toStatus == ApplicationStatus.HIRED && fromStatus != ApplicationStatus.OFFER) {
-            throw new AppException("Ứng viên phải nhận thư đề nghị nhận việc (OFFER) trước khi chuyển sang Tuyển thành công (HIRED)", HttpStatus.BAD_REQUEST);
+        // Quy tắc 3: Chuyển sang HIRED phải trải qua INTERVIEW_PASSED hoặc OFFER
+        if (toStatus == ApplicationStatus.HIRED && fromStatus != ApplicationStatus.INTERVIEW_PASSED && fromStatus != ApplicationStatus.OFFER) {
+            throw new AppException("Ứng viên phải đạt phỏng vấn (INTERVIEW_PASSED) trước khi chuyển sang Tuyển thành công (HIRED)", HttpStatus.BAD_REQUEST);
         }
 
         // Cập nhật trạng thái
         application.setCurrentStatus(toStatus);
         if (toStatus == ApplicationStatus.REJECTED) {
             application.setRejectionReason(request.getRejectionReason());
+        }
+
+        // Quy tắc 4: Tự động hóa tạo Hồ sơ nhân sự khi ứng viên nhận việc (HIRED)
+        if (toStatus == ApplicationStatus.HIRED) {
+            employeeService.createEmployeeFromApplication(application, adminUser);
         }
 
         Application updated = applicationRepository.save(application);
@@ -135,7 +218,7 @@ public class ApplicationService {
                 .application(updated)
                 .fromStatus(fromStatus)
                 .toStatus(toStatus)
-                .note(request.getNote())
+                .note(StringUtils.hasText(request.getNote()) ? request.getNote() : (StringUtils.hasText(request.getLeaderReviewNote()) ? request.getLeaderReviewNote() : null))
                 .rejectionReason(request.getRejectionReason())
                 .changedBy(adminUser)
                 .build();
@@ -144,4 +227,3 @@ public class ApplicationService {
         return updated;
     }
 }
-

@@ -9,10 +9,7 @@ export const ApplicationsPage: React.FC = () => {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
-  useEffect(() => {
-    let isMounted = true;
-    setLoading(true);
-
+  const fetchApplications = () => {
     Promise.all([
       applicationApi.getAdminApplications({ size: 100 }).catch(err => {
         console.warn('Could not load applications:', err);
@@ -23,7 +20,6 @@ export const ApplicationsPage: React.FC = () => {
         return null;
       })
     ]).then(([appRes, jobRes]) => {
-      if (!isMounted) return;
       if (appRes && appRes.content) {
         setApplications(appRes.content);
       } else {
@@ -35,20 +31,54 @@ export const ApplicationsPage: React.FC = () => {
         setJobs([]);
       }
     }).finally(() => {
-      if (isMounted) setLoading(false);
+      setLoading(false);
     });
+  };
 
-    return () => { isMounted = false; };
+  useEffect(() => {
+    setLoading(true);
+    fetchApplications();
   }, []);
 
   const handleUpdateStatus = async (appId: number, toStatus: ApplicationStatus, reason?: string) => {
     try {
-      await applicationApi.updateStatus(appId, { toStatus, rejectionReason: reason });
+      const updated = await applicationApi.updateStatus(appId, { toStatus, rejectionReason: reason });
       setApplications(prev =>
-        prev.map(app => (app.id === appId ? { ...app, currentStatus: toStatus } : app))
+        prev.map(app => (app.id === appId ? { ...app, currentStatus: toStatus, rejectionReason: reason || app.rejectionReason } : app))
       );
     } catch (err) {
       console.warn('Backend update application status failed:', err);
+    }
+  };
+
+  const handleAssignLeader = async (appId: number, leaderId: number, note?: string) => {
+    try {
+      const updated = await applicationApi.assignLeader(appId, leaderId, note);
+      setApplications(prev =>
+        prev.map(app => (app.id === appId ? { 
+          ...app, 
+          currentStatus: 'SENT_TO_LEADER', 
+          assignedLeader: updated.assignedLeader 
+        } : app))
+      );
+    } catch (err) {
+      console.warn('Backend assign leader failed:', err);
+    }
+  };
+
+  const handleLeaderReview = async (appId: number, approved: boolean, note?: string) => {
+    try {
+      const updated = await applicationApi.leaderReview(appId, approved, note);
+      setApplications(prev =>
+        prev.map(app => (app.id === appId ? { 
+          ...app, 
+          currentStatus: updated.currentStatus, 
+          leaderReviewNote: updated.leaderReviewNote,
+          rejectionReason: updated.rejectionReason 
+        } : app))
+      );
+    } catch (err) {
+      console.warn('Backend leader review failed:', err);
     }
   };
 
@@ -64,6 +94,8 @@ export const ApplicationsPage: React.FC = () => {
           applications={applications}
           jobs={jobs}
           onUpdateStatus={handleUpdateStatus}
+          onAssignLeader={handleAssignLeader}
+          onLeaderReview={handleLeaderReview}
         />
       )}
     </div>

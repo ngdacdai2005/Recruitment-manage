@@ -17,5 +17,6 @@ public class ChangeStatusRequest {
 
     private String note;
     private String rejectionReason;
+    private Long assignedLeaderId;
+    private String leaderReviewNote;
 }
-

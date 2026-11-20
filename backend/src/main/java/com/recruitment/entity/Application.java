@@ -57,6 +57,15 @@ public class Application {
     @Column(columnDefinition = "TEXT")
     private String rejectionReason;
 
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "assigned_leader_id")
+    private User assignedLeader;
+
+    @Column(columnDefinition = "TEXT")
+    private String leaderReviewNote;
+
+    private LocalDateTime leaderReviewedAt;
+
     @CreatedDate
     @Column(updatable = false)
     private LocalDateTime createdAt;

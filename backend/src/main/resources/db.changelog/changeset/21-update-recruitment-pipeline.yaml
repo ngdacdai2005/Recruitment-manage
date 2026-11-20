@@ -1,0 +1,30 @@
+databaseChangeLog:
+  - changeSet:
+      id: 21-update-recruitment-pipeline
+      author: recruitment-team
+      validCheckSum:
+        - "1:any"
+      changes:
+        - sql:
+            splitStatements: true
+            endDelimiter: ";"
+            sql: |
+              -- 1. Xóa check constraint cũ giới hạn các giá trị enum cũ của current_status
+              ALTER TABLE applications DROP CONSTRAINT IF EXISTS applications_current_status_check;
+              ALTER TABLE application_history DROP CONSTRAINT IF EXISTS application_history_to_status_check;
+              ALTER TABLE application_history DROP CONSTRAINT IF EXISTS application_history_from_status_check;
+
+              -- 2. Thêm các cột mới vào bảng applications
+              ALTER TABLE applications ADD COLUMN IF NOT EXISTS assigned_leader_id BIGINT REFERENCES users(id);
+              ALTER TABLE applications ADD COLUMN IF NOT EXISTS leader_review_note TEXT;
+              ALTER TABLE applications ADD COLUMN IF NOT EXISTS leader_reviewed_at TIMESTAMP WITH TIME ZONE;
+
+              -- 3. Gán Tech Leader mặc định cho các hồ sơ đang trong pipeline
+              UPDATE applications 
+              SET assigned_leader_id = (SELECT id FROM users WHERE email = 'leader@recruitment.com' LIMIT 1)
+              WHERE assigned_leader_id IS NULL;
+
+              -- 4. Chuẩn hóa các trạng thái hiện tại sang quy trình mới
+              UPDATE applications SET current_status = 'SENT_TO_LEADER' WHERE current_status IN ('SCREENING', 'ASSESSMENT');
+              UPDATE applications SET current_status = 'INTERVIEW_SCHEDULED' WHERE current_status = 'INTERVIEW';
+              UPDATE applications SET current_status = 'INTERVIEW_PASSED' WHERE current_status = 'OFFER';

@@ -303,7 +303,8 @@ export const mockApplications: Application[] = [
     coverLetter: 'Tôi có hơn 2 năm kinh nghiệm với Spring Boot, REST API và mong muốn đóng góp cho các hệ thống lớn của công ty.',
     expectedSalary: 25000000,
     availableDate: '2026-12-01',
-    currentStatus: 'INTERVIEW',
+    currentStatus: 'INTERVIEW_SCHEDULED',
+    assignedLeader: { id: 3, fullName: 'Phạm Công Nghệ (Tech Leader)', email: 'leader@recruitment.com' },
     createdAt: '2026-11-10 09:30',
     updatedAt: '2026-11-14 15:00'
   },
@@ -327,7 +328,8 @@ export const mockApplications: Application[] = [
     coverLetter: 'Tôi yêu thích việc tối ưu trải nghiệm người dùng và có kinh nghiệm xây dựng Design System với Tailwind.',
     expectedSalary: 22000000,
     availableDate: '2026-11-20',
-    currentStatus: 'OFFER',
+    currentStatus: 'INTERVIEW_PASSED',
+    assignedLeader: { id: 3, fullName: 'Phạm Công Nghệ (Tech Leader)', email: 'leader@recruitment.com' },
     createdAt: '2026-11-06 14:15',
     updatedAt: '2026-11-15 11:20'
   },
@@ -352,6 +354,7 @@ export const mockApplications: Application[] = [
     expectedSalary: 40000000,
     availableDate: '2026-12-15',
     currentStatus: 'HIRED',
+    assignedLeader: { id: 3, fullName: 'Phạm Công Nghệ (Tech Leader)', email: 'leader@recruitment.com' },
     createdAt: '2026-11-02 10:00',
     updatedAt: '2026-11-13 16:45'
   },
@@ -375,7 +378,8 @@ export const mockApplications: Application[] = [
     coverLetter: 'Kinh nghiệm quản lý ngân sách quảng cáo hơn 1 tỉ/tháng cho các sản phẩm SaaS B2B.',
     expectedSalary: 30000000,
     availableDate: '2026-12-01',
-    currentStatus: 'SCREENING',
+    currentStatus: 'SENT_TO_LEADER',
+    assignedLeader: { id: 3, fullName: 'Phạm Công Nghệ (Tech Leader)', email: 'leader@recruitment.com' },
     createdAt: '2026-11-12 11:00',
     updatedAt: '2026-11-14 09:30'
   },
@@ -452,6 +456,10 @@ export const mockDashboardStats: DashboardStats = {
   totalHired: 5,
   statusBreakdown: {
     APPLIED: 12,
+    SENT_TO_LEADER: 6,
+    PENDING_SCHEDULE: 4,
+    INTERVIEW_SCHEDULED: 8,
+    INTERVIEW_PASSED: 3,
     SCREENING: 10,
     INTERVIEW: 8,
     ASSESSMENT: 4,

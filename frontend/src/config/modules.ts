@@ -46,7 +46,7 @@ export const APP_MODULES: AppModule[] = [
     icon: 'Kanban',
     group: 'ATS',
     groupLabel: 'Quản trị Tuyển dụng (ATS)',
-    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_TALENT_SOURCER'],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_TALENT_SOURCER'],
     badge: 'Real-time',
   },
   {

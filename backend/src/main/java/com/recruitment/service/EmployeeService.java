@@ -4,11 +4,15 @@ import com.recruitment.dto.request.CreateEmployeeRequest;
 import com.recruitment.dto.request.UpdateEmployeeRequest;
 import com.recruitment.dto.response.EmployeeResponse;
 import com.recruitment.dto.response.PageResponse;
+import com.recruitment.entity.Application;
+import com.recruitment.entity.Candidate;
 import com.recruitment.entity.Department;
 import com.recruitment.entity.Employee;
 import com.recruitment.entity.Position;
 import com.recruitment.entity.Role;
 import com.recruitment.entity.User;
+import com.recruitment.entity.enums.ContractType;
+import com.recruitment.entity.enums.Gender;
 import com.recruitment.exception.AppException;
 import com.recruitment.mapper.EmployeeMapper;
 import com.recruitment.repository.DepartmentRepository;
@@ -28,6 +32,7 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -255,6 +260,66 @@ public class EmployeeService {
         // Xóa mềm hồ sơ nhân viên qua Hibernate @SQLDelete
         employeeRepository.delete(employee);
         log.info("Đã xóa mềm hồ sơ nhân viên [{}] và vô hiệu hóa tài khoản liên kết", employee.getEmployeeCode());
+    }
+
+    @Transactional
+    public Employee createEmployeeFromApplication(Application application, User currentUser) {
+        Candidate candidate = application.getCandidate();
+        User candidateUser = candidate.getUser();
+
+        // Kiểm tra xem đã tồn tại hồ sơ nhân sự cho tài khoản này chưa
+        Optional<Employee> existingOpt = employeeRepository.findByUserId(candidateUser.getId());
+        if (existingOpt.isPresent()) {
+            log.info("Hồ sơ nhân viên đã tồn tại cho tài khoản [{}]", candidateUser.getEmail());
+            return existingOpt.get();
+        }
+
+        String employeeCode = generateUniqueEmployeeCode();
+
+        String phone = StringUtils.hasText(candidate.getPhone()) ? candidate.getPhone().trim() : candidateUser.getPhone();
+        if (!StringUtils.hasText(phone)) {
+            phone = "090000" + String.format("%04d", candidateUser.getId() % 10000);
+        }
+        if (employeeRepository.existsByPhone(phone)) {
+            phone = phone + "_" + candidateUser.getId();
+        }
+
+        Department department = application.getJob().getDepartment();
+        Position position = null;
+        if (department != null) {
+            List<Position> deptPositions = positionRepository.findByDepartmentId(department.getId());
+            if (!deptPositions.isEmpty()) {
+                position = deptPositions.get(0);
+            }
+        }
+
+        LocalDate joinDate = application.getAvailableDate() != null ? application.getAvailableDate() : LocalDate.now();
+
+        Employee employee = Employee.builder()
+                .user(candidateUser)
+                .employeeCode(employeeCode)
+                .shortName(candidate.getFullName())
+                .phone(phone)
+                .gender(Gender.OTHER)
+                .dob(candidate.getDateOfBirth())
+                .address(candidate.getAddress())
+                .avatar(candidateUser.getAvatarUrl())
+                .profile("Được tuyển dụng thành công từ vị trí: " + application.getJob().getTitle())
+                .joinDate(joinDate)
+                .contractType(ContractType.PROBATION)
+                .contractStartDate(joinDate)
+                .contractEndDate(joinDate.plusMonths(2))
+                .department(department)
+                .position(position)
+                .status(1)
+                .isDelete(false)
+                .createdBy(currentUser)
+                .updatedBy(currentUser)
+                .build();
+
+        Employee saved = employeeRepository.save(employee);
+        log.info("Tự động tạo mới hồ sơ nhân sự thành công cho ứng viên [{}] - Mã nhân viên [{}]", candidate.getFullName(), saved.getEmployeeCode());
+        return saved;
     }
 
     private String generateUniqueEmployeeCode() {
