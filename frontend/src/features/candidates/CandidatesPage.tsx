@@ -1,32 +1,86 @@
 import React, { useState, useEffect } from 'react';
 import './CandidatesPage.css';
 import { AdminCandidatesPage } from './components/AdminCandidatesPage';
-import { Application } from '@/types';
-import { applicationApi } from '@/api';
+import { Application, ApplicationStatus, Job } from '@/types';
+import { applicationApi, jobApi } from '@/api';
 
 export const CandidatesPage: React.FC = () => {
   const [applications, setApplications] = useState<Application[]>([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
-  useEffect(() => {
-    let isMounted = true;
-    setLoading(true);
-    applicationApi.getAdminApplications({ size: 100 })
-      .then(res => {
-        if (!isMounted) return;
-        setApplications(res?.content || []);
-      })
-      .catch(err => {
+  const fetchApplications = () => {
+    Promise.all([
+      applicationApi.getAdminApplications({ size: 100 }).catch(err => {
         console.warn('Could not load candidates:', err);
-        if (!isMounted) return;
-        setApplications([]);
+        return null;
+      }),
+      jobApi.getAdminJobs({ size: 100 }).catch(err => {
+        console.warn('Could not load jobs:', err);
+        return null;
       })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
+    ]).then(([appRes, jobRes]) => {
+      if (appRes && appRes.content) {
+        setApplications(appRes.content);
+      } else {
+        setApplications([]);
+      }
+      if (jobRes && jobRes.content) {
+        setJobs(jobRes.content);
+      } else {
+        setJobs([]);
+      }
+    }).finally(() => {
+      setLoading(false);
+    });
+  };
 
-    return () => { isMounted = false; };
+  useEffect(() => {
+    setLoading(true);
+    fetchApplications();
   }, []);
+
+  const handleUpdateStatus = async (appId: number, toStatus: ApplicationStatus, reason?: string) => {
+    try {
+      await applicationApi.updateStatus(appId, { toStatus, rejectionReason: reason });
+      setApplications(prev =>
+        prev.map(app => (app.id === appId ? { ...app, currentStatus: toStatus, rejectionReason: reason || app.rejectionReason } : app))
+      );
+    } catch (err) {
+      console.warn('Backend update candidate status failed:', err);
+    }
+  };
+
+  const handleAssignLeader = async (appId: number, leaderId: number, note?: string) => {
+    try {
+      const updated = await applicationApi.assignLeader(appId, leaderId, note);
+      setApplications(prev =>
+        prev.map(app => (app.id === appId ? { 
+          ...app, 
+          currentStatus: 'SENT_TO_LEADER', 
+          assignedLeader: updated.assignedLeader 
+        } : app))
+      );
+    } catch (err) {
+      console.warn('Backend assign leader failed:', err);
+    }
+  };
+
+  const handleLeaderReview = async (appId: number, approved: boolean, note?: string) => {
+    try {
+      const updated = await applicationApi.leaderReview(appId, approved, note);
+      setApplications(prev =>
+        prev.map(app => (app.id === appId ? { 
+          ...app, 
+          currentStatus: updated.currentStatus, 
+          leaderReviewNote: updated.leaderReviewNote,
+          rejectionReason: updated.rejectionReason 
+        } : app))
+      );
+    } catch (err) {
+      console.warn('Backend leader review failed:', err);
+    }
+  };
 
   return (
     <div className="candidates-page-container">
@@ -36,7 +90,13 @@ export const CandidatesPage: React.FC = () => {
           <p className="text-xs text-slate-500 font-medium">Đang tải danh sách hồ sơ ứng viên...</p>
         </div>
       ) : (
-        <AdminCandidatesPage applications={applications} />
+        <AdminCandidatesPage 
+          applications={applications} 
+          jobs={jobs}
+          onUpdateStatus={handleUpdateStatus}
+          onAssignLeader={handleAssignLeader}
+          onLeaderReview={handleLeaderReview}
+        />
       )}
     </div>
   );
