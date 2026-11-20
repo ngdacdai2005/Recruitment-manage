@@ -5,11 +5,15 @@ export type Gender = 'FEMALE' | 'MALE' | 'OTHER';
 export type ContractType = 'OFFICIAL' | 'PROBATION' | 'PART_TIME' | 'INTERN';
 
 export type UserRole = 
+  | 'ROLE_ADMIN'
+  | 'ROLE_HR'
+  | 'ROLE_LEADER'
+  | 'ROLE_CANDIDATE'
+  // Backward compatibility
   | 'ROLE_SUPER_ADMIN'
   | 'ROLE_HR_MANAGER'
   | 'ROLE_RECRUITER'
   | 'ROLE_INTERVIEWER'
-  | 'ROLE_CANDIDATE'
   | 'ROLE_DEPARTMENT_HEAD'
   | 'ROLE_TALENT_SOURCER'
   | 'ROLE_HR_ASSISTANT'

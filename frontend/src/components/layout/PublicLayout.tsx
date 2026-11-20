@@ -12,10 +12,9 @@ export const PublicLayout: React.FC<{ onApplyClick?: (job: any) => void }> = ({ 
   const navigate = useNavigate();
 
   const rolesList: { role: UserRole; label: string; desc: string }[] = [
-    { role: 'ROLE_HR_MANAGER', label: 'HR Manager', desc: 'Trưởng phòng tuyển dụng' },
-    { role: 'ROLE_RECRUITER', label: 'Recruiter', desc: 'Chuyên viên tuyển dụng' },
-    { role: 'ROLE_INTERVIEWER', label: 'Interviewer', desc: 'Tech Lead phỏng vấn' },
-    { role: 'ROLE_SUPER_ADMIN', label: 'Super Admin', desc: 'Quản trị viên toàn quyền' },
+    { role: 'ROLE_ADMIN', label: 'Admin', desc: 'Quản trị viên toàn quyền' },
+    { role: 'ROLE_HR', label: 'HR Specialist', desc: 'Tuyển dụng & Nhân sự' },
+    { role: 'ROLE_LEADER', label: 'Leader', desc: 'Trưởng bộ phận / Phỏng vấn' },
     { role: 'ROLE_CANDIDATE', label: 'Candidate', desc: 'Ứng viên tìm việc' },
   ];
 

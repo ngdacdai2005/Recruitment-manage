@@ -29,7 +29,7 @@ public class InterviewController {
     private final UserRepository userRepository;
 
     @PostMapping("/admin/interviews")
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
     @Operation(summary = "Lên lịch phỏng vấn cho ứng viên")
     public ResponseEntity<ApiResponse<Interview>> scheduleInterview(@Valid @RequestBody ScheduleInterviewRequest req) {
         Interview saved = interviewService.scheduleInterview(req);
@@ -37,7 +37,7 @@ public class InterviewController {
     }
 
     @GetMapping("/admin/interviews")
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD')")
     @Operation(summary = "Xem danh sách lịch phỏng vấn (Admin/HR/Interviewer)")
     public ResponseEntity<ApiResponse<List<Interview>>> getAdminInterviews(
             @RequestParam(required = false) Long interviewerId
@@ -46,14 +46,14 @@ public class InterviewController {
     }
 
     @GetMapping("/candidate/interviews")
-    @PreAuthorize("hasAnyAuthority('ROLE_CANDIDATE', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
     @Operation(summary = "Ứng viên xem lịch phỏng vấn của mình")
     public ResponseEntity<ApiResponse<List<Interview>>> getCandidateInterviews(@AuthenticationPrincipal CustomUserDetails userDetails) {
         return ResponseEntity.ok(ApiResponse.ok(interviewService.getCandidateInterviews(userDetails.getId())));
     }
 
     @PostMapping("/admin/interviews/{id}/evaluate")
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER')")
     @Operation(summary = "Chấm điểm và đánh giá phỏng vấn ứng viên")
     public ResponseEntity<ApiResponse<InterviewEvaluation>> evaluateInterview(
             @PathVariable Long id,

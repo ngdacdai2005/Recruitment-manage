@@ -22,14 +22,14 @@ public class UserController {
     private final UserService userService;
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
     @Operation(summary = "Lấy danh sách tất cả người dùng trong hệ thống")
     public ResponseEntity<ApiResponse<List<User>>> getAllUsers() {
         return ResponseEntity.ok(ApiResponse.ok(userService.getAllUsers()));
     }
 
     @PatchMapping("/{id}/role")
-    @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')")
     @Operation(summary = "Cập nhật vai trò (Role) của người dùng")
     public ResponseEntity<ApiResponse<User>> updateUserRole(
             @PathVariable Long id,
@@ -40,7 +40,7 @@ public class UserController {
     }
 
     @PatchMapping("/{id}/toggle-active")
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR')")
     @Operation(summary = "Khóa hoặc mở khóa tài khoản")
     public ResponseEntity<ApiResponse<User>> toggleActive(@PathVariable Long id) {
         User updated = userService.toggleUserActive(id);

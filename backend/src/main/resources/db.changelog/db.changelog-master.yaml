@@ -37,4 +37,6 @@ databaseChangeLog:
       file: db.changelog/changeset/18-alter-employee-status-and-gender-to-integer.yaml
   - include:
       file: db.changelog/changeset/19-sync-all-sequences.yaml
+  - include:
+      file: db.changelog/changeset/20-migrate-to-4-roles.yaml
 

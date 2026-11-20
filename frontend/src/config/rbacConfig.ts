@@ -11,6 +11,31 @@ export type DomainResource =
   | 'USERS';
 
 export const RBAC_MATRIX: Record<UserRole, Partial<Record<DomainResource, PermissionAction[]>>> = {
+  ROLE_ADMIN: {
+    JOBS: ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'EXPORT'],
+    APPLICATIONS: ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'EXPORT'],
+    CANDIDATES: ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'EXPORT'],
+    INTERVIEWS: ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'EVALUATE', 'EXPORT'],
+    EMPLOYEES: ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'EXPORT'],
+    DEPARTMENTS: ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'EXPORT'],
+    USERS: ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'EXPORT'],
+  },
+  ROLE_HR: {
+    JOBS: ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'EXPORT'],
+    APPLICATIONS: ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'EXPORT'],
+    CANDIDATES: ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'EXPORT'],
+    INTERVIEWS: ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'EVALUATE', 'EXPORT'],
+    EMPLOYEES: ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'EXPORT'],
+    DEPARTMENTS: ['VIEW', 'CREATE', 'EDIT', 'EXPORT'],
+    USERS: ['VIEW'],
+  },
+  ROLE_LEADER: {
+    JOBS: ['VIEW'],
+    APPLICATIONS: ['VIEW'],
+    CANDIDATES: ['VIEW'],
+    INTERVIEWS: ['VIEW', 'EVALUATE'],
+    DEPARTMENTS: ['VIEW'],
+  },
   ROLE_SUPER_ADMIN: {
     JOBS: ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'EXPORT'],
     APPLICATIONS: ['VIEW', 'CREATE', 'EDIT', 'DELETE', 'EXPORT'],

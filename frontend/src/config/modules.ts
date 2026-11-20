@@ -25,6 +25,9 @@ export const APP_MODULES: AppModule[] = [
     group: 'ATS',
     groupLabel: 'Quản trị Tuyển dụng (ATS)',
     allowedRoles: [
+      'ROLE_ADMIN',
+      'ROLE_HR',
+      'ROLE_LEADER',
       'ROLE_SUPER_ADMIN',
       'ROLE_HR_MANAGER',
       'ROLE_RECRUITER',
@@ -43,7 +46,7 @@ export const APP_MODULES: AppModule[] = [
     icon: 'Kanban',
     group: 'ATS',
     groupLabel: 'Quản trị Tuyển dụng (ATS)',
-    allowedRoles: ['ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_TALENT_SOURCER'],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_TALENT_SOURCER'],
     badge: 'Real-time',
   },
   {
@@ -54,7 +57,7 @@ export const APP_MODULES: AppModule[] = [
     icon: 'Briefcase',
     group: 'ATS',
     groupLabel: 'Quản trị Tuyển dụng (ATS)',
-    allowedRoles: ['ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_DEPARTMENT_HEAD', 'ROLE_TALENT_SOURCER'],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_DEPARTMENT_HEAD', 'ROLE_TALENT_SOURCER'],
   },
   {
     key: 'candidates',
@@ -65,6 +68,9 @@ export const APP_MODULES: AppModule[] = [
     group: 'ATS',
     groupLabel: 'Quản trị Tuyển dụng (ATS)',
     allowedRoles: [
+      'ROLE_ADMIN',
+      'ROLE_HR',
+      'ROLE_LEADER',
       'ROLE_SUPER_ADMIN',
       'ROLE_HR_MANAGER',
       'ROLE_RECRUITER',
@@ -83,6 +89,9 @@ export const APP_MODULES: AppModule[] = [
     group: 'ATS',
     groupLabel: 'Quản trị Tuyển dụng (ATS)',
     allowedRoles: [
+      'ROLE_ADMIN',
+      'ROLE_HR',
+      'ROLE_LEADER',
       'ROLE_SUPER_ADMIN',
       'ROLE_HR_MANAGER',
       'ROLE_RECRUITER',
@@ -103,7 +112,7 @@ export const APP_MODULES: AppModule[] = [
     icon: 'Users',
     group: 'HRM',
     groupLabel: 'Quản trị Nhân sự (HRM)',
-    allowedRoles: ['ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER'],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER'],
     badge: 'Core',
   },
   {
@@ -114,7 +123,7 @@ export const APP_MODULES: AppModule[] = [
     icon: 'Building2',
     group: 'HRM',
     groupLabel: 'Quản trị Nhân sự (HRM)',
-    allowedRoles: ['ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_DEPARTMENT_HEAD'],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_DEPARTMENT_HEAD'],
   },
 
   // ==========================================
@@ -128,7 +137,7 @@ export const APP_MODULES: AppModule[] = [
     icon: 'ShieldAlert',
     group: 'SYSTEM',
     groupLabel: 'Hệ thống & Bảo mật',
-    allowedRoles: ['ROLE_SUPER_ADMIN'],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN'],
   },
 ];
 

@@ -1,0 +1,53 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20-migrate-to-4-roles-and-users
+      author: recruitment-team
+      validCheckSum:
+        - "1:any"
+      changes:
+        - sql:
+            splitStatements: true
+            endDelimiter: ";"
+            sql: |
+              -- 1. Đổi tên các role hiện có sang role mới
+              UPDATE roles SET name = 'ROLE_ADMIN', description = 'Quản trị viên hệ thống toàn quyền cấu hình và phân quyền' WHERE name = 'ROLE_SUPER_ADMIN';
+              UPDATE roles SET name = 'ROLE_HR', description = 'Bộ phận Nhân sự & Tuyển dụng, quản lý tin, ứng viên và điều phối quy trình' WHERE name = 'ROLE_HR_MANAGER';
+              UPDATE roles SET name = 'ROLE_LEADER', description = 'Trưởng bộ phận chuyên môn, trực tiếp phỏng vấn và đánh giá ứng viên' WHERE name = 'ROLE_INTERVIEWER';
+
+              -- 2. Đảm bảo đủ 4 roles chính (nếu chưa có thì thêm, tránh trùng name)
+              INSERT INTO roles (name, description) VALUES ('ROLE_ADMIN', 'Quản trị viên hệ thống toàn quyền') ON CONFLICT (name) DO NOTHING;
+              INSERT INTO roles (name, description) VALUES ('ROLE_HR', 'Bộ phận Nhân sự & Tuyển dụng') ON CONFLICT (name) DO NOTHING;
+              INSERT INTO roles (name, description) VALUES ('ROLE_LEADER', 'Trưởng bộ phận chuyên môn') ON CONFLICT (name) DO NOTHING;
+              INSERT INTO roles (name, description) VALUES ('ROLE_CANDIDATE', 'Ứng viên tìm kiếm việc làm') ON CONFLICT (name) DO NOTHING;
+
+              -- 3. Chuyển đổi role_id của người dùng về 4 role mới
+              UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'ROLE_ADMIN' LIMIT 1)
+              WHERE email = 'admin@recruitment.com';
+
+              UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'ROLE_HR' LIMIT 1)
+              WHERE role_id IN (SELECT id FROM roles WHERE name IN ('ROLE_RECRUITER', 'ROLE_TALENT_SOURCER', 'ROLE_HR_ASSISTANT', 'ROLE_SYSTEM_AUDITOR'))
+                 OR email IN ('hr.manager@recruitment.com', 'recruiter@recruitment.com', 'sourcer@recruitment.com');
+
+              UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'ROLE_LEADER' LIMIT 1)
+              WHERE role_id IN (SELECT id FROM roles WHERE name IN ('ROLE_DEPARTMENT_HEAD'))
+                 OR email IN ('techlead@recruitment.com', 'head.it@recruitment.com');
+
+              UPDATE users SET role_id = (SELECT id FROM roles WHERE name = 'ROLE_CANDIDATE' LIMIT 1)
+              WHERE role_id IN (SELECT id FROM roles WHERE name IN ('ROLE_GUEST'))
+                 OR email LIKE 'candidate%' OR email LIKE '%@gmail.com';
+
+              -- 4. Xóa các role cũ không còn dùng
+              DELETE FROM roles WHERE name NOT IN ('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_CANDIDATE');
+
+              -- 5. Cập nhật và bổ sung các tài khoản kiểm thử chuẩn
+              -- Mật khẩu mặc định: "password123"
+              INSERT INTO users (email, password_hash, full_name, phone, role_id, is_active)
+              VALUES ('hr@recruitment.com', '$2a$10$spjgiH4KOL.cgXfL0EmC7u3NUFNk.iBfqVZ45ReRXEmepSgVzJ92W', 'Trần Thu Hà (HR Specialist)', '0912345678', (SELECT id FROM roles WHERE name = 'ROLE_HR' LIMIT 1), TRUE)
+              ON CONFLICT (email) DO UPDATE SET role_id = (SELECT id FROM roles WHERE name = 'ROLE_HR' LIMIT 1), full_name = 'Trần Thu Hà (HR Specialist)';
+
+              INSERT INTO users (email, password_hash, full_name, phone, role_id, is_active)
+              VALUES ('leader@recruitment.com', '$2a$10$spjgiH4KOL.cgXfL0EmC7u3NUFNk.iBfqVZ45ReRXEmepSgVzJ92W', 'Phạm Công Nghệ (Tech Leader)', '0934567890', (SELECT id FROM roles WHERE name = 'ROLE_LEADER' LIMIT 1), TRUE)
+              ON CONFLICT (email) DO UPDATE SET role_id = (SELECT id FROM roles WHERE name = 'ROLE_LEADER' LIMIT 1), full_name = 'Phạm Công Nghệ (Tech Leader)';
+
+              UPDATE users SET full_name = 'Nguyễn Quản Trị (Admin)', role_id = (SELECT id FROM roles WHERE name = 'ROLE_ADMIN' LIMIT 1) WHERE email = 'admin@recruitment.com';
+              UPDATE users SET full_name = 'Phạm Công Nghệ (Tech Leader)', role_id = (SELECT id FROM roles WHERE name = 'ROLE_LEADER' LIMIT 1) WHERE email = 'techlead@recruitment.com';

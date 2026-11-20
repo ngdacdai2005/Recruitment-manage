@@ -36,7 +36,7 @@ export const candidateRoutes: RouteObject[] = [
     path: '/candidate',
     element: (
       <ProtectedRoute>
-        <RoleGuard allowedRoles={['ROLE_CANDIDATE', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER']}>
+        <RoleGuard allowedRoles={['ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER']}>
           <CandidateLayout />
         </RoleGuard>
       </ProtectedRoute>

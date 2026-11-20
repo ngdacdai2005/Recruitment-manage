@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/admin/employees")
 @RequiredArgsConstructor
 @Tag(name = "Employees", description = "Quản lý Hồ sơ nhân sự và Nhân viên nội bộ")
-@PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
+@PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
 public class EmployeeController {
 
     private final EmployeeService employeeService;

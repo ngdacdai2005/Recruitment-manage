@@ -77,6 +77,47 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister }) => {
         <ArrowRight className="w-4 h-4 ml-2" />
       </Button>
 
+      {/* Quick Test Accounts */}
+      <div className="pt-2 border-t border-slate-100">
+        <div className="text-[11px] font-semibold text-slate-400 mb-2 text-center uppercase tracking-wider">
+          Chọn tài khoản thử nghiệm nhanh
+        </div>
+        <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+          <button
+            type="button"
+            onClick={() => { setEmail('admin@recruitment.com'); setPassword('password123'); }}
+            className="p-2 rounded-xl bg-slate-50 hover:bg-indigo-50/50 hover:border-indigo-200 text-slate-700 text-left border border-slate-200 transition-all"
+          >
+            <span className="font-bold block text-indigo-700">👑 Admin</span>
+            <span className="text-[10px] text-slate-400 truncate block">admin@recruitment.com</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => { setEmail('hr@recruitment.com'); setPassword('password123'); }}
+            className="p-2 rounded-xl bg-slate-50 hover:bg-violet-50/50 hover:border-violet-200 text-slate-700 text-left border border-slate-200 transition-all"
+          >
+            <span className="font-bold block text-violet-700">💼 HR</span>
+            <span className="text-[10px] text-slate-400 truncate block">hr@recruitment.com</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => { setEmail('leader@recruitment.com'); setPassword('password123'); }}
+            className="p-2 rounded-xl bg-slate-50 hover:bg-emerald-50/50 hover:border-emerald-200 text-slate-700 text-left border border-slate-200 transition-all"
+          >
+            <span className="font-bold block text-emerald-700">🎯 Leader Phỏng vấn</span>
+            <span className="text-[10px] text-slate-400 truncate block">leader@recruitment.com</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => { setEmail('candidate@example.com'); setPassword('password123'); }}
+            className="p-2 rounded-xl bg-slate-50 hover:bg-amber-50/50 hover:border-amber-200 text-slate-700 text-left border border-slate-200 transition-all"
+          >
+            <span className="font-bold block text-amber-700">👤 Ứng viên</span>
+            <span className="text-[10px] text-slate-400 truncate block">candidate@example.com</span>
+          </button>
+        </div>
+      </div>
+
       {onSwitchToRegister && (
         <p className="text-center text-xs text-slate-500 pt-1">
           Chưa có tài khoản ứng viên?{' '}

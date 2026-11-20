@@ -107,10 +107,11 @@ public class EmployeeService {
         }
 
         // 3. Xác định Role của tài khoản
-        String roleName = StringUtils.hasText(request.getRoleName()) ? request.getRoleName() : "ROLE_RECRUITER";
+        String roleName = StringUtils.hasText(request.getRoleName()) ? request.getRoleName() : "ROLE_HR";
         Role role = roleRepository.findByName(roleName)
-                .orElseGet(() -> roleRepository.findByName("ROLE_RECRUITER")
-                        .orElseThrow(() -> new AppException("Vai trò mặc định không tồn tại", HttpStatus.INTERNAL_SERVER_ERROR)));
+                .orElseGet(() -> roleRepository.findByName("ROLE_HR")
+                        .orElseGet(() -> roleRepository.findByName("ROLE_RECRUITER")
+                                .orElseThrow(() -> new AppException("Vai trò mặc định không tồn tại", HttpStatus.INTERNAL_SERVER_ERROR))));
 
         // 4. Tạo tài khoản User
         String rawPassword = StringUtils.hasText(request.getPassword()) ? request.getPassword() : "password123";

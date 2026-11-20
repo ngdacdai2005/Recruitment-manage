@@ -19,14 +19,13 @@ export const AdminLayout: React.FC = () => {
 
   const getRoleDisplayName = (role: string | null) => {
     switch (role) {
-      case 'ROLE_SUPER_ADMIN': return 'Super Admin';
-      case 'ROLE_HR_MANAGER': return 'HR Manager';
-      case 'ROLE_RECRUITER': return 'Recruiter';
-      case 'ROLE_INTERVIEWER': return 'Tech Interviewer';
-      case 'ROLE_DEPARTMENT_HEAD': return 'Trưởng bộ phận';
-      case 'ROLE_TALENT_SOURCER': return 'Talent Sourcer';
-      case 'ROLE_HR_ASSISTANT': return 'Trợ lý HR';
-      case 'ROLE_SYSTEM_AUDITOR': return 'Kiểm toán hệ thống';
+      case 'ROLE_ADMIN':
+      case 'ROLE_SUPER_ADMIN': return 'Admin (Quản trị)';
+      case 'ROLE_HR':
+      case 'ROLE_HR_MANAGER': return 'HR (Nhân sự & Tuyển dụng)';
+      case 'ROLE_LEADER':
+      case 'ROLE_INTERVIEWER': return 'Leader (Trưởng bộ phận)';
+      case 'ROLE_CANDIDATE': return 'Ứng viên';
       default: return role || 'Admin ATS';
     }
   };

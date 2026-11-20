@@ -75,7 +75,7 @@ export const AdminEmployeesPage: React.FC = () => {
     contractEndDate: '',
     departmentId: 1,
     positionId: 1,
-    roleName: 'ROLE_RECRUITER',
+    roleName: 'ROLE_HR',
     status: 1
   };
   const [formData, setFormData] = useState(initialFormData);
@@ -194,7 +194,7 @@ export const AdminEmployeesPage: React.FC = () => {
       contractEndDate: emp.contractEndDate || '',
       departmentId: emp.departmentId || departments[0]?.id || 1,
       positionId: emp.positionId || positions[0]?.id || 1,
-      roleName: emp.roleName || 'ROLE_RECRUITER',
+      roleName: emp.roleName || 'ROLE_HR',
       status: emp.status
     });
     setIsEditModalOpen(true);
@@ -791,7 +791,7 @@ export const AdminEmployeesPage: React.FC = () => {
                   </div>
                   <div>
                     <span className="text-slate-400 block text-[11px]">Vai trò hệ thống</span>
-                    <span className="font-semibold text-indigo-600">{selectedEmployee.roleName || 'ROLE_RECRUITER'}</span>
+                    <span className="font-semibold text-indigo-600">{selectedEmployee.roleName || 'ROLE_HR'}</span>
                   </div>
                   <div className="sm:col-span-3">
                     <span className="text-slate-400 block text-[11px]">Địa chỉ thường trú</span>
@@ -1002,10 +1002,10 @@ export const AdminEmployeesPage: React.FC = () => {
                         onChange={(e) => setFormData({ ...formData, roleName: e.target.value })}
                         className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
                       >
-                        <option value="ROLE_HR_MANAGER">HR Manager (Quản lý)</option>
-                        <option value="ROLE_RECRUITER">Recruiter (Tuyển dụng)</option>
-                        <option value="ROLE_INTERVIEWER">Interviewer (Phỏng vấn)</option>
-                        <option value="ROLE_SUPER_ADMIN">Super Admin (Toàn quyền)</option>
+                        <option value="ROLE_ADMIN">Admin (Quản trị viên hệ thống)</option>
+                        <option value="ROLE_HR">HR (Nhân sự & Tuyển dụng)</option>
+                        <option value="ROLE_LEADER">Leader (Trưởng bộ phận / Phỏng vấn)</option>
+                        <option value="ROLE_CANDIDATE">Candidate (Ứng viên)</option>
                       </select>
                     </div>
                   </div>
