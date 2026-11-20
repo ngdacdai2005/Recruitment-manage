@@ -12,7 +12,8 @@ import {
   DollarSign, 
   Calendar, 
   X, 
-  Eye 
+  Eye,
+  AlertCircle 
 } from 'lucide-react';
 import { Job, JobStatus, Department } from '@/types';
 import { useAuth } from '@/context/AuthContext';
@@ -64,6 +65,8 @@ export const AdminJobsPage: React.FC = () => {
   
   // Create Job Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newDeptId, setNewDeptId] = useState<number>(1);
   const [newLevel, setNewLevel] = useState('Senior');
@@ -97,6 +100,8 @@ export const AdminJobsPage: React.FC = () => {
 
   const handleCreateJob = async (e: React.FormEvent) => {
     e.preventDefault();
+    setModalError(null);
+    setIsSubmitting(true);
     const dept = departments.find(d => d.id === newDeptId) || departments[0];
 
     const jobData: Partial<Job> = {
@@ -122,9 +127,14 @@ export const AdminJobsPage: React.FC = () => {
         setJobs([created, ...jobs]);
         setIsModalOpen(false);
         setNewTitle('');
+        setIsSubmitting(false);
         return;
-      } catch (err) {
-        console.warn('Real API createJob failed, using local fallback:', err);
+      } catch (err: any) {
+        console.warn('Real API createJob failed:', err);
+        const errorMsg = err.response?.data?.message || err.message || 'Không thể tạo tin tuyển dụng';
+        setModalError(errorMsg);
+        setIsSubmitting(false);
+        return;
       }
     }
 
@@ -150,6 +160,7 @@ export const AdminJobsPage: React.FC = () => {
     setJobs([newJob, ...jobs]);
     setIsModalOpen(false);
     setNewTitle('');
+    setIsSubmitting(false);
   };
 
   return (
@@ -291,149 +302,172 @@ export const AdminJobsPage: React.FC = () => {
 
       {/* Create Job Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-3xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-6 my-8">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200 animate-in zoom-in-95">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-slate-100 p-6 shrink-0 bg-white">
               <div>
                 <h3 className="font-extrabold text-base text-slate-900">Tạo tin tuyển dụng mới</h3>
                 <p className="text-xs text-slate-500">Thiết lập thông tin vị trí, yêu cầu và chế độ đãi ngộ</p>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+              <button onClick={() => { setIsModalOpen(false); setModalError(null); }} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateJob} className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Tên vị trí tuyển dụng (Job Title) *</label>
-                <input
-                  type="text"
-                  required
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Ví dụ: Senior Backend Java Developer..."
-                  className="w-full px-3.5 py-2 text-xs border border-slate-300 rounded-xl focus:ring-1 focus:ring-indigo-500 focus:outline-none"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Phòng ban *</label>
-                  <select
-                    value={newDeptId}
-                    onChange={(e) => setNewDeptId(Number(e.target.value))}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
-                  >
-                    {departments.map(d => (
-                      <option key={d.id} value={d.id}>{d.name}</option>
-                    ))}
-                  </select>
+            {/* Inline Error Alert Banner */}
+            {modalError && (
+              <div className="mx-6 mt-4 p-3.5 bg-rose-50 border border-rose-200 rounded-2xl flex items-start gap-2.5 shrink-0 text-xs">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <p className="font-bold text-rose-900">Không thể tạo tin tuyển dụng</p>
+                  <p className="text-rose-700 mt-0.5">{modalError}</p>
                 </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Cấp bậc</label>
-                  <select
-                    value={newLevel}
-                    onChange={(e) => setNewLevel(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
-                  >
-                    <option value="Junior">Junior</option>
-                    <option value="Middle">Middle</option>
-                    <option value="Senior">Senior</option>
-                    <option value="Lead">Lead / Manager</option>
-                  </select>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Hình thức làm việc</label>
-                  <select
-                    value={newType}
-                    onChange={(e) => setNewType(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
-                  >
-                    <option value="Full-time">Full-time</option>
-                    <option value="Part-time">Part-time</option>
-                    <option value="Remote">Remote</option>
-                    <option value="Hybrid">Hybrid</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Lương tối thiểu (VNĐ)</label>
-                  <input
-                    type="number"
-                    value={newSalaryMin}
-                    onChange={(e) => setNewSalaryMin(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Lương tối đa (VNĐ)</label>
-                  <input
-                    type="number"
-                    value={newSalaryMax}
-                    onChange={(e) => setNewSalaryMax(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Hạn nộp hồ sơ</label>
-                  <input
-                    type="date"
-                    value={newDeadline}
-                    onChange={(e) => setNewDeadline(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Mô tả công việc (Job Description)</label>
-                <textarea
-                  rows={3}
-                  value={newDesc}
-                  onChange={(e) => setNewDesc(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Yêu cầu ứng viên (Requirements)</label>
-                <textarea
-                  rows={3}
-                  value={newReq}
-                  onChange={(e) => setNewReq(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Quyền lợi và Đãi ngộ (Benefits)</label>
-                <textarea
-                  rows={2}
-                  value={newBen}
-                  onChange={(e) => setNewBen(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+                  onClick={() => setModalError(null)}
+                  className="text-rose-400 hover:text-rose-600 font-bold"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={handleCreateJob} className="flex-1 flex flex-col overflow-hidden">
+              <div className="flex-1 overflow-y-auto p-6 space-y-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Tên vị trí tuyển dụng (Job Title) *</label>
+                  <input
+                    type="text"
+                    required
+                    value={newTitle}
+                    onChange={(e) => setNewTitle(e.target.value)}
+                    placeholder="Ví dụ: Senior Backend Java Developer..."
+                    className="w-full px-3.5 py-2 text-xs border border-slate-300 rounded-xl focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">Phòng ban *</label>
+                    <select
+                      value={newDeptId}
+                      onChange={(e) => setNewDeptId(Number(e.target.value))}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
+                    >
+                      {departments.map(d => (
+                        <option key={d.id} value={d.id}>{d.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">Cấp bậc</label>
+                    <select
+                      value={newLevel}
+                      onChange={(e) => setNewLevel(e.target.value)}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
+                    >
+                      <option value="Junior">Junior</option>
+                      <option value="Middle">Middle</option>
+                      <option value="Senior">Senior</option>
+                      <option value="Lead">Lead / Manager</option>
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">Hình thức làm việc</label>
+                    <select
+                      value={newType}
+                      onChange={(e) => setNewType(e.target.value)}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
+                    >
+                      <option value="Full-time">Full-time</option>
+                      <option value="Part-time">Part-time</option>
+                      <option value="Remote">Remote</option>
+                      <option value="Hybrid">Hybrid</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">Lương tối thiểu (VNĐ)</label>
+                    <input
+                      type="number"
+                      value={newSalaryMin}
+                      onChange={(e) => setNewSalaryMin(e.target.value)}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">Lương tối đa (VNĐ)</label>
+                    <input
+                      type="number"
+                      value={newSalaryMax}
+                      onChange={(e) => setNewSalaryMax(e.target.value)}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">Hạn nộp hồ sơ</label>
+                    <input
+                      type="date"
+                      value={newDeadline}
+                      onChange={(e) => setNewDeadline(e.target.value)}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Mô tả công việc (Job Description)</label>
+                  <textarea
+                    rows={3}
+                    value={newDesc}
+                    onChange={(e) => setNewDesc(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Yêu cầu ứng viên (Requirements)</label>
+                  <textarea
+                    rows={3}
+                    value={newReq}
+                    onChange={(e) => setNewReq(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-slate-700">Quyền lợi và Đãi ngộ (Benefits)</label>
+                  <textarea
+                    rows={2}
+                    value={newBen}
+                    onChange={(e) => setNewBen(e.target.value)}
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex justify-end gap-3 p-4 border-t border-slate-100 bg-slate-50 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => { setIsModalOpen(false); setModalError(null); }}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200 rounded-xl transition-colors"
                 >
                   Hủy bỏ
                 </button>
                 <button
                   type="submit"
-                  className="px-6 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-md shadow-indigo-200"
+                  disabled={isSubmitting}
+                  className="px-6 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-xl shadow-md shadow-indigo-200 transition-colors"
                 >
-                  Lưu & Xuất bản tin
+                  {isSubmitting ? 'Đang lưu...' : 'Lưu & Xuất bản tin'}
                 </button>
               </div>
             </form>

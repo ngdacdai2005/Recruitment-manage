@@ -31,9 +31,10 @@ export const RBAC_MATRIX: Record<UserRole, Partial<Record<DomainResource, Permis
   },
   ROLE_LEADER: {
     JOBS: ['VIEW'],
-    APPLICATIONS: ['VIEW'],
+    APPLICATIONS: ['VIEW', 'EDIT'],
     CANDIDATES: ['VIEW'],
     INTERVIEWS: ['VIEW', 'EVALUATE'],
+    EMPLOYEES: ['VIEW'],
     DEPARTMENTS: ['VIEW'],
   },
   ROLE_SUPER_ADMIN: {

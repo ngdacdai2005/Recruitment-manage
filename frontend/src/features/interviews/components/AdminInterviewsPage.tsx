@@ -57,6 +57,7 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
     const newInv: Interview = {
       id: Date.now(),
       applicationId: selectedAppId,
+      interviewerId,
       candidateName: app?.candidate.fullName || 'Ứng viên',
       jobTitle: app?.job.title || 'Vị trí tuyển dụng',
       interviewerName: interviewer?.fullName || 'Người phỏng vấn',
@@ -206,106 +207,108 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
 
       {/* Schedule Interview Modal */}
       {scheduleModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden p-6 sm:p-7 shadow-2xl border border-slate-200 animate-in zoom-in-95">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
               <h3 className="font-extrabold text-base text-slate-900">Tạo lịch phỏng vấn mới</h3>
               <button onClick={() => setScheduleModalOpen(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateInterview} className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Ứng viên ứng tuyển *</label>
-                <select
-                  value={selectedAppId}
-                  onChange={(e) => setSelectedAppId(Number(e.target.value))}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
-                >
-                  {applications.map(a => (
-                    <option key={a.id} value={a.id}>
-                      {a.candidate.fullName} - {a.job.title} ({a.currentStatus})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+            <form onSubmit={handleCreateInterview} className="flex-1 flex flex-col overflow-hidden pt-4">
+              <div className="flex-1 overflow-y-auto space-y-4 pr-1">
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Người phỏng vấn (Interviewer) *</label>
+                  <label className="text-xs font-semibold text-slate-700">Ứng viên ứng tuyển *</label>
                   <select
-                    value={interviewerId}
-                    onChange={(e) => setInterviewerId(Number(e.target.value))}
+                    value={selectedAppId}
+                    onChange={(e) => setSelectedAppId(Number(e.target.value))}
                     className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
                   >
-                    {interviewers.map(u => {
-                      const roleStr = typeof (u as any).role === 'object' ? (u as any).role?.name : String(u.role || '');
-                      return (
-                        <option key={u.id} value={u.id}>{u.fullName} ({roleStr.replace('ROLE_', '')})</option>
-                      );
-                    })}
+                    {applications.map(a => (
+                      <option key={a.id} value={a.id}>
+                        {a.candidate.fullName} - {a.job.title} ({a.currentStatus})
+                      </option>
+                    ))}
                   </select>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Hình thức phỏng vấn</label>
-                  <select
-                    value={interviewType}
-                    onChange={(e) => setInterviewType(e.target.value as any)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
-                  >
-                    <option value="ONLINE">Online (Google Meet)</option>
-                    <option value="OFFLINE">Offline tại văn phòng</option>
-                  </select>
-                </div>
-              </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">Người phỏng vấn (Interviewer) *</label>
+                    <select
+                      value={interviewerId}
+                      onChange={(e) => setInterviewerId(Number(e.target.value))}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
+                    >
+                      {interviewers.map(u => {
+                        const roleStr = typeof (u as any).role === 'object' ? (u as any).role?.name : String(u.role || '');
+                        return (
+                          <option key={u.id} value={u.id}>{u.fullName} ({roleStr.replace('ROLE_', '')})</option>
+                        );
+                      })}
+                    </select>
+                  </div>
 
-              <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">Hình thức phỏng vấn</label>
+                    <select
+                      value={interviewType}
+                      onChange={(e) => setInterviewType(e.target.value as any)}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
+                    >
+                      <option value="ONLINE">Online (Google Meet)</option>
+                      <option value="OFFLINE">Offline tại văn phòng</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">Ngày và giờ hẹn *</label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={scheduledAt}
+                      onChange={(e) => setScheduledAt(e.target.value)}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">Thời lượng (phút)</label>
+                    <input
+                      type="number"
+                      value={duration}
+                      onChange={(e) => setDuration(Number(e.target.value))}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
+                    />
+                  </div>
+                </div>
+
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Ngày và giờ hẹn *</label>
+                  <label className="text-xs font-semibold text-slate-700">Link họp trực tuyến hoặc địa điểm *</label>
                   <input
-                    type="datetime-local"
+                    type="text"
                     required
-                    value={scheduledAt}
-                    onChange={(e) => setScheduledAt(e.target.value)}
+                    value={locationOrLink}
+                    onChange={(e) => setLocationOrLink(e.target.value)}
                     className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">Thời lượng (phút)</label>
-                  <input
-                    type="number"
-                    value={duration}
-                    onChange={(e) => setDuration(Number(e.target.value))}
+                  <label className="text-xs font-semibold text-slate-700">Ghi chú cho Interviewer & Ứng viên</label>
+                  <textarea
+                    rows={2}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
                     className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
                   />
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Link họp trực tuyến hoặc địa điểm *</label>
-                <input
-                  type="text"
-                  required
-                  value={locationOrLink}
-                  onChange={(e) => setLocationOrLink(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-slate-700">Ghi chú cho Interviewer & Ứng viên</label>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+              <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 shrink-0">
                 <button
                   type="button"
                   onClick={() => setScheduleModalOpen(false)}
@@ -327,9 +330,9 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
 
       {/* Interview Evaluation Sheet Modal (Section 3.5 Requirement) */}
       {evaluatingInterview && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden p-6 sm:p-7 shadow-2xl border border-slate-200 animate-in zoom-in-95">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
               <div>
                 <h3 className="font-extrabold text-base text-slate-900">Phiếu Đánh Giá Phỏng Vấn Chuyên Môn</h3>
                 <p className="text-xs text-slate-500">Ứng viên: {evaluatingInterview.candidateName} - {evaluatingInterview.jobTitle}</p>
@@ -339,8 +342,9 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSaveEvalForm} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl">
+            <form onSubmit={handleSaveEvalForm} className="flex-1 flex flex-col overflow-hidden pt-4">
+              <div className="flex-1 overflow-y-auto space-y-4 pr-1">
+                <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl">
                 <div>
                   <label className="text-xs font-semibold text-slate-700">Kiến thức chuyên môn (1-10): {techScore}</label>
                   <input
@@ -442,8 +446,9 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
                   </label>
                 </div>
               </div>
+            </div>
 
-              <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">
+            <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 shrink-0">
                 <button
                   type="button"
                   onClick={() => setEvaluatingInterview(null)}

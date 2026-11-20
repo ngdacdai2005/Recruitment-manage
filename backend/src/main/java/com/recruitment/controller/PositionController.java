@@ -39,7 +39,7 @@ public class PositionController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
     @Operation(summary = "Tạo mới vị trí chức danh")
     public ResponseEntity<ApiResponse<PositionResponse>> createPosition(
             @RequestParam String name,

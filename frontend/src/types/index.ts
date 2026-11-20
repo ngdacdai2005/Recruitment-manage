@@ -145,6 +145,7 @@ export interface ApplicationHistory {
 export interface Interview {
   id: number;
   applicationId: number;
+  interviewerId?: number;
   candidateName: string;
   jobTitle: string;
   interviewerName: string;

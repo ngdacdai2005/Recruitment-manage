@@ -213,12 +213,16 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
     e.preventDefault();
     if (!assigningApp || !selectedLeaderId) return;
 
-    if (onAssignLeader) {
-      await onAssignLeader(assigningApp.id, selectedLeaderId, assignNote);
-    } else if (onUpdateStatus) {
-      await onUpdateStatus(assigningApp.id, 'SENT_TO_LEADER', assignNote);
+    try {
+      if (onAssignLeader) {
+        await onAssignLeader(assigningApp.id, selectedLeaderId, assignNote);
+      } else if (onUpdateStatus) {
+        await onUpdateStatus(assigningApp.id, 'SENT_TO_LEADER', assignNote);
+      }
+      setAssigningApp(null);
+    } catch (err: any) {
+      setBusinessError(`Không thể chỉ định Leader: ${err?.message || 'Bạn không có quyền hoặc có lỗi xảy ra.'}`);
     }
-    setAssigningApp(null);
   };
 
   const handleConfirmLeaderReview = async (approved: boolean) => {
@@ -235,6 +239,8 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
         );
       }
       setReviewingApp(null);
+    } catch (err: any) {
+      setBusinessError(`Không thể lưu kết quả duyệt CV: ${err?.message || 'Bạn không có quyền hoặc có lỗi xảy ra.'}`);
     } finally {
       setSubmittingReview(false);
     }
@@ -244,12 +250,16 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
     e.preventDefault();
     if (!evaluatingApp || !onUpdateStatus) return;
 
-    const targetStatus: ApplicationStatus = evalResult === 'PASS' ? 'INTERVIEW_PASSED' : 'REJECTED';
-    await onUpdateStatus(evaluatingApp.id, targetStatus, evalNote || (evalResult === 'PASS' ? 'Kết quả phỏng vấn: ĐẠT' : 'Kết quả phỏng vấn: CHƯA ĐẠT'));
-    setEvaluatingApp(null);
+    try {
+      const targetStatus: ApplicationStatus = evalResult === 'PASS' ? 'INTERVIEW_PASSED' : 'REJECTED';
+      await onUpdateStatus(evaluatingApp.id, targetStatus, evalNote || (evalResult === 'PASS' ? 'Kết quả phỏng vấn: ĐẠT' : 'Kết quả phỏng vấn: CHƯA ĐẠT'));
+      setEvaluatingApp(null);
+    } catch (err: any) {
+      setBusinessError(`Không thể lưu kết quả đánh giá phỏng vấn: ${err?.message || 'Bạn không có quyền hoặc có lỗi xảy ra.'}`);
+    }
   };
 
-  const handleConfirmReject = (e: React.FormEvent) => {
+  const handleConfirmReject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rejectingApp || !onUpdateStatus) return;
 
@@ -258,19 +268,27 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
       return;
     }
 
-    onUpdateStatus(rejectingApp.id, 'REJECTED', rejectionReason);
-    setRejectingApp(null);
+    try {
+      await onUpdateStatus(rejectingApp.id, 'REJECTED', rejectionReason);
+      setRejectingApp(null);
+    } catch (err: any) {
+      setBusinessError(`Không thể từ chối hồ sơ: ${err?.message || 'Bạn không có quyền hoặc có lỗi xảy ra.'}`);
+    }
   };
 
   const handleConfirmHire = async () => {
     if (!hiringApp || !onUpdateStatus) return;
     const candidateName = hiringApp.candidate?.fullName || 'Ứng viên';
-    await onUpdateStatus(hiringApp.id, 'HIRED', 'Ứng viên nhận việc ngày đầu tiên. Tự động khởi tạo hồ sơ nhân sự.');
-    setHiringApp(null);
-    setHiredSuccessToast({ candidateName });
-    setTimeout(() => {
-      setHiredSuccessToast(null);
-    }, 8000);
+    try {
+      await onUpdateStatus(hiringApp.id, 'HIRED', 'Ứng viên nhận việc ngày đầu tiên. Tự động khởi tạo hồ sơ nhân sự.');
+      setHiringApp(null);
+      setHiredSuccessToast({ candidateName });
+      setTimeout(() => {
+        setHiredSuccessToast(null);
+      }, 8000);
+    } catch (err: any) {
+      setBusinessError(`Không thể hoàn tất tuyển dụng: ${err?.message || 'Bạn không có quyền hoặc có lỗi xảy ra.'}`);
+    }
   };
 
   return (

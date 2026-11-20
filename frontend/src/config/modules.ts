@@ -123,7 +123,7 @@ export const APP_MODULES: AppModule[] = [
     icon: 'Building2',
     group: 'HRM',
     groupLabel: 'Quản trị Nhân sự (HRM)',
-    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_DEPARTMENT_HEAD'],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_DEPARTMENT_HEAD'],
   },
 ];
 

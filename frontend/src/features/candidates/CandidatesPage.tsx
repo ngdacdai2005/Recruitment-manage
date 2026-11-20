@@ -46,8 +46,10 @@ export const CandidatesPage: React.FC = () => {
       setApplications(prev =>
         prev.map(app => (app.id === appId ? { ...app, currentStatus: toStatus, rejectionReason: reason || app.rejectionReason } : app))
       );
-    } catch (err) {
+    } catch (err: any) {
       console.warn('Backend update candidate status failed:', err);
+      const msg = err.response?.data?.message || err.message || 'Không thể cập nhật trạng thái hồ sơ';
+      throw new Error(msg);
     }
   };
 
@@ -61,8 +63,10 @@ export const CandidatesPage: React.FC = () => {
           assignedLeader: updated.assignedLeader 
         } : app))
       );
-    } catch (err) {
+    } catch (err: any) {
       console.warn('Backend assign leader failed:', err);
+      const msg = err.response?.data?.message || err.message || 'Không thể chỉ định Leader thẩm định';
+      throw new Error(msg);
     }
   };
 
@@ -77,8 +81,10 @@ export const CandidatesPage: React.FC = () => {
           rejectionReason: updated.rejectionReason 
         } : app))
       );
-    } catch (err) {
+    } catch (err: any) {
       console.warn('Backend leader review failed:', err);
+      const msg = err.response?.data?.message || err.message || 'Không thể gửi kết quả đánh giá của Leader';
+      throw new Error(msg);
     }
   };
 

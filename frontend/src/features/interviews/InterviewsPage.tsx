@@ -48,7 +48,7 @@ export const InterviewsPage: React.FC = () => {
     try {
       const created = await interviewApi.scheduleInterview({
         applicationId: newInv.applicationId,
-        interviewerId: 4,
+        interviewerId: newInv.interviewerId || 4,
         scheduledAt: newInv.scheduledAt,
         durationMinutes: newInv.durationMinutes,
         interviewType: newInv.interviewType,

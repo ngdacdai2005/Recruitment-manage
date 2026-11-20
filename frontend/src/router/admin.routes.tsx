@@ -122,7 +122,7 @@ export const adminRoutes: RouteObject[] = [
         path: 'departments',
         element: (
           <ProtectedRoute
-            allowedRoles={['ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_DEPARTMENT_HEAD']}
+            allowedRoles={['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_DEPARTMENT_HEAD']}
             moduleName="Cơ cấu Phòng ban"
           >
             <DepartmentsPage />
