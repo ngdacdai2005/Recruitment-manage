@@ -56,7 +56,7 @@ public class ApplicationController {
     }
 
     @GetMapping("/candidate/applications/{id}/tracking")
-    @PreAuthorize("hasAnyAuthority('ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
     @Operation(summary = "Xem dòng thời gian tiến độ hồ sơ (Timeline Tracking)")
     public ResponseEntity<ApiResponse<List<ApplicationHistory>>> getApplicationTracking(
             @PathVariable Long id

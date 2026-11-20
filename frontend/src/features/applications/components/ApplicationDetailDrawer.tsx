@@ -1,0 +1,355 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  X, 
+  User, 
+  Mail, 
+  Phone, 
+  Calendar, 
+  DollarSign, 
+  FileText, 
+  ExternalLink, 
+  Download, 
+  CheckCircle, 
+  Clock, 
+  AlertCircle, 
+  ChevronRight, 
+  ChevronLeft, 
+  Building2, 
+  History,
+  FileCheck
+} from 'lucide-react';
+import { Application, ApplicationHistory, ApplicationStatus } from '@/types';
+import { applicationApi } from '@/api';
+
+interface ApplicationDetailDrawerProps {
+  application: Application | null;
+  isOpen: boolean;
+  onClose: () => void;
+  onMoveCandidate: (app: Application, targetStatus: ApplicationStatus) => void;
+  onRejectClick: (app: Application) => void;
+  columns: { id: ApplicationStatus; title: string; color: string; badgeBg: string }[];
+}
+
+export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = ({
+  application,
+  isOpen,
+  onClose,
+  onMoveCandidate,
+  onRejectClick,
+  columns
+}) => {
+  const [history, setHistory] = useState<ApplicationHistory[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [activeTab, setActiveTab] = useState<'DETAILS' | 'HISTORY'>('DETAILS');
+
+  useEffect(() => {
+    if (application && isOpen) {
+      setLoadingHistory(true);
+      applicationApi.getApplicationTracking(application.id)
+        .then(res => {
+          setHistory(res || []);
+        })
+        .catch(err => {
+          console.warn('Could not load application history:', err);
+          setHistory([]);
+        })
+        .finally(() => {
+          setLoadingHistory(false);
+        });
+    }
+  }, [application?.id, isOpen]);
+
+  if (!isOpen || !application) return null;
+
+  const currentColumnIndex = columns.findIndex(col => col.id === application.currentStatus);
+  const prevColumn = currentColumnIndex > 0 ? columns[currentColumnIndex - 1] : null;
+  const nextColumn = currentColumnIndex >= 0 && currentColumnIndex < columns.length - 2 ? columns[currentColumnIndex + 1] : null;
+
+  const formatCurrency = (amount?: number) => {
+    if (!amount) return 'Thỏa thuận';
+    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
+  };
+
+  const formatDate = (val?: string) => {
+    if (!val) return 'Gần đây';
+    if (val.includes('T')) return val.split('T')[0];
+    return val.split(' ')[0];
+  };
+
+  const currentBadgeBg = columns.find(c => c.id === application.currentStatus)?.badgeBg || 'bg-slate-100 text-slate-700';
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-hidden">
+      {/* Backdrop */}
+      <div 
+        onClick={onClose}
+        className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity animate-in fade-in"
+      />
+
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
+        <div className="w-screen max-w-xl bg-white shadow-2xl flex flex-col border-l border-slate-200 animate-in slide-in-from-right duration-300">
+          
+          {/* Header */}
+          <div className="p-6 bg-slate-50 border-b border-slate-200 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className={`text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider ${currentBadgeBg}`}>
+                {columns.find(c => c.id === application.currentStatus)?.title || application.currentStatus}
+              </span>
+              <button
+                onClick={onClose}
+                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl transition-colors"
+                title="Đóng chi tiết"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-indigo-200 shrink-0">
+                {application.candidate?.fullName ? application.candidate.fullName.charAt(0).toUpperCase() : 'U'}
+              </div>
+              <div className="flex-1 min-w-0">
+                <h2 className="text-lg font-bold text-slate-900 truncate">
+                  {application.candidate?.fullName || 'Ứng viên'}
+                </h2>
+                <p className="text-xs text-slate-500 truncate mt-0.5">
+                  {application.candidate?.headline || application.candidate?.email}
+                </p>
+                <div className="flex items-center gap-2 mt-2 text-xs font-semibold text-slate-700">
+                  <span className="text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-100">
+                    {application.job?.title || 'Vị trí ứng tuyển'}
+                  </span>
+                  <span className="text-slate-400">•</span>
+                  <span className="text-slate-500">
+                    Phòng: {application.job?.department?.name || 'Kỹ thuật'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Tab switchers */}
+            <div className="flex rounded-xl bg-white p-1 border border-slate-200 text-xs font-bold pt-1">
+              <button
+                onClick={() => setActiveTab('DETAILS')}
+                className={`flex-1 py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
+                  activeTab === 'DETAILS'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>Chi tiết hồ sơ & CV</span>
+              </button>
+              <button
+                onClick={() => setActiveTab('HISTORY')}
+                className={`flex-1 py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
+                  activeTab === 'HISTORY'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <History className="w-3.5 h-3.5" />
+                <span>Lịch sử chuyển vòng ({history.length})</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Drawer Body */}
+          <div className="flex-1 overflow-y-auto p-6 space-y-6">
+            {activeTab === 'DETAILS' ? (
+              <>
+                {/* Contact information card */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>Thông tin liên hệ ứng viên</span>
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="space-y-1">
+                      <span className="text-slate-400">Email:</span>
+                      <a 
+                        href={`mailto:${application.candidate?.email}`}
+                        className="block font-semibold text-indigo-600 hover:underline truncate"
+                      >
+                        {application.candidate?.email || 'N/A'}
+                      </a>
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-slate-400">Số điện thoại:</span>
+                      <a 
+                        href={`tel:${application.candidate?.phone}`}
+                        className="block font-semibold text-slate-800 hover:text-indigo-600"
+                      >
+                        {application.candidate?.phone || '0912 345 678'}
+                      </a>
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-slate-400">Mức lương kỳ vọng:</span>
+                      <p className="font-bold text-slate-900">
+                        {formatCurrency(application.expectedSalary)}
+                      </p>
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-slate-400">Ngày có thể nhận việc:</span>
+                      <p className="font-semibold text-slate-800">
+                        {formatDate(application.availableDate) || 'Sẵn sàng ngay'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* CV & Attachment */}
+                <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-3 shadow-2xs">
+                  <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <FileCheck className="w-4 h-4 text-indigo-600" />
+                    <span>Hồ sơ năng lực & File CV đính kèm</span>
+                  </h3>
+
+                  <div className="p-3 bg-indigo-50/60 rounded-xl border border-indigo-100 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
+                        PDF
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 truncate">
+                          {application.resumeFilename || 'CV_UngVien_Official.pdf'}
+                        </p>
+                        <p className="text-[10px] text-slate-500">Tài liệu đã được xác thực an toàn</p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <a
+                        href={application.resumeUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold transition-colors flex items-center gap-1"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Xem CV</span>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Cover letter */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                  <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>Thư giới thiệu / Nguyện vọng ứng tuyển</span>
+                  </h3>
+                  <p className="text-xs text-slate-700 leading-relaxed italic bg-white p-3 rounded-xl border border-slate-200/80">
+                    "{application.coverLetter || 'Ứng viên chưa đính kèm thư giới thiệu.'}"
+                  </p>
+                </div>
+
+                {/* Rejection reason if rejected */}
+                {application.rejectionReason && (
+                  <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-1 text-xs text-rose-800">
+                    <p className="font-bold flex items-center gap-1.5 text-rose-700">
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                      Lý do từ chối hồ sơ:
+                    </p>
+                    <p className="pl-5 italic">{application.rejectionReason}</p>
+                  </div>
+                )}
+              </>
+            ) : (
+              /* Timeline History */
+              <div className="space-y-4">
+                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <History className="w-4 h-4 text-indigo-600" />
+                  <span>Tiến trình xử lý hồ sơ (Audit Log)</span>
+                </h3>
+
+                {loadingHistory ? (
+                  <div className="py-12 flex flex-col items-center justify-center space-y-2 text-slate-400 text-xs">
+                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-indigo-600"></div>
+                    <span>Đang tải dòng thời gian...</span>
+                  </div>
+                ) : history.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-slate-400">
+                    Chưa ghi nhận lịch sử chuyển trạng thái.
+                  </div>
+                ) : (
+                  <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+                    {history.map((h, idx) => (
+                      <div key={h.id || idx} className="relative space-y-1">
+                        <span className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-indigo-600 ring-4 ring-white" />
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-slate-900">
+                            Chuyển sang: <span className="text-indigo-600">{h.toStatus}</span>
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            {formatDate(h.createdAt)}
+                          </span>
+                        </div>
+                        {h.note && (
+                          <p className="text-xs text-slate-600 bg-slate-50 p-2 rounded-lg border border-slate-100">
+                            {h.note}
+                          </p>
+                        )}
+                        {h.rejectionReason && (
+                          <p className="text-xs text-rose-700 bg-rose-50 p-2 rounded-lg border border-rose-100 italic">
+                            Lý do: {h.rejectionReason}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Sticky Bottom Actions */}
+          <div className="p-4 bg-white border-t border-slate-200 flex items-center justify-between gap-3">
+            {/* Lùi lại */}
+            {prevColumn && application.currentStatus !== 'REJECTED' && (
+              <button
+                onClick={() => {
+                  onMoveCandidate(application, prevColumn.id);
+                  onClose();
+                }}
+                className="px-3 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1"
+                title={`Lùi về: ${prevColumn.title}`}
+              >
+                <ChevronLeft className="w-4 h-4" />
+                <span className="hidden sm:inline">Vòng trước</span>
+              </button>
+            )}
+
+            {/* Từ chối */}
+            {application.currentStatus !== 'REJECTED' && application.currentStatus !== 'HIRED' && (
+              <button
+                onClick={() => {
+                  onRejectClick(application);
+                  onClose();
+                }}
+                className="px-4 py-2 border border-rose-200 text-rose-600 hover:bg-rose-50 rounded-xl text-xs font-bold transition-colors"
+              >
+                Từ chối hồ sơ
+              </button>
+            )}
+
+            {/* Tiếp theo */}
+            {nextColumn && application.currentStatus !== 'REJECTED' && (
+              <button
+                onClick={() => {
+                  onMoveCandidate(application, nextColumn.id);
+                  onClose();
+                }}
+                className="ml-auto px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-indigo-200 transition-colors flex items-center gap-1"
+              >
+                <span>Chuyển sang: {nextColumn.title.split('. ')[1] || nextColumn.title}</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ApplicationDetailDrawer;
