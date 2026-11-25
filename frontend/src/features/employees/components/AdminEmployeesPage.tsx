@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   Users, 
   Plus, 
@@ -28,6 +29,7 @@ import { useAuth } from '@/context/AuthContext';
 import { employeeApi, positionApi, departmentApi } from '@/api';
 
 export const AdminEmployeesPage: React.FC = () => {
+  const navigate = useNavigate();
   const { currentRole, isBackendOnline } = useAuth();
 
   // Data states
@@ -47,7 +49,6 @@ export const AdminEmployeesPage: React.FC = () => {
   // Modals state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -213,10 +214,9 @@ export const AdminEmployeesPage: React.FC = () => {
     setIsEditModalOpen(true);
   };
 
-  // Open Detail Modal
+  // Open Detail Page
   const handleOpenDetail = (emp: Employee) => {
-    setSelectedEmployee(emp);
-    setIsDetailModalOpen(true);
+    navigate(`/admin/employees/${emp.id}`);
   };
 
   // Open Delete Modal
@@ -758,180 +758,6 @@ export const AdminEmployeesPage: React.FC = () => {
           </table>
         </div>
       </div>
-
-      {/* MODAL: VIEW EMPLOYEE DETAILS */}
-      {isDetailModalOpen && selectedEmployee && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl max-w-3xl w-full border border-slate-200 shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
-            {/* Modal Header */}
-            <div className="px-6 py-5 bg-gradient-to-r from-indigo-700 to-indigo-900 text-white flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <img
-                  src={selectedEmployee.avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120&auto=format&fit=crop&q=80'}
-                  alt={selectedEmployee.fullName}
-                  className="w-14 h-14 rounded-full object-cover border-2 border-white/60 shadow"
-                />
-                <div>
-                  <h3 className="text-lg font-bold flex items-center gap-2">
-                    {selectedEmployee.fullName}
-                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-white/20 text-white font-mono">
-                      {selectedEmployee.employeeCode}
-                    </span>
-                  </h3>
-                  <p className="text-xs text-indigo-200">
-                    {selectedEmployee.positionName} • {selectedEmployee.departmentName}
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsDetailModalOpen(false)}
-                className="p-2 rounded-xl text-white/80 hover:text-white hover:bg-white/10 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto text-xs text-slate-700">
-              {/* Group 1: Thông tin liên hệ & Định danh */}
-              <div>
-                <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2 border-b border-slate-100 pb-2 mb-3">
-                  <UserIcon className="w-4 h-4 text-indigo-600" />
-                  1. Thông tin cá nhân & Tài khoản
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl">
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Email đăng nhập</span>
-                    <span className="font-semibold text-slate-800">{selectedEmployee.email}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Số điện thoại</span>
-                    <span className="font-semibold text-slate-800">{selectedEmployee.phone}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Giới tính</span>
-                    <span className="font-semibold text-slate-800">
-                      {selectedEmployee.gender === 'FEMALE' ? 'Nữ' : selectedEmployee.gender === 'MALE' ? 'Nam' : 'Khác'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Ngày sinh</span>
-                    <span className="font-semibold text-slate-800">{selectedEmployee.dob || 'Chưa cập nhật'}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Tên thường gọi / Viết tắt</span>
-                    <span className="font-semibold text-slate-800">{selectedEmployee.shortName || '---'}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Vai trò hệ thống</span>
-                    <span className="font-semibold text-indigo-600">{selectedEmployee.roleName || 'ROLE_HR'}</span>
-                  </div>
-                  <div className="sm:col-span-3">
-                    <span className="text-slate-400 block text-[11px]">Địa chỉ thường trú</span>
-                    <span className="font-semibold text-slate-800">{selectedEmployee.address || 'Chưa cập nhật'}</span>
-                  </div>
-                  {selectedEmployee.profile && (
-                    <div className="sm:col-span-3">
-                      <span className="text-slate-400 block text-[11px]">Ghi chú hồ sơ / Giới thiệu</span>
-                      <p className="text-slate-600 mt-1 italic">{selectedEmployee.profile}</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Group 2: Pháp lý & Ngân hàng */}
-              <div>
-                <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2 border-b border-slate-100 pb-2 mb-3">
-                  <CreditCard className="w-4 h-4 text-indigo-600" />
-                  2. Pháp lý & Ngân hàng nhận lương
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl">
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Số Căn cước công dân</span>
-                    <span className="font-mono font-bold text-slate-800">{selectedEmployee.cccd || 'Chưa có'}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Ngày cấp CCCD</span>
-                    <span className="font-semibold text-slate-800">{selectedEmployee.cccdIssueDate || '---'}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Nơi cấp CCCD</span>
-                    <span className="font-semibold text-slate-800">{selectedEmployee.cccdIssuePlace || '---'}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Số tài khoản ngân hàng</span>
-                    <span className="font-mono font-bold text-slate-800">{selectedEmployee.bankAccount || '---'}</span>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <span className="text-slate-400 block text-[11px]">Ngân hàng mở tài khoản</span>
-                    <span className="font-semibold text-slate-800">{selectedEmployee.bankName || '---'}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Group 3: Công việc & Hợp đồng */}
-              <div>
-                <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2 border-b border-slate-100 pb-2 mb-3">
-                  <Briefcase className="w-4 h-4 text-indigo-600" />
-                  3. Hợp đồng lao động & Tổ chức
-                </h4>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl">
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Ngày gia nhập công ty</span>
-                    <span className="font-semibold text-slate-800">{selectedEmployee.joinDate}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Loại hợp đồng</span>
-                    <span className="font-semibold text-indigo-600">{selectedEmployee.contractType}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Thời hạn hợp đồng</span>
-                    <span className="font-semibold text-slate-800">
-                      {selectedEmployee.contractStartDate || 'Từ đầu'} {selectedEmployee.contractEndDate ? `đến ${selectedEmployee.contractEndDate}` : '(Vô thời hạn)'}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Phòng ban</span>
-                    <span className="font-semibold text-slate-800">{selectedEmployee.departmentName}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Chức danh</span>
-                    <span className="font-semibold text-slate-800">{selectedEmployee.positionName}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[11px]">Trạng thái hồ sơ</span>
-                    <span className="font-semibold text-emerald-600">
-                      {selectedEmployee.status === 1 ? 'Đang hoạt động' : 'Tạm khóa'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsDetailModalOpen(false);
-                  handleOpenEdit(selectedEmployee);
-                }}
-                className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-semibold text-xs transition-colors flex items-center gap-1.5"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-                Chỉnh sửa hồ sơ
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsDetailModalOpen(false)}
-                className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl font-semibold text-xs transition-colors"
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* MODAL: CREATE / EDIT EMPLOYEE (Tabbed & Non-overflowing Layout) */}
       {(isCreateModalOpen || isEditModalOpen) && (

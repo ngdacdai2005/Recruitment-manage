@@ -3,13 +3,16 @@ import { RouteObject } from 'react-router-dom';
 import { AdminLayout } from '../layouts/AdminLayout';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { JobsPage } from '../features/jobs/JobsPage';
+import { JobDetailPage } from '../features/jobs/JobDetailPage';
 import { CandidatesPage } from '../features/candidates/CandidatesPage';
 import { CandidateDetailPage } from '../features/candidates/CandidateDetailPage';
 import { InterviewsPage } from '../features/interviews/InterviewsPage';
+import { InterviewDetailPage } from '../features/interviews/InterviewDetailPage';
 import { LeaderSlotsPage } from '../features/interviews/LeaderSlotsPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { NotificationsPage } from '../features/notifications/NotificationsPage';
 import { EmployeesPage } from '../features/employees/EmployeesPage';
+import { EmployeeDetailPage } from '../features/employees/EmployeeDetailPage';
 import { DepartmentsPage } from '../features/departments/DepartmentsPage';
 import { PositionsPage } from '../features/positions/PositionsPage';
 import { ApplicationsPage } from '../features/applications/ApplicationsPage';
@@ -81,9 +84,29 @@ export const adminRoutes: RouteObject[] = [
               'ROLE_DEPARTMENT_HEAD',
               'ROLE_TALENT_SOURCER',
             ]}
-            moduleName="Danh sách yêu cầu tuyển dụng"
+            moduleName="Yêu cầu tuyển dụng"
           >
             <JobsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'jobs/:id',
+        element: (
+          <ProtectedRoute
+            allowedRoles={[
+              'ROLE_ADMIN',
+              'ROLE_HR',
+              'ROLE_LEADER',
+              'ROLE_SUPER_ADMIN',
+              'ROLE_HR_MANAGER',
+              'ROLE_RECRUITER',
+              'ROLE_DEPARTMENT_HEAD',
+              'ROLE_TALENT_SOURCER',
+            ]}
+            moduleName="Chi tiết yêu cầu tuyển dụng"
+          >
+            <JobDetailPage />
           </ProtectedRoute>
         ),
       },
@@ -172,6 +195,27 @@ export const adminRoutes: RouteObject[] = [
         ),
       },
       {
+        path: 'interviews/:id',
+        element: (
+          <ProtectedRoute
+            allowedRoles={[
+              'ROLE_ADMIN',
+              'ROLE_HR',
+              'ROLE_LEADER',
+              'ROLE_SUPER_ADMIN',
+              'ROLE_HR_MANAGER',
+              'ROLE_RECRUITER',
+              'ROLE_INTERVIEWER',
+              'ROLE_DEPARTMENT_HEAD',
+              'ROLE_HR_ASSISTANT',
+            ]}
+            moduleName="Chi tiết lịch phỏng vấn"
+          >
+            <InterviewDetailPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
         path: 'reports',
         element: (
           <ProtectedRoute
@@ -208,6 +252,23 @@ export const adminRoutes: RouteObject[] = [
             moduleName="Nhân viên"
           >
             <EmployeesPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'employees/:id',
+        element: (
+          <ProtectedRoute
+            allowedRoles={[
+              'ROLE_ADMIN',
+              'ROLE_HR',
+              'ROLE_SUPER_ADMIN',
+              'ROLE_HR_MANAGER',
+              'ROLE_RECRUITER',
+            ]}
+            moduleName="Chi tiết nhân viên"
+          >
+            <EmployeeDetailPage />
           </ProtectedRoute>
         ),
       },

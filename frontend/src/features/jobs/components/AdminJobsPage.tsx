@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Plus,
   Search,
@@ -7,8 +8,6 @@ import {
   AlertCircle,
   RotateCcw,
   Eye,
-  CheckCircle2,
-  XCircle,
 } from 'lucide-react';
 import { Job, JobStatus, Department } from '@/types';
 import { useAuth } from '@/context/AuthContext';
@@ -22,14 +21,14 @@ const formatDate = (val?: string) => {
 };
 
 export const AdminJobsPage: React.FC = () => {
-  const { currentRole, isBackendOnline } = useAuth();
+  const navigate = useNavigate();
+  const { currentRole } = useAuth();
   const [jobs, setJobs] = useState<Job[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [creatorFilter, setCreatorFilter] = useState<string>('ALL');
-  const [selectedJobDetail, setSelectedJobDetail] = useState<Job | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const loadData = () => {
@@ -102,22 +101,6 @@ export const AdminJobsPage: React.FC = () => {
     }
     return true;
   });
-
-  const handleStatusChange = async (jobId: number, nextStatus: JobStatus) => {
-    setActionError(null);
-    if (isBackendOnline) {
-      try {
-        await jobApi.updateJobStatus(jobId, nextStatus);
-      } catch (e: any) {
-        setActionError(e?.message || 'Không thể cập nhật trạng thái yêu cầu');
-        return;
-      }
-    }
-    setJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, status: nextStatus } : j)));
-    if (selectedJobDetail?.id === jobId) {
-      setSelectedJobDetail((prev) => (prev ? { ...prev, status: nextStatus } : null));
-    }
-  };
 
   const handleDeleteJob = async (job: Job) => {
     if (!window.confirm(`Xác nhận xóa yêu cầu "${job.requestCode || job.title}"?`)) return;
@@ -358,7 +341,7 @@ export const AdminJobsPage: React.FC = () => {
                     <td className="py-3.5 px-4">
                       <button
                         type="button"
-                        onClick={() => setSelectedJobDetail(job)}
+                        onClick={() => navigate(`/admin/jobs/${job.id}`)}
                         className="font-mono font-semibold text-indigo-600 hover:underline"
                       >
                         {job.requestCode || `RR-${job.id}`}
@@ -394,9 +377,9 @@ export const AdminJobsPage: React.FC = () => {
                       <div className="inline-flex items-center gap-1">
                         <button
                           type="button"
-                          onClick={() => setSelectedJobDetail(job)}
+                          onClick={() => navigate(`/admin/jobs/${job.id}`)}
                           className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
-                          title="Xem & duyệt yêu cầu"
+                          title="Xem chi tiết yêu cầu"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
@@ -417,104 +400,6 @@ export const AdminJobsPage: React.FC = () => {
           </table>
         </div>
       </div>
-
-      {/* Job Detail & Status Modal */}
-      {selectedJobDetail && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-              <div>
-                <div className="text-[11px] font-mono font-bold text-indigo-600">
-                  {selectedJobDetail.requestCode || `RR-${selectedJobDetail.id}`}
-                </div>
-                <h3 className="text-lg font-extrabold text-slate-900">
-                  {selectedJobDetail.title}
-                </h3>
-              </div>
-              <button
-                onClick={() => setSelectedJobDetail(null)}
-                className="text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
-                <div>
-                  <span className="text-slate-400">Phòng ban</span>
-                  <p className="font-bold text-slate-800 mt-0.5">
-                    {selectedJobDetail.department?.name}
-                  </p>
-                </div>
-                <div>
-                  <span className="text-slate-400">Cấp bậc</span>
-                  <p className="font-bold text-slate-800 mt-0.5">{selectedJobDetail.jobLevel}</p>
-                </div>
-                <div>
-                  <span className="text-slate-400">Số lượng</span>
-                  <p className="font-bold text-slate-800 mt-0.5">
-                    {selectedJobDetail.quantity} nhân sự
-                  </p>
-                </div>
-                <div>
-                  <span className="text-slate-400">Hạn nộp</span>
-                  <p className="font-bold text-slate-800 mt-0.5">{selectedJobDetail.deadline}</p>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="font-bold text-slate-800 mb-1">Mô tả công việc</h4>
-                <p className="text-slate-600 whitespace-pre-line leading-relaxed">
-                  {selectedJobDetail.description}
-                </p>
-              </div>
-
-              <div>
-                <h4 className="font-bold text-slate-800 mb-1">Yêu cầu ứng viên</h4>
-                <p className="text-slate-600 whitespace-pre-line leading-relaxed">
-                  {selectedJobDetail.requirements}
-                </p>
-              </div>
-            </div>
-
-            <div className="p-4 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
-              <div>{getStatusBadge(selectedJobDetail.status)}</div>
-              <div className="flex items-center gap-2">
-                {selectedJobDetail.status !== 'PUBLISHED' && (
-                  <button
-                    type="button"
-                    onClick={() => handleStatusChange(selectedJobDetail.id, 'PUBLISHED')}
-                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Duyệt & Đăng tuyển</span>
-                  </button>
-                )}
-                {selectedJobDetail.status === 'PENDING_APPROVAL' && (
-                  <button
-                    type="button"
-                    onClick={() => handleStatusChange(selectedJobDetail.id, 'REJECTED')}
-                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold"
-                  >
-                    <XCircle className="w-3.5 h-3.5" />
-                    <span>Từ chối</span>
-                  </button>
-                )}
-                {selectedJobDetail.status === 'PUBLISHED' && (
-                  <button
-                    type="button"
-                    onClick={() => handleStatusChange(selectedJobDetail.id, 'CLOSED')}
-                    className="px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold"
-                  >
-                    Đóng yêu cầu
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Create Job Modal */}
       {isModalOpen && (

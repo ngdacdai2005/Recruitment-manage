@@ -24,9 +24,7 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import { Application, ApplicationStatus, Interview, Job } from '@/types';
-import { useAuth } from '@/context/AuthContext';
 import { applicationApi, fileApi, ManualApplicationRequest, Reviewer } from '@/api';
-import { ApplicationDetailDrawer } from '@/features/applications/components/ApplicationDetailDrawer';
 import { Link, useNavigate } from 'react-router-dom';
 
 interface AdminCandidatesPageProps {
@@ -62,7 +60,6 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
   onDeleteApplication,
 }) => {
   const navigate = useNavigate();
-  const { currentUser } = useAuth();
 
   // Filters & sorting
   const [keyword, setKeyword] = useState('');
@@ -71,8 +68,7 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
   const [sortOrder, setSortOrder] = useState<'NEWEST' | 'OLDEST'>('NEWEST');
   const [page, setPage] = useState(1);
 
-  // Drawer & Modals
-  const [selectedAppDetail, setSelectedAppDetail] = useState<Application | null>(null);
+  // Modals
   const [assigningApp, setAssigningApp] = useState<Application | null>(null);
   const [selectedLeaderId, setSelectedLeaderId] = useState<number | null>(null);
   const [leaderSearch, setLeaderSearch] = useState('');
@@ -755,7 +751,7 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                       {/* Request Code */}
                       <td className="py-3.5 px-4">
                         <Link
-                          to="/admin/jobs"
+                          to={`/admin/jobs/${app.job?.id}`}
                           className="font-mono font-semibold text-indigo-600 hover:underline text-[11px]"
                         >
                           {app.job?.requestCode || `RR-${app.job?.id}`}
@@ -890,9 +886,9 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => setSelectedAppDetail(app)}
+                            onClick={() => navigate(`/admin/candidates/${app.id}`)}
                             className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg"
-                            title="Xem nhanh"
+                            title="Xem chi tiết ứng viên"
                           >
                             <Eye className="w-4 h-4" />
                           </button>
@@ -1407,27 +1403,6 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
         </div>
       )}
 
-      {/* Detail Drawer */}
-      <ApplicationDetailDrawer
-        application={selectedAppDetail}
-        isOpen={Boolean(selectedAppDetail)}
-        onClose={() => setSelectedAppDetail(null)}
-        onMoveCandidate={(app, targetStatus) => {
-          if (onUpdateStatus) onUpdateStatus(app.id, targetStatus);
-          setSelectedAppDetail((prev) => (prev ? { ...prev, currentStatus: targetStatus } : null));
-        }}
-        onAssignLeaderClick={(app) => {
-          setAssigningApp(app);
-          setAssignNote('');
-          setLeaderSearch('');
-        }}
-        onRejectClick={(app) => {
-          setRejectingApp(app);
-          setRejectionReason('');
-        }}
-        onLeaderReview={onLeaderReview}
-        columns={columns}
-      />
     </div>
   );
 };

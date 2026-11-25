@@ -118,6 +118,11 @@ public class InterviewService {
         return interviewRepository.findByApplicationIdOrderByScheduledAtDesc(applicationId);
     }
 
+    public Interview getInterviewById(Long id) {
+        return interviewRepository.findById(id)
+                .orElseThrow(() -> new AppException("Không tìm thấy lịch phỏng vấn với ID: " + id, HttpStatus.NOT_FOUND));
+    }
+
     public List<Interview> getCandidateInterviews(Long candidateUserId) {
         return interviewRepository.findByCandidateUserId(candidateUserId);
     }

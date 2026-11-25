@@ -321,7 +321,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   <tr key={job.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3.5 px-4 font-medium text-slate-500">{idx + 1}</td>
                     <td className="py-3.5 px-4 font-mono font-semibold text-indigo-600">
-                      <Link to="/admin/jobs" className="hover:underline">
+                      <Link to={`/admin/jobs/${job.id}`} className="hover:underline">
                         {job.requestCode || `RR-${job.id}`}
                       </Link>
                     </td>
@@ -339,7 +339,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     <td className="py-3.5 px-4 text-slate-500">{formatDate(job.createdAt)}</td>
                     <td className="py-3.5 px-4 text-right">
                       <Link
-                        to="/admin/jobs"
+                        to={`/admin/jobs/${job.id}`}
                         className="inline-flex p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
                         title="Xem chi tiết yêu cầu"
                       >

@@ -50,6 +50,13 @@ public class InterviewController {
         return ResponseEntity.ok(ApiResponse.ok(interviewService.getAdminInterviews(interviewerId, search)));
     }
 
+    @GetMapping("/admin/interviews/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD')")
+    @Operation(summary = "Xem chi tiết một buổi phỏng vấn theo ID")
+    public ResponseEntity<ApiResponse<Interview>> getInterviewById(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.ok(interviewService.getInterviewById(id)));
+    }
+
     @GetMapping("/admin/interviews/application/{applicationId}")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD')")
     @Operation(summary = "Lấy lịch sử phỏng vấn theo hồ sơ ứng tuyển")

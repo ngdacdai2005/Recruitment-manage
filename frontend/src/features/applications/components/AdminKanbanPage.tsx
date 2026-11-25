@@ -25,9 +25,8 @@ import {
 } from 'lucide-react';
 import { Application, ApplicationStatus, Job } from '@/types';
 import { useAuth } from '@/context/AuthContext';
-import { ApplicationDetailDrawer } from './ApplicationDetailDrawer';
 import { applicationApi, Reviewer } from '@/api/applicationApi';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 const formatDate = (val: any): string => {
   if (!val) return 'Gần đây';
@@ -56,9 +55,9 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
   onLeaderReview
 }) => {
   const { currentUser, currentRole } = useAuth();
+  const navigate = useNavigate();
   const [selectedJobId, setSelectedJobId] = useState<number | 'ALL'>('ALL');
   const [selectedLeaderFilter, setSelectedLeaderFilter] = useState<string>('ALL');
-  const [selectedAppDetail, setSelectedAppDetail] = useState<Application | null>(null);
   
   // Rejection modal state
   const [rejectingApp, setRejectingApp] = useState<Application | null>(null);
@@ -333,7 +332,7 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
                   appsInCol.map(app => (
                     <div
                       key={app.id}
-                      onClick={() => setSelectedAppDetail(app)}
+                      onClick={() => navigate(`/admin/candidates/${app.id}`)}
                       className="bg-white rounded-xl p-4 border border-slate-200 shadow-sm hover:shadow-md hover:border-indigo-300 transition-all space-y-3 cursor-pointer group"
                     >
                       <div>
@@ -617,26 +616,6 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
         </div>
       )}
 
-      {/* Application Detail Drawer */}
-      <ApplicationDetailDrawer
-        application={selectedAppDetail}
-        isOpen={Boolean(selectedAppDetail)}
-        onClose={() => setSelectedAppDetail(null)}
-        onMoveCandidate={(app, targetStatus) => {
-          handleMoveCandidate(app, targetStatus);
-          setSelectedAppDetail(prev => prev ? { ...prev, currentStatus: targetStatus } : null);
-        }}
-        onAssignLeaderClick={(app) => {
-          setAssigningApp(app);
-          setAssignNote('');
-        }}
-        onRejectClick={(app) => {
-          setRejectingApp(app);
-          setRejectionReason('');
-        }}
-        onLeaderReview={onLeaderReview}
-        columns={columns}
-      />
     </div>
   );
 };

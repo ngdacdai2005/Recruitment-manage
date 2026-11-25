@@ -41,6 +41,10 @@ export const interviewApi = {
     return request<Interview[]>(`/admin/interviews/application/${applicationId}`);
   },
 
+  getInterviewById: async (id: number): Promise<Interview> => {
+    return request<Interview>(`/admin/interviews/${id}`);
+  },
+
   getCandidateInterviews: async (): Promise<Interview[]> => {
     return request<Interview[]>('/candidate/interviews');
   },

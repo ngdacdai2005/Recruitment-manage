@@ -300,7 +300,10 @@ export const CandidateDetailPage: React.FC = () => {
           </div>
           <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-slate-50 border border-slate-100">
             <span className="text-slate-500">Yêu cầu tuyển dụng</span>
-            <Link to="/admin/jobs" className="font-mono font-bold text-indigo-600 hover:underline">
+            <Link
+              to={`/admin/jobs/${application.job?.id}`}
+              className="font-mono font-bold text-indigo-600 hover:underline"
+            >
               {application.job?.requestCode || `RR-${application.job?.id}`}
             </Link>
           </div>
@@ -487,9 +490,10 @@ export const CandidateDetailPage: React.FC = () => {
                 </div>
               ) : (
                 interviews.map((inv) => (
-                  <div
+                  <Link
                     key={inv.id}
-                    className="p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    to={`/admin/interviews/${inv.id}`}
+                    className="p-4 rounded-xl border border-slate-200 hover:border-indigo-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
                   >
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
@@ -521,7 +525,7 @@ export const CandidateDetailPage: React.FC = () => {
                         </div>
                       </div>
                     )}
-                  </div>
+                  </Link>
                 ))
               )}
             </div>
