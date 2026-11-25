@@ -44,9 +44,9 @@ spring:
     properties:
       mail:
         smtp:
-          auth: false
+          auth: ${SPRING_MAIL_AUTH:false}
           starttls:
-            enable: false
+            enable: ${SPRING_MAIL_STARTTLS:false}
 
   servlet:
     multipart:
@@ -55,6 +55,10 @@ spring:
 
 # Custom Security & JWT Configuration
 app:
+  mail:
+    from: ${APP_MAIL_FROM:${SPRING_MAIL_USERNAME:talent@company.com}}
+  frontend:
+    url: ${APP_FRONTEND_URL:http://localhost:5173}
   jwt:
     secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000} # 24 hours

@@ -29,13 +29,16 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.web.util.HtmlUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 
@@ -55,6 +58,9 @@ public class ApplicationService {
     private final NotificationService notificationService;
     private final InterviewRepository interviewRepository;
     private final LeaderInterviewSlotRepository leaderSlotRepository;
+
+    @Value("${app.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
 
     @Transactional
     public Application applyJob(Long userId, ApplyJobRequest request) {
@@ -101,17 +107,21 @@ public class ApplicationService {
         historyRepository.save(initialHistory);
 
         // Thông báo cho ứng viên và HR/Admin
+        String recipientEmail = StringUtils.hasText(request.getEmail()) ? request.getEmail().trim() : candidate.getEmail();
+        String recipientName = StringUtils.hasText(request.getFullName()) ? request.getFullName().trim() : candidate.getFullName();
+        String applicationCode = buildApplicationCode(saved);
+
         notificationService.createNotification(
                 candidate.getUser(),
                 "Đã tiếp nhận hồ sơ ứng tuyển",
-                "Hồ sơ ứng tuyển vị trí \"" + job.getTitle() + "\" của bạn đã được ghi nhận thành công.",
+                "Hồ sơ ứng tuyển vị trí \"" + job.getTitle() + "\" (" + applicationCode + ") của bạn đã được ghi nhận thành công.",
                 "APPLICATION",
                 "/candidate/applications"
         );
-        notificationService.sendEmailAsync(
-                candidate.getEmail(),
-                "[RecruitPro] Xác nhận đã nhận hồ sơ - " + job.getTitle(),
-                "Xin chào " + candidate.getFullName() + ",\n\nHệ thống đã tiếp nhận hồ sơ ứng tuyển của bạn cho vị trí " + job.getTitle() + ". Bạn có thể theo dõi tiến trình xử lý tại Cổng Ứng Viên.\n\nTrân trọng."
+        notificationService.sendHtmlEmailAsync(
+                recipientEmail,
+                "[RecruitPro] Cảm ơn bạn đã ứng tuyển - " + job.getTitle() + " (" + applicationCode + ")",
+                buildApplicationConfirmationEmailHtml(recipientName, recipientEmail, job, saved, applicationCode)
         );
         notifyHrTeam(
                 "Hồ sơ ứng tuyển mới",
@@ -557,5 +567,111 @@ public class ApplicationService {
         for (User u : hrUsers) {
             notificationService.createNotification(u, title, content, type, linkUrl);
         }
+    }
+
+    private String buildApplicationCode(Application app) {
+        LocalDate date = app.getCreatedAt() != null ? app.getCreatedAt().toLocalDate() : LocalDate.now();
+        String datePart = date.format(DateTimeFormatter.ofPattern("yyMMdd"));
+        long idVal = app.getId() != null ? app.getId() : 0L;
+        return String.format("CV-%s-%04d", datePart, idVal);
+    }
+
+    private String buildApplicationConfirmationEmailHtml(
+            String candidateName,
+            String candidateEmail,
+            Job job,
+            Application app,
+            String applicationCode
+    ) {
+        String safeName = HtmlUtils.htmlEscape(candidateName != null ? candidateName : "Ứng viên");
+        String safeEmail = HtmlUtils.htmlEscape(candidateEmail != null ? candidateEmail : "");
+        String safeJobTitle = HtmlUtils.htmlEscape(job.getTitle() != null ? job.getTitle() : "Vị trí tuyển dụng");
+        String safeDept = HtmlUtils.htmlEscape(job.getDepartment() != null && job.getDepartment().getName() != null
+                ? job.getDepartment().getName()
+                : "Phòng ban chuyên môn");
+        String safeCvName = HtmlUtils.htmlEscape(StringUtils.hasText(app.getResumeFilename())
+                ? app.getResumeFilename()
+                : "CV đính kèm");
+        String safeCode = HtmlUtils.htmlEscape(applicationCode);
+        String submittedTime = (app.getCreatedAt() != null ? app.getCreatedAt() : LocalDateTime.now())
+                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
+        String trackingUrl = (frontendUrl != null ? frontendUrl.replaceAll("/+$", "") : "http://localhost:5173")
+                + "/candidate/applications";
+
+        return """
+                <div style="font-family: Arial, Helvetica, sans-serif; background-color: #f8fafc; padding: 32px 16px; color: #0f172a;">
+                  <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden;">
+                    <div style="height: 5px; background: linear-gradient(90deg, #4f46e5, #7c3aed, #38bdf8);"></div>
+                    <div style="padding: 28px 32px;">
+                      <p style="margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: #4f46e5; text-transform: uppercase;">
+                        RECRUITPRO · XÁC NHẬN ỨNG TUYỂN
+                      </p>
+                      <h1 style="margin: 0 0 16px; font-size: 22px; color: #0f172a;">
+                        Cảm ơn bạn đã ứng tuyển!
+                      </h1>
+                      <p style="margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: #334155;">
+                        Xin chào <strong>%s</strong>,
+                      </p>
+                      <p style="margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #334155;">
+                        Cảm ơn bạn đã dành thời gian quan tâm và gửi hồ sơ ứng tuyển tới công ty chúng tôi. Hệ thống xác nhận đã tiếp nhận đầy đủ form thông tin và CV của bạn cho vị trí <strong>%s</strong>.
+                      </p>
+
+                      <div style="background: #f5f3ff; border: 1px solid #e0e7ff; border-radius: 12px; padding: 16px 20px; margin-bottom: 22px;">
+                        <table style="width: 100%%; border-collapse: collapse; font-size: 13px; color: #334155;">
+                          <tr>
+                            <td style="padding: 6px 0; color: #64748b; width: 150px;">Mã ứng tuyển:</td>
+                            <td style="padding: 6px 0; font-weight: 700; color: #4f46e5;">%s</td>
+                          </tr>
+                          <tr>
+                            <td style="padding: 6px 0; color: #64748b;">Vị trí ứng tuyển:</td>
+                            <td style="padding: 6px 0; font-weight: 700; color: #0f172a;">%s</td>
+                          </tr>
+                          <tr>
+                            <td style="padding: 6px 0; color: #64748b;">Phòng ban:</td>
+                            <td style="padding: 6px 0;">%s</td>
+                          </tr>
+                          <tr>
+                            <td style="padding: 6px 0; color: #64748b;">Hồ sơ CV đã nhận:</td>
+                            <td style="padding: 6px 0;">%s</td>
+                          </tr>
+                          <tr>
+                            <td style="padding: 6px 0; color: #64748b;">Thời gian nộp:</td>
+                            <td style="padding: 6px 0;">%s</td>
+                          </tr>
+                          <tr>
+                            <td style="padding: 6px 0; color: #64748b;">Trạng thái hiện tại:</td>
+                            <td style="padding: 6px 0; font-weight: 700; color: #059669;">Chờ nhà tuyển dụng xem xét</td>
+                          </tr>
+                        </table>
+                      </div>
+
+                      <p style="margin: 0 0 22px; font-size: 13.5px; line-height: 1.6; color: #475569;">
+                        Bộ phận Tuyển dụng sẽ xem xét hồ sơ của bạn trong thời gian sớm nhất và phản hồi trực tiếp qua email <strong>%s</strong> hoặc trên Cổng Ứng Viên.
+                      </p>
+
+                      <div style="text-align: center; margin-bottom: 24px;">
+                        <a href="%s" style="display: inline-block; background: #4f46e5; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 10px;">
+                          Xem hồ sơ đã nộp →
+                        </a>
+                      </div>
+
+                      <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
+                      <p style="margin: 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                        Email này được gửi tự động từ Hệ thống Tuyển dụng RecruitPro. Vui lòng không chia sẻ mã ứng tuyển cho người khác.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                """.formatted(
+                safeName,
+                safeJobTitle,
+                safeCode,
+                safeJobTitle,
+                safeDept,
+                safeCvName,
+                submittedTime,
+                safeEmail,
+                trackingUrl
+        );
     }
 }

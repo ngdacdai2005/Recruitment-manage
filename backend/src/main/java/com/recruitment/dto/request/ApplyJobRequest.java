@@ -21,6 +21,9 @@ public class ApplyJobRequest {
     @NotBlank(message = "Đường dẫn file CV không được để trống")
     private String resumeUrl;
 
+    private String fullName;
+    private String email;
+    private String phone;
     private String resumeFilename;
     private String coverLetter;
     private BigDecimal expectedSalary;
