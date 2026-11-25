@@ -14,6 +14,7 @@ import {
 import { Application, Job, JobStatus } from '@/types';
 import { applicationApi, jobApi } from '@/api';
 import { resolveFileUrl } from '@/utils/applicationStatus';
+import { useAuth } from '@/context/AuthContext';
 
 const formatDate = (val?: string) => {
   if (!val) return '-';
@@ -32,6 +33,8 @@ const formatSalary = (job: Job) => {
 export const JobDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { currentRole } = useAuth();
+  const canApproveOrCloseJob = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER'].includes(currentRole || '');
 
   const [job, setJob] = useState<Job | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
@@ -258,37 +261,39 @@ export const JobDetailPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {job.status !== 'PUBLISHED' && (
-            <button
-              type="button"
-              onClick={() => handleStatusChange('PUBLISHED')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Duyệt & Đăng tuyển</span>
-            </button>
-          )}
-          {job.status === 'PENDING_APPROVAL' && (
-            <button
-              type="button"
-              onClick={() => handleStatusChange('REJECTED')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold"
-            >
-              <XCircle className="w-3.5 h-3.5" />
-              <span>Từ chối</span>
-            </button>
-          )}
-          {job.status === 'PUBLISHED' && (
-            <button
-              type="button"
-              onClick={() => handleStatusChange('CLOSED')}
-              className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
-            >
-              Đóng yêu cầu
-            </button>
-          )}
-        </div>
+        {canApproveOrCloseJob && (
+          <div className="flex items-center gap-2">
+            {job.status !== 'PUBLISHED' && (
+              <button
+                type="button"
+                onClick={() => handleStatusChange('PUBLISHED')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Duyệt & Đăng tuyển</span>
+              </button>
+            )}
+            {job.status === 'PENDING_APPROVAL' && (
+              <button
+                type="button"
+                onClick={() => handleStatusChange('REJECTED')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold"
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>Từ chối</span>
+              </button>
+            )}
+            {job.status === 'PUBLISHED' && (
+              <button
+                type="button"
+                onClick={() => handleStatusChange('CLOSED')}
+                className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+              >
+                Đóng yêu cầu
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Request Summary Info Card */}

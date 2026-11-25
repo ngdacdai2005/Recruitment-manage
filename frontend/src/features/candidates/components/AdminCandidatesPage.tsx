@@ -26,6 +26,7 @@ import {
 import { Application, ApplicationStatus, Interview, Job } from '@/types';
 import { applicationApi, fileApi, ManualApplicationRequest, Reviewer } from '@/api';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '@/context/AuthContext';
 
 interface AdminCandidatesPageProps {
   applications: Application[];
@@ -60,6 +61,20 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
   onDeleteApplication,
 }) => {
   const navigate = useNavigate();
+  const { currentRole } = useAuth();
+
+  const canManageHr = [
+    'ROLE_ADMIN',
+    'ROLE_SUPER_ADMIN',
+    'ROLE_HR',
+    'ROLE_HR_MANAGER',
+  ].includes(currentRole || '');
+  const canCreateOrTransition = canManageHr || currentRole === 'ROLE_RECRUITER';
+  const canLeaderReview =
+    canManageHr ||
+    currentRole === 'ROLE_LEADER' ||
+    currentRole === 'ROLE_INTERVIEWER' ||
+    currentRole === 'ROLE_DEPARTMENT_HEAD';
 
   // Filters & sorting
   const [keyword, setKeyword] = useState('');
@@ -395,6 +410,7 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
       await onUpdateStatus(
         evaluatingApp.id,
         targetStatus,
+        evalResult === 'FAIL' ? evalNote || 'Chưa đạt phỏng vấn' : undefined,
         evalNote || (evalResult === 'PASS' ? 'Đạt phỏng vấn' : 'Chưa đạt phỏng vấn')
       );
       setEvaluatingApp(null);
@@ -442,6 +458,7 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
       await onUpdateStatus(
         hiringApp.id,
         'HIRED',
+        undefined,
         'Ứng viên nhận việc. Tự động khởi tạo hồ sơ nhân sự.'
       );
       setHiringApp(null);
@@ -471,14 +488,16 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
           <p className="text-xs text-slate-500 mt-1">Quản trị toàn bộ ứng viên</p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setAddModalOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Thêm ứng viên</span>
-        </button>
+        {canCreateOrTransition && (
+          <button
+            type="button"
+            onClick={() => setAddModalOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors self-start sm:self-auto"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Thêm ứng viên</span>
+          </button>
+        )}
       </div>
 
       {/* Success Toast */}
@@ -808,48 +827,62 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                       {/* Interview / Leader Column (Interactive) */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         {app.currentStatus === 'APPLIED' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setAssigningApp(app);
-                              setAssignNote('');
-                              setLeaderSearch('');
-                            }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px]"
-                          >
-                            <AlertTriangle className="w-3 h-3 text-amber-600" />
-                            <span>Gửi Leader</span>
-                          </button>
+                          canManageHr ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAssigningApp(app);
+                                setAssignNote('');
+                                setLeaderSearch('');
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px]"
+                            >
+                              <AlertTriangle className="w-3 h-3 text-amber-600" />
+                              <span>Gửi Leader</span>
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">Chờ HR gửi Leader</span>
+                          )
                         )}
 
                         {(app.currentStatus === 'SENT_TO_LEADER' ||
                           app.currentStatus === 'SCREENING') && (
                           <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setReviewingApp(app);
-                                setLeaderReviewNote(app.leaderReviewNote || '');
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px]"
-                              title="Nhấn để duyệt CV"
-                            >
-                              <Check className="w-3 h-3" />
-                              <span>
-                                Đã gửi Leader ({app.assignedLeader?.fullName?.split(' ').pop() || 'Leader'})
+                            {canLeaderReview ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReviewingApp(app);
+                                  setLeaderReviewNote(app.leaderReviewNote || '');
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px]"
+                                title="Nhấn để duyệt CV"
+                              >
+                                <Check className="w-3 h-3" />
+                                <span>
+                                  Đã gửi Leader ({app.assignedLeader?.fullName?.split(' ').pop() || 'Leader'})
+                                </span>
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-amber-700 font-medium">
+                                Đang chờ {app.assignedLeader?.fullName || 'Leader'} duyệt
                               </span>
-                            </button>
+                            )}
                           </div>
                         )}
 
                         {app.currentStatus === 'PENDING_SCHEDULE' && (
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/admin/interviews?scheduleAppId=${app.id}`)}
-                            className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-[11px]"
-                          >
-                            Tạo lịch phỏng vấn
-                          </button>
+                          canCreateOrTransition ? (
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/admin/interviews?scheduleAppId=${app.id}`)}
+                              className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-[11px]"
+                            >
+                              Tạo lịch phỏng vấn
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">Chờ HR lập lịch</span>
+                          )
                         )}
 
                         {(app.currentStatus === 'INTERVIEW_SCHEDULED' ||
@@ -878,7 +911,7 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                               >
                                 Chấm điểm PV
                               </button>
-                            ) : (
+                            ) : canCreateOrTransition ? (
                               <button
                                 type="button"
                                 onClick={() => {
@@ -890,43 +923,51 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                               >
                                 Đánh giá
                               </button>
-                            )}
+                            ) : null}
                           </div>
                         )}
 
                         {app.currentStatus === 'INTERVIEW_PASSED' && (
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOfferingApp(app);
-                                setOfferNote('');
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold text-[11px]"
-                            >
-                              <Send className="w-3 h-3" />
-                              <span>Gửi Offer</span>
-                            </button>
+                          canCreateOrTransition ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOfferingApp(app);
+                                  setOfferNote('');
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold text-[11px]"
+                              >
+                                <Send className="w-3 h-3" />
+                                <span>Gửi Offer</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setHiringApp(app)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]"
+                              >
+                                <Sparkles className="w-3 h-3" />
+                                <span>Tuyển dụng</span>
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-violet-700 font-semibold">Đạt PV • Chờ HR Offer</span>
+                          )
+                        )}
+
+                        {app.currentStatus === 'OFFER' && (
+                          canCreateOrTransition ? (
                             <button
                               type="button"
                               onClick={() => setHiringApp(app)}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]"
                             >
                               <Sparkles className="w-3 h-3" />
-                              <span>Tuyển dụng</span>
+                              <span>Chốt Tuyển dụng</span>
                             </button>
-                          </div>
-                        )}
-
-                        {app.currentStatus === 'OFFER' && (
-                          <button
-                            type="button"
-                            onClick={() => setHiringApp(app)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]"
-                          >
-                            <Sparkles className="w-3 h-3" />
-                            <span>Chốt Tuyển dụng</span>
-                          </button>
+                          ) : (
+                            <span className="text-[11px] text-fuchsia-700 font-semibold">Đã gửi Offer</span>
+                          )
                         )}
 
                         {app.currentStatus === 'HIRED' && (
@@ -945,7 +986,7 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                           </Link>
                         )}
 
-                        {app.currentStatus === 'REJECTED' && (
+                        {(app.currentStatus === 'REJECTED' || app.currentStatus === 'WITHDRAWN') && (
                           <span className="text-slate-400 text-[11px]">—</span>
                         )}
                       </td>
@@ -961,14 +1002,16 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                           >
                             <Eye className="w-4 h-4" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(app)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
-                            title="Xóa hồ sơ"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {canManageHr && (
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(app)}
+                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg"
+                              title="Xóa hồ sơ"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

@@ -31,6 +31,7 @@ import { employeeApi, positionApi, departmentApi } from '@/api';
 export const AdminEmployeesPage: React.FC = () => {
   const navigate = useNavigate();
   const { currentRole, isBackendOnline } = useAuth();
+  const canManageEmployees = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER'].includes(currentRole || '');
 
   // Data states
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -485,13 +486,15 @@ export const AdminEmployeesPage: React.FC = () => {
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-indigo-600' : ''}`} />
           </button>
-          <button
-            onClick={handleOpenCreate}
-            className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-sm transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Thêm nhân viên mới</span>
-          </button>
+          {canManageEmployees && (
+            <button
+              onClick={handleOpenCreate}
+              className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-sm transition-all"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Thêm nhân viên mới</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -734,20 +737,24 @@ export const AdminEmployeesPage: React.FC = () => {
                           >
                             <Eye className="w-4 h-4" />
                           </button>
-                          <button
-                            onClick={() => handleOpenEdit(emp)}
-                            title="Chỉnh sửa thông tin"
-                            className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleOpenDelete(emp)}
-                            title="Xóa nhân viên"
-                            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {canManageEmployees && (
+                            <>
+                              <button
+                                onClick={() => handleOpenEdit(emp)}
+                                title="Chỉnh sửa thông tin"
+                                className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleOpenDelete(emp)}
+                                title="Xóa nhân viên"
+                                className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>

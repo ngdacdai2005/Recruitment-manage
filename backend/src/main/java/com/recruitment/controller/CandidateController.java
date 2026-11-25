@@ -100,10 +100,13 @@ public class CandidateController {
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
         String cvUrl = body.get("cvUrl");
+        if (!StringUtils.hasText(cvUrl) || (!cvUrl.startsWith("/api/v1/files/") && !cvUrl.startsWith("http://") && !cvUrl.startsWith("https://"))) {
+            throw new AppException("Đường dẫn CV không hợp lệ", HttpStatus.BAD_REQUEST);
+        }
         Candidate candidate = candidateRepository.findByUserId(userDetails.getId())
                 .orElseThrow(() -> new AppException("Hồ sơ không tồn tại", HttpStatus.NOT_FOUND));
 
-        candidate.setCurrentCvUrl(cvUrl);
+        candidate.setCurrentCvUrl(cvUrl.trim());
         Candidate updated = candidateRepository.save(candidate);
         return ResponseEntity.ok(ApiResponse.ok("Cập nhật CV thành công", updated));
     }

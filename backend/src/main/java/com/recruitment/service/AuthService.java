@@ -111,6 +111,11 @@ public class AuthService {
             throw new AppException("Refresh token không hợp lệ hoặc đã hết hạn", HttpStatus.UNAUTHORIZED);
         }
 
+        String tokenType = jwtTokenService.getTokenTypeFromToken(refreshToken);
+        if ("ACCESS".equalsIgnoreCase(tokenType)) {
+            throw new AppException("Không thể dùng Access Token để làm mới phiên", HttpStatus.UNAUTHORIZED);
+        }
+
         String email = jwtTokenService.getEmailFromToken(refreshToken);
         Integer tokenVersionInToken = jwtTokenService.getTokenVersionFromToken(refreshToken);
 
@@ -352,10 +357,10 @@ public class AuthService {
     }
 
     /**
-     * Đổi mật khẩu cho người dùng đang đăng nhập
+     * Đổi mật khẩu cho người dùng đang đăng nhập và cấp phát phiên token mới
      */
     @Transactional
-    public void changePassword(Long userId, String oldPassword, String newPassword) {
+    public AuthResponse changePassword(Long userId, String oldPassword, String newPassword, HttpServletResponse response) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException("Người dùng không tồn tại", HttpStatus.NOT_FOUND));
 
@@ -366,8 +371,31 @@ public class AuthService {
             throw new AppException("Mật khẩu mới phải có ít nhất 6 ký tự", HttpStatus.BAD_REQUEST);
         }
 
+        int nextVersion = user.getTokenVersion() != null ? user.getTokenVersion() + 1 : 1;
         user.setPasswordHash(passwordEncoder.encode(newPassword));
-        user.setTokenVersion(user.getTokenVersion() != null ? user.getTokenVersion() + 1 : 1);
+        user.setTokenVersion(nextVersion);
+
+        String role = user.getRole() != null ? user.getRole().getName() : "ROLE_CANDIDATE";
+        String newAccessToken = jwtTokenService.generateAccessToken(
+                user.getId(),
+                user.getEmail(),
+                user.getFullName(),
+                role,
+                nextVersion
+        );
+        String newRefreshToken = jwtTokenService.generateRefreshToken(user.getId(), user.getEmail(), nextVersion);
+        user.setRefreshTokenHash(TokenHashUtil.hashToken(newRefreshToken));
         userRepository.save(user);
+
+        long refreshExpirySeconds = jwtTokenService.getRefreshExpirationMs() / 1000;
+        CookieUtil.addRefreshTokenCookie(response, newRefreshToken, refreshExpirySeconds);
+
+        return AuthResponse.builder()
+                .accessToken(newAccessToken)
+                .userId(user.getId())
+                .email(user.getEmail())
+                .fullName(user.getFullName())
+                .role(role)
+                .build();
     }
 }

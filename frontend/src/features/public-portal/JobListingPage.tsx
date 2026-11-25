@@ -14,6 +14,7 @@ import { Job } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useMasterData } from '@/context/MasterDataContext';
 import { jobApi } from '@/api/jobApi';
+import { formatSalaryRange } from '@/utils/applicationStatus';
 
 interface JobListingPageProps {
   onSelectJob: (job: Job) => void;
@@ -268,7 +269,7 @@ export const JobListingPage: React.FC<JobListingPageProps> = ({
                     <span className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-slate-400" /> {job.location}</span>
                     <span className="flex items-center gap-1.5"><DollarSign className="w-3.5 h-3.5 text-emerald-600" /> 
                       <span className="font-bold text-slate-800">
-                        {job.salaryMin ? `${(job.salaryMin / 1000000).toFixed(0)} - ${(job.salaryMax! / 1000000).toFixed(0)} triệu` : 'Thỏa thuận'}
+                        {formatSalaryRange(job.salaryMin, job.salaryMax, job.isSalaryNegotiable)}
                       </span>
                     </span>
                     <span className="flex items-center gap-1.5"><Calendar className="w-3.5 h-3.5 text-slate-400" /> Hạn nộp: {job.deadline}</span>

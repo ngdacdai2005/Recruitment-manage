@@ -8,6 +8,7 @@ import {
   AlertCircle,
   RotateCcw,
   Eye,
+  Edit3,
 } from 'lucide-react';
 import { Job, JobStatus, Department } from '@/types';
 import { useAuth } from '@/context/AuthContext';
@@ -23,6 +24,8 @@ const formatDate = (val?: string) => {
 export const AdminJobsPage: React.FC = () => {
   const navigate = useNavigate();
   const { currentRole } = useAuth();
+  const canCreateOrEdit = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER'].includes(currentRole || '');
+  const canDeleteJob = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER'].includes(currentRole || '');
   const [jobs, setJobs] = useState<Job[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -65,8 +68,9 @@ export const AdminJobsPage: React.FC = () => {
     loadData();
   }, []);
 
-  // Create Job Modal state
+  // Create / Edit Job Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingJob, setEditingJob] = useState<Job | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [newTitle, setNewTitle] = useState('');
@@ -113,36 +117,86 @@ export const AdminJobsPage: React.FC = () => {
     }
   };
 
+  const openCreateModal = () => {
+    setEditingJob(null);
+    setModalError(null);
+    setNewTitle('');
+    setNewDeptId(departments[0]?.id || 1);
+    setNewLevel('Senior');
+    setNewType('Full-time');
+    setNewLocation('Hà Nội (Hybrid)');
+    setNewSalaryMin('25000000');
+    setNewSalaryMax('45000000');
+    setNewQuantity(1);
+    setNewDeadline('2026-12-31');
+    setNewDesc('Mô tả công việc và trách nhiệm chính...');
+    setNewReq('Yêu cầu về kỹ năng và kinh nghiệm...');
+    setNewBen('Quyền lợi, chế độ thưởng và bảo hiểm...');
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (job: Job) => {
+    setEditingJob(job);
+    setModalError(null);
+    setNewTitle(job.title);
+    setNewDeptId(job.department?.id || departments[0]?.id || 1);
+    setNewLevel(job.jobLevel || 'Senior');
+    setNewType(job.employmentType || 'Full-time');
+    setNewLocation(job.location || '');
+    setNewSalaryMin(job.salaryMin != null ? String(job.salaryMin) : '');
+    setNewSalaryMax(job.salaryMax != null ? String(job.salaryMax) : '');
+    setNewQuantity(job.quantity || 1);
+    setNewDeadline(job.deadline || '');
+    setNewDesc(job.description || '');
+    setNewReq(job.requirements || '');
+    setNewBen(job.benefits || '');
+    setIsModalOpen(true);
+  };
+
   const handleCreateJob = async (e: React.FormEvent) => {
     e.preventDefault();
     setModalError(null);
+
+    const sMin = newSalaryMin ? Number(newSalaryMin) : undefined;
+    const sMax = newSalaryMax ? Number(newSalaryMax) : undefined;
+    if (sMin !== undefined && sMax !== undefined && sMin > sMax) {
+      setModalError('Mức lương tối thiểu không được lớn hơn mức lương tối đa.');
+      return;
+    }
+
     setIsSubmitting(true);
     const dept = departments.find((d) => d.id === newDeptId) || departments[0];
 
     const jobData: Partial<Job> = {
-      title: newTitle,
-      slug: newTitle.toLowerCase().replace(/\s+/g, '-'),
+      title: newTitle.trim(),
+      slug: newTitle.trim().toLowerCase().replace(/\s+/g, '-'),
       department: dept,
       jobLevel: newLevel,
       employmentType: newType,
-      location: newLocation,
-      salaryMin: Number(newSalaryMin),
-      salaryMax: Number(newSalaryMax),
+      location: newLocation.trim(),
+      salaryMin: sMin,
+      salaryMax: sMax,
       quantity: newQuantity,
       deadline: newDeadline,
       description: newDesc,
       requirements: newReq,
       benefits: newBen,
-      status: currentRole === 'ROLE_RECRUITER' ? 'PENDING_APPROVAL' : 'PUBLISHED',
+      ...(editingJob ? {} : { status: currentRole === 'ROLE_RECRUITER' ? 'PENDING_APPROVAL' : 'PUBLISHED' }),
     };
 
     try {
-      const created = await jobApi.createJob(jobData, newDeptId);
-      setJobs((prev) => [created, ...prev]);
+      if (editingJob) {
+        const updated = await jobApi.updateJob(editingJob.id, jobData, newDeptId);
+        setJobs((prev) => prev.map((j) => (j.id === editingJob.id ? updated : j)));
+      } else {
+        const created = await jobApi.createJob(jobData, newDeptId);
+        setJobs((prev) => [created, ...prev]);
+      }
       setIsModalOpen(false);
+      setEditingJob(null);
       setNewTitle('');
     } catch (err: any) {
-      const errorMsg = err?.message || 'Không thể tạo yêu cầu tuyển dụng';
+      const errorMsg = err?.message || 'Không thể lưu yêu cầu tuyển dụng';
       setModalError(errorMsg);
     } finally {
       setIsSubmitting(false);
@@ -288,14 +342,16 @@ export const AdminJobsPage: React.FC = () => {
             <span>Làm mới</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setIsModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Tạo yêu cầu</span>
-          </button>
+          {canCreateOrEdit && (
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Tạo yêu cầu</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -383,14 +439,26 @@ export const AdminJobsPage: React.FC = () => {
                         >
                           <Eye className="w-4 h-4" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteJob(job)}
-                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                          title="Xóa yêu cầu"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        {canCreateOrEdit && (
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(job)}
+                            className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                            title="Chỉnh sửa yêu cầu"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                        )}
+                        {canDeleteJob && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteJob(job)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
+                            title="Xóa yêu cầu"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -408,7 +476,7 @@ export const AdminJobsPage: React.FC = () => {
             <div className="flex items-center justify-between border-b border-slate-100 p-6 shrink-0 bg-white">
               <div>
                 <h3 className="font-extrabold text-base text-slate-900">
-                  Tạo yêu cầu tuyển dụng mới
+                  {editingJob ? `Chỉnh sửa yêu cầu (${editingJob.requestCode || `RR-${editingJob.id}`})` : 'Tạo yêu cầu tuyển dụng mới'}
                 </h3>
                 <p className="text-xs text-slate-500">
                   Mã yêu cầu (RR-...) sẽ được hệ thống cấp tự động sau khi lưu
@@ -605,7 +673,7 @@ export const AdminJobsPage: React.FC = () => {
                   disabled={isSubmitting}
                   className="px-6 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 rounded-xl shadow-xs"
                 >
-                  {isSubmitting ? 'Đang lưu...' : 'Tạo yêu cầu'}
+                  {isSubmitting ? 'Đang lưu...' : editingJob ? 'Lưu thay đổi' : 'Tạo yêu cầu'}
                 </button>
               </div>
             </form>

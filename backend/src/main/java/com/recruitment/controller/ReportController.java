@@ -198,8 +198,15 @@ public class ReportController {
                         && a.getCurrentStatus() != ApplicationStatus.WITHDRAWN)
                 .count();
         long closedOrFilledRequests = filteredJobs.stream()
-                .filter(j -> j.getStatus() == JobStatus.CLOSED ||
-                        filteredApps.stream().anyMatch(a -> a.getJob() != null && Objects.equals(a.getJob().getId(), j.getId()) && a.getCurrentStatus() == ApplicationStatus.HIRED))
+                .filter(j -> {
+                    if (j.getStatus() == JobStatus.CLOSED) return true;
+                    int requiredQty = j.getQuantity() != null && j.getQuantity() > 0 ? j.getQuantity() : 1;
+                    long hiredForJob = filteredApps.stream()
+                            .filter(a -> a.getJob() != null && Objects.equals(a.getJob().getId(), j.getId())
+                                    && a.getCurrentStatus() == ApplicationStatus.HIRED)
+                            .count();
+                    return hiredForJob >= requiredQty;
+                })
                 .count();
 
         double hiredRate = totalApps > 0 ? Math.round((double) hiredApps / totalApps * 1000.0) / 10.0 : 0.0;
@@ -274,10 +281,15 @@ public class ReportController {
                     List<Application> list = entry.getValue();
                     String title = list.get(0).getJob().getTitle();
                     long total = list.size();
+                    long pass = list.stream().filter(a ->
+                            a.getCurrentStatus() == ApplicationStatus.INTERVIEW_PASSED
+                                    || a.getCurrentStatus() == ApplicationStatus.OFFER
+                                    || a.getCurrentStatus() == ApplicationStatus.HIRED
+                    ).count();
                     long fail = list.stream().filter(a -> a.getCurrentStatus() == ApplicationStatus.REJECTED).count();
-                    long pass = total - fail;
-                    double passRate = total > 0 ? Math.round((double) pass / total * 100.0) : 0;
-                    double failRate = total > 0 ? 100.0 - passRate : 0;
+                    long decided = pass + fail;
+                    double passRate = decided > 0 ? Math.round((double) pass / decided * 100.0) : 0;
+                    double failRate = decided > 0 ? 100.0 - passRate : 0;
                     return RecruitmentReportResponse.JobEffectivenessItem.builder()
                             .jobId(entry.getKey())
                             .jobTitle(title)

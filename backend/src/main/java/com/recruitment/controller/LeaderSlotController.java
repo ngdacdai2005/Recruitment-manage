@@ -33,7 +33,10 @@ public class LeaderSlotController {
             @RequestParam(required = false) Long leaderId,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-        Long targetId = leaderId != null ? leaderId : userDetails.getId();
+        boolean isAdminOrHr = userDetails.getAuthorities().stream()
+                .map(GrantedAuthority::getAuthority)
+                .anyMatch(a -> a.equals("ROLE_ADMIN") || a.equals("ROLE_HR") || a.equals("ROLE_SUPER_ADMIN") || a.equals("ROLE_HR_MANAGER"));
+        Long targetId = (leaderId != null && isAdminOrHr) ? leaderId : userDetails.getId();
         return ResponseEntity.ok(ApiResponse.ok(leaderSlotService.getMySlots(targetId)));
     }
 

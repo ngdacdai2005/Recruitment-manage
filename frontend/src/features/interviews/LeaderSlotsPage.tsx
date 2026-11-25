@@ -12,7 +12,12 @@ import {
 import { LeaderInterviewSlot, LeaderSlotSummary } from '@/types';
 import { leaderSlotApi } from '@/api';
 
-const toIsoDate = (d: Date) => d.toISOString().split('T')[0];
+const toIsoDate = (d: Date) => {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 
 const formatDateVi = (isoDate: string) => {
   const parts = isoDate.split('-');

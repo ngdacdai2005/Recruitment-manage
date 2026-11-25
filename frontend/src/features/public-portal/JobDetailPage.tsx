@@ -15,6 +15,7 @@ import {
 import { Job } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { jobApi } from '@/api/jobApi';
+import { formatSalaryRange } from '@/utils/applicationStatus';
 
 interface JobDetailPageProps {
   job: Job;
@@ -97,7 +98,7 @@ export const JobDetailPage: React.FC<JobDetailPageProps> = ({
             <div className="text-left sm:text-right">
               <span className="text-xs text-slate-500 font-medium">Mức lương dự kiến</span>
               <div className="text-xl sm:text-2xl font-extrabold text-indigo-600">
-                {job.salaryMin ? `${(job.salaryMin / 1000000).toFixed(0)} - ${(job.salaryMax! / 1000000).toFixed(0)} triệu VNĐ` : 'Thỏa thuận'}
+                {formatSalaryRange(job.salaryMin, job.salaryMax, job.isSalaryNegotiable, 'triệu VNĐ')}
               </div>
             </div>
 
@@ -207,7 +208,7 @@ export const JobDetailPage: React.FC<JobDetailPageProps> = ({
                   <div className="flex justify-between items-center text-[11px] text-slate-500">
                     <span>{item.department?.name || 'Chung'}</span>
                     <span className="font-bold text-indigo-600">
-                      {item.salaryMin ? `${(item.salaryMin/1000000).toFixed(0)}-${(item.salaryMax!/1000000).toFixed(0)}tr` : 'Thỏa thuận'}
+                      {formatSalaryRange(item.salaryMin, item.salaryMax, item.isSalaryNegotiable, 'tr')}
                     </span>
                   </div>
                 </div>

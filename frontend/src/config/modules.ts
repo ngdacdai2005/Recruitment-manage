@@ -247,7 +247,7 @@ export const APP_MODULES: AppModule[] = [
     icon: 'LayoutDashboard',
     group: 'CANDIDATE',
     groupLabel: 'Ứng tuyển',
-    allowedRoles: ['ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER'],
+    allowedRoles: ['ROLE_CANDIDATE'],
   },
   {
     key: 'candidate-applications',
@@ -258,7 +258,7 @@ export const APP_MODULES: AppModule[] = [
     icon: 'FileText',
     group: 'CANDIDATE',
     groupLabel: 'Ứng tuyển',
-    allowedRoles: ['ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER'],
+    allowedRoles: ['ROLE_CANDIDATE'],
   },
   {
     key: 'candidate-interviews',
@@ -269,7 +269,7 @@ export const APP_MODULES: AppModule[] = [
     icon: 'Calendar',
     group: 'CANDIDATE',
     groupLabel: 'Ứng tuyển',
-    allowedRoles: ['ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER'],
+    allowedRoles: ['ROLE_CANDIDATE'],
   },
   {
     key: 'candidate-saved-jobs',
@@ -280,7 +280,7 @@ export const APP_MODULES: AppModule[] = [
     icon: 'Bookmark',
     group: 'CANDIDATE',
     groupLabel: 'Ứng tuyển',
-    allowedRoles: ['ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER'],
+    allowedRoles: ['ROLE_CANDIDATE'],
   },
   {
     key: 'candidate-profile',
@@ -291,7 +291,7 @@ export const APP_MODULES: AppModule[] = [
     icon: 'UserCheck',
     group: 'CANDIDATE',
     groupLabel: 'Ứng tuyển',
-    allowedRoles: ['ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER'],
+    allowedRoles: ['ROLE_CANDIDATE'],
   },
   {
     key: 'candidate-notifications',
@@ -302,7 +302,7 @@ export const APP_MODULES: AppModule[] = [
     icon: 'Bell',
     group: 'CANDIDATE',
     groupLabel: 'Ứng tuyển',
-    allowedRoles: ['ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER'],
+    allowedRoles: ['ROLE_CANDIDATE'],
   },
 ];
 

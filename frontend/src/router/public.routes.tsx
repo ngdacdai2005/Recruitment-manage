@@ -120,14 +120,16 @@ export const PublicLayoutContainer: React.FC = () => {
   const [applications, setApplications] = useState<Application[]>([]);
 
   useEffect(() => {
-    if (isBackendOnline && currentUser) {
+    if (isBackendOnline && currentUser?.role === 'ROLE_CANDIDATE') {
       applicationApi.getMyApplications()
         .then(res => {
-          if (res && res.length > 0) setApplications(res);
+          setApplications(res || []);
         })
-        .catch(() => {});
+        .catch(() => setApplications([]));
+    } else {
+      setApplications([]);
     }
-  }, [isBackendOnline, currentUser?.id]);
+  }, [isBackendOnline, currentUser?.id, currentUser?.role]);
 
   return (
     <>

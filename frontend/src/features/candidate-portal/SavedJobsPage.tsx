@@ -15,6 +15,7 @@ import { applicationApi, savedJobApi, SavedJobItem } from '@/api';
 import { useAuth } from '@/context/AuthContext';
 import { ApplyModal } from '@/components/candidate/ApplyModal';
 import { ROUTES } from '@/constants/routes.constants';
+import { formatSalaryRange } from '@/utils/applicationStatus';
 
 export const SavedJobsPage: React.FC = () => {
   const { toggleSaveJob, currentUser } = useAuth();
@@ -95,7 +96,8 @@ export const SavedJobsPage: React.FC = () => {
             const job = item.job;
             if (!job) return null;
             const alreadyApplied = appliedJobIds.has(job.id);
-            const isClosed = job.status !== 'PUBLISHED';
+            const isExpired = Boolean(job.deadline && new Date(`${job.deadline}T23:59:59`) < new Date());
+            const isClosed = job.status !== 'PUBLISHED' || isExpired;
 
             return (
               <div
@@ -136,9 +138,7 @@ export const SavedJobsPage: React.FC = () => {
                     <span className="flex items-center gap-1">
                       <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
                       <strong className="text-slate-800">
-                        {job.salaryMin
-                          ? `${(job.salaryMin / 1000000).toFixed(0)} - ${(job.salaryMax! / 1000000).toFixed(0)} triệu`
-                          : 'Thỏa thuận'}
+                        {formatSalaryRange(job.salaryMin, job.salaryMax, job.isSalaryNegotiable)}
                       </strong>
                     </span>
                     <span className="flex items-center gap-1">

@@ -3,6 +3,8 @@
  * Tích hợp tự động token JWT, chuẩn hóa định dạng request/response và xử lý lỗi
  */
 
+import { appConfig } from '../config/app.config';
+
 export const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 
 export class ApiError extends Error {
@@ -17,24 +19,59 @@ export class ApiError extends Error {
   }
 }
 
+const LEGACY_TOKEN_KEY = 'rms_jwt_token';
+
 export const getToken = (): string | null => {
-  return localStorage.getItem('rms_jwt_token');
+  return (
+    localStorage.getItem(appConfig.storageKeys.accessToken) ||
+    localStorage.getItem(LEGACY_TOKEN_KEY)
+  );
 };
 
 export const setToken = (token: string): void => {
-  localStorage.setItem('rms_jwt_token', token);
+  localStorage.setItem(appConfig.storageKeys.accessToken, token);
+  localStorage.setItem(LEGACY_TOKEN_KEY, token);
 };
 
 export const removeToken = (): void => {
-  localStorage.removeItem('rms_jwt_token');
+  localStorage.removeItem(appConfig.storageKeys.accessToken);
+  localStorage.removeItem(LEGACY_TOKEN_KEY);
 };
 
 interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
+  _retry?: boolean;
+}
+
+let refreshPromise: Promise<string | null> | null = null;
+
+async function tryRefreshAccessToken(): Promise<string | null> {
+  if (!refreshPromise) {
+    refreshPromise = fetch(`${API_BASE_URL}/auth/refresh`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const json = await res.json();
+        const newToken = json?.data?.accessToken || json?.accessToken;
+        if (newToken) {
+          setToken(newToken);
+          return newToken as string;
+        }
+        return null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        refreshPromise = null;
+      });
+  }
+  return refreshPromise;
 }
 
 export async function request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-  const { params, headers = {}, ...customConfig } = options;
+  const { params, headers = {}, _retry = false, ...customConfig } = options;
 
   let url = `${API_BASE_URL}${endpoint}`;
   if (params) {
@@ -72,6 +109,20 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
   }
 
   const response = await fetch(url, config);
+
+  if (
+    response.status === 401 &&
+    !_retry &&
+    !endpoint.includes('/auth/login') &&
+    !endpoint.includes('/auth/register') &&
+    !endpoint.includes('/auth/refresh')
+  ) {
+    const newToken = await tryRefreshAccessToken();
+    if (newToken) {
+      return request<T>(endpoint, { ...options, _retry: true });
+    }
+    removeToken();
+  }
 
   if (response.status === 204) {
     return {} as T;

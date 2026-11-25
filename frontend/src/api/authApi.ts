@@ -95,10 +95,14 @@ export const authApi = {
     });
   },
 
-  changePassword: async (oldPassword: string, newPassword: string): Promise<void> => {
-    return request<void>('/auth/change-password', {
+  changePassword: async (oldPassword: string, newPassword: string): Promise<AuthResponse | void> => {
+    const res = await request<AuthResponse | void>('/auth/change-password', {
       method: 'POST',
       body: JSON.stringify({ oldPassword, newPassword }),
     });
+    if (res && typeof res === 'object' && 'accessToken' in res && res.accessToken) {
+      setToken(res.accessToken);
+    }
+    return res;
   },
 };

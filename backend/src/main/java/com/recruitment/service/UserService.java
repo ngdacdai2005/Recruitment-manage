@@ -24,7 +24,11 @@ public class UserService {
     }
 
     @Transactional
-    public User updateUserRole(Long userId, String roleName) {
+    public User updateUserRole(Long userId, String roleName, Long currentUserId) {
+        if (currentUserId != null && currentUserId.equals(userId)) {
+            throw new AppException("Không thể tự thay đổi vai trò của chính tài khoản đang đăng nhập", HttpStatus.BAD_REQUEST);
+        }
+
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException("Người dùng không tồn tại", HttpStatus.NOT_FOUND));
 
@@ -32,15 +36,33 @@ public class UserService {
                 .orElseThrow(() -> new AppException("Vai trò không tồn tại", HttpStatus.BAD_REQUEST));
 
         user.setRole(role);
+        int nextVersion = user.getTokenVersion() != null ? user.getTokenVersion() + 1 : 1;
+        user.setTokenVersion(nextVersion);
+        user.setRefreshTokenHash(null);
         return userRepository.save(user);
     }
 
     @Transactional
-    public User toggleUserActive(Long userId) {
+    public User toggleUserActive(Long userId, Long currentUserId, boolean isAdminCaller) {
+        if (currentUserId != null && currentUserId.equals(userId)) {
+            throw new AppException("Không thể tự khóa tài khoản của chính mình", HttpStatus.BAD_REQUEST);
+        }
+
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AppException("Người dùng không tồn tại", HttpStatus.NOT_FOUND));
 
-        user.setIsActive(!Boolean.TRUE.equals(user.getIsActive()));
+        String targetRole = user.getRole() != null ? user.getRole().getName() : "";
+        if (!isAdminCaller && ("ROLE_ADMIN".equals(targetRole) || "ROLE_SUPER_ADMIN".equals(targetRole))) {
+            throw new AppException("Chỉ Quản trị viên (Admin) mới có quyền khóa/mở khóa tài khoản Admin", HttpStatus.FORBIDDEN);
+        }
+
+        boolean nextActive = !Boolean.TRUE.equals(user.getIsActive());
+        user.setIsActive(nextActive);
+        if (!nextActive) {
+            int nextVersion = user.getTokenVersion() != null ? user.getTokenVersion() + 1 : 1;
+            user.setTokenVersion(nextVersion);
+            user.setRefreshTokenHash(null);
+        }
         return userRepository.save(user);
     }
 }

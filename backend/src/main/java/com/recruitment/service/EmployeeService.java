@@ -99,7 +99,7 @@ public class EmployeeService {
             throw new AppException("Số điện thoại này đã được sử dụng cho nhân viên khác", HttpStatus.CONFLICT);
         }
 
-        if (StringUtils.hasText(request.getCccd()) && employeeRepository.existsByCccd(request.getCccd())) {
+        if (StringUtils.hasText(request.getCccd()) && employeeRepository.existsByCccdIncludingDeleted(request.getCccd().trim())) {
             throw new AppException("Số CCCD này đã tồn tại trong hệ thống", HttpStatus.CONFLICT);
         }
 
@@ -107,7 +107,7 @@ public class EmployeeService {
         String employeeCode = request.getEmployeeCode();
         if (!StringUtils.hasText(employeeCode)) {
             employeeCode = generateUniqueEmployeeCode();
-        } else if (employeeRepository.existsByEmployeeCode(employeeCode)) {
+        } else if (employeeRepository.existsByEmployeeCodeIncludingDeleted(employeeCode.trim())) {
             throw new AppException("Mã nhân viên đã tồn tại: " + employeeCode, HttpStatus.CONFLICT);
         }
 
@@ -184,11 +184,16 @@ public class EmployeeService {
                 .orElseThrow(() -> new AppException("Không tìm thấy nhân viên với ID: " + id, HttpStatus.NOT_FOUND));
 
         // Kiểm tra trùng lặp CCCD nếu thay đổi
-        if (StringUtils.hasText(request.getCccd()) && !request.getCccd().equals(employee.getCccd())) {
-            if (employeeRepository.existsByCccd(request.getCccd())) {
+        if (StringUtils.hasText(request.getCccd()) && !request.getCccd().trim().equals(employee.getCccd())) {
+            if (employeeRepository.existsByCccdIncludingDeleted(request.getCccd().trim())) {
                 throw new AppException("Số CCCD này đã tồn tại cho nhân viên khác", HttpStatus.CONFLICT);
             }
             employee.setCccd(request.getCccd().trim());
+        }
+
+        if (StringUtils.hasText(request.getPhone())
+                && employeeRepository.existsByPhoneAndIdNotIncludingDeleted(request.getPhone().trim(), id)) {
+            throw new AppException("Số điện thoại này đã được sử dụng cho nhân viên khác", HttpStatus.CONFLICT);
         }
 
         // Cập nhật User
@@ -199,7 +204,13 @@ public class EmployeeService {
             user.setAvatarUrl(request.getAvatar());
         }
         if (request.getStatus() != null) {
-            user.setIsActive(request.getStatus() == 1);
+            boolean active = request.getStatus() == 1;
+            user.setIsActive(active);
+            if (!active) {
+                int nextVersion = user.getTokenVersion() != null ? user.getTokenVersion() + 1 : 1;
+                user.setTokenVersion(nextVersion);
+                user.setRefreshTokenHash(null);
+            }
         }
         userRepository.save(user);
 
@@ -252,9 +263,12 @@ public class EmployeeService {
         Employee employee = employeeRepository.findById(id)
                 .orElseThrow(() -> new AppException("Không tìm thấy nhân viên với ID: " + id, HttpStatus.NOT_FOUND));
 
-        // Khóa tài khoản đăng nhập
+        // Khóa tài khoản đăng nhập và thu hồi toàn bộ phiên JWT
         User user = employee.getUser();
         user.setIsActive(false);
+        int nextVersion = user.getTokenVersion() != null ? user.getTokenVersion() + 1 : 1;
+        user.setTokenVersion(nextVersion);
+        user.setRefreshTokenHash(null);
         userRepository.save(user);
 
         // Xóa mềm hồ sơ nhân viên qua Hibernate @SQLDelete
@@ -267,20 +281,6 @@ public class EmployeeService {
         Candidate candidate = application.getCandidate();
         User candidateUser = candidate.getUser();
 
-        // Kiểm tra xem đã tồn tại hồ sơ nhân sự cho tài khoản này chưa
-        Optional<Employee> existingOpt = employeeRepository.findByUserId(candidateUser.getId());
-        if (existingOpt.isPresent()) {
-            log.info("Hồ sơ nhân viên đã tồn tại cho tài khoản [{}]", candidateUser.getEmail());
-            return existingOpt.get();
-        }
-
-        String employeeCode = generateUniqueEmployeeCode();
-
-        String phone = StringUtils.hasText(candidate.getPhone()) ? candidate.getPhone().trim() : candidateUser.getPhone();
-        if (!StringUtils.hasText(phone)) {
-            phone = "090000" + String.format("%04d", candidateUser.getId() % 10000);
-        }
-
         Department department = application.getJob().getDepartment();
         Position position = null;
         if (department != null) {
@@ -291,6 +291,31 @@ public class EmployeeService {
         }
 
         LocalDate joinDate = application.getAvailableDate() != null ? application.getAvailableDate() : LocalDate.now();
+
+        // Kiểm tra xem đã tồn tại hồ sơ nhân sự (kể cả đã xóa mềm) cho tài khoản này chưa
+        Optional<Employee> existingOpt = employeeRepository.findByUserIdIncludingDeleted(candidateUser.getId());
+        if (existingOpt.isPresent()) {
+            Employee existing = existingOpt.get();
+            if (Boolean.TRUE.equals(existing.getIsDelete())) {
+                employeeRepository.reactivateDeletedEmployee(
+                        existing.getId(),
+                        department != null ? department.getId() : null,
+                        position != null ? position.getId() : null,
+                        joinDate
+                );
+                log.info("Kích hoạt lại hồ sơ nhân sự cũ [{}] cho ứng viên trúng tuyển lại", existing.getEmployeeCode());
+            } else {
+                log.info("Hồ sơ nhân viên đã tồn tại cho tài khoản [{}]", candidateUser.getEmail());
+            }
+            return existing;
+        }
+
+        String employeeCode = generateUniqueEmployeeCode();
+
+        String phone = StringUtils.hasText(candidate.getPhone()) ? candidate.getPhone().trim() : candidateUser.getPhone();
+        if (!StringUtils.hasText(phone)) {
+            phone = "090000" + String.format("%04d", candidateUser.getId() % 10000);
+        }
 
         Employee employee = Employee.builder()
                 .user(candidateUser)
@@ -320,13 +345,12 @@ public class EmployeeService {
     }
 
     private String generateUniqueEmployeeCode() {
-        int year = LocalDate.now().getYear();
-        long count = employeeRepository.count() + 1;
+        long count = employeeRepository.countAllIncludingDeleted() + 1;
         String code;
         do {
             code = String.format("EMP-%03d", count);
             count++;
-        } while (employeeRepository.existsByEmployeeCode(code));
+        } while (employeeRepository.existsByEmployeeCodeIncludingDeleted(code));
         return code;
     }
 }

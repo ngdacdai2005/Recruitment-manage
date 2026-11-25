@@ -46,14 +46,22 @@ public class FileController {
                 return ResponseEntity.notFound().build();
             }
 
+            String lowerName = fileName.toLowerCase();
             String contentType = "application/octet-stream";
-            if (fileName.endsWith(".pdf")) {
+            if (lowerName.endsWith(".pdf")) {
                 contentType = "application/pdf";
+            } else if (lowerName.endsWith(".doc")) {
+                contentType = "application/msword";
+            } else if (lowerName.endsWith(".docx")) {
+                contentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
             }
+
+            String safeFilename = (resource.getFilename() != null ? resource.getFilename() : "cv")
+                    .replaceAll("[\r\n\"]", "_");
 
             return ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType(contentType))
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + safeFilename + "\"")
                     .body(resource);
         } catch (MalformedURLException ex) {
             return ResponseEntity.badRequest().build();

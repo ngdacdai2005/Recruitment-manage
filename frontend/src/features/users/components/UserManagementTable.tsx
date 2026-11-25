@@ -13,13 +13,14 @@ const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
 ];
 
 export const UserManagementTable: React.FC = () => {
-  const { currentRole } = useAuth();
+  const { currentUser, currentRole } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [keyword, setKeyword] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
 
   const isAdmin = currentRole === 'ROLE_ADMIN' || currentRole === 'ROLE_SUPER_ADMIN';
+  const canToggleActive = isAdmin || currentRole === 'ROLE_HR' || currentRole === 'ROLE_HR_MANAGER';
 
   useEffect(() => {
     let isMounted = true;
@@ -97,7 +98,8 @@ export const UserManagementTable: React.FC = () => {
       header: 'Vai trò phân quyền',
       render: (u) => {
         const roleName = getRoleName(u) as UserRole;
-        return isAdmin ? (
+        const isSelf = currentUser?.id === u.id;
+        return isAdmin && !isSelf ? (
           <select
             value={roleName}
             onChange={(e) => handleRoleChange(u.id, e.target.value as UserRole)}
@@ -144,6 +146,13 @@ export const UserManagementTable: React.FC = () => {
       align: 'right',
       render: (u) => {
         const active = (u as any).isActive ?? (u as any).active ?? true;
+        const targetRole = getRoleName(u);
+        const isSelf = currentUser?.id === u.id;
+        const targetIsAdmin = targetRole === 'ROLE_ADMIN' || targetRole === 'ROLE_SUPER_ADMIN';
+        const allowed = canToggleActive && !isSelf && (isAdmin || !targetIsAdmin);
+        if (!allowed) {
+          return <span className="text-[11px] text-slate-400">—</span>;
+        }
         return (
           <button
             type="button"

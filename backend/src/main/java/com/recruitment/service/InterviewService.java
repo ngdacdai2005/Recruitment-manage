@@ -60,16 +60,33 @@ public class InterviewService {
         User interviewer = userRepository.findById(req.getInterviewerId())
                 .orElseThrow(() -> new AppException("Interviewer không tồn tại", HttpStatus.NOT_FOUND));
 
+        if (!Boolean.TRUE.equals(interviewer.getIsActive())) {
+            throw new AppException("Người phỏng vấn này đang bị khóa tài khoản", HttpStatus.BAD_REQUEST);
+        }
+
+        if (req.getScheduledAt() == null || req.getScheduledAt().isBefore(LocalDateTime.now())) {
+            throw new AppException("Không thể lên lịch phỏng vấn trong quá khứ", HttpStatus.BAD_REQUEST);
+        }
+
         int duration = req.getDurationMinutes() != null ? req.getDurationMinutes() : 60;
+        if (duration < 15 || duration > 480) {
+            throw new AppException("Thời lượng phỏng vấn phải từ 15 đến 480 phút", HttpStatus.BAD_REQUEST);
+        }
+
         validateNoInterviewerOverlap(interviewer.getId(), req.getScheduledAt(), duration, null);
+        validateNoCandidateOverlap(app, req.getScheduledAt(), duration, null);
 
         LeaderInterviewSlot bookedSlot = null;
         if (req.getSlotId() != null) {
             bookedSlot = leaderSlotRepository.findById(req.getSlotId())
                     .orElseThrow(() -> new AppException("Khung giờ Leader không tồn tại", HttpStatus.NOT_FOUND));
+            if (!bookedSlot.getLeader().getId().equals(interviewer.getId())) {
+                throw new AppException("Khung giờ đã chọn không thuộc về người phỏng vấn này", HttpStatus.BAD_REQUEST);
+            }
             if (Boolean.TRUE.equals(bookedSlot.getIsBooked())) {
                 throw new AppException("Khung giờ này đã được đặt lịch trước đó", HttpStatus.CONFLICT);
             }
+            validateTimeWithinSlot(bookedSlot, req.getScheduledAt(), duration);
         }
 
         Interview interview = Interview.builder()
@@ -214,8 +231,21 @@ public class InterviewService {
         User interviewer = userRepository.findById(req.getInterviewerId())
                 .orElseThrow(() -> new AppException("Interviewer không tồn tại", HttpStatus.NOT_FOUND));
 
+        if (!Boolean.TRUE.equals(interviewer.getIsActive())) {
+            throw new AppException("Người phỏng vấn này đang bị khóa tài khoản", HttpStatus.BAD_REQUEST);
+        }
+
+        if (req.getScheduledAt() == null || req.getScheduledAt().isBefore(LocalDateTime.now())) {
+            throw new AppException("Không thể đổi lịch phỏng vấn sang thời gian trong quá khứ", HttpStatus.BAD_REQUEST);
+        }
+
         int duration = req.getDurationMinutes() != null ? req.getDurationMinutes() : 60;
+        if (duration < 15 || duration > 480) {
+            throw new AppException("Thời lượng phỏng vấn phải từ 15 đến 480 phút", HttpStatus.BAD_REQUEST);
+        }
+
         validateNoInterviewerOverlap(interviewer.getId(), req.getScheduledAt(), duration, interviewId);
+        validateNoCandidateOverlap(interview.getApplication(), req.getScheduledAt(), duration, interviewId);
 
         // Giải phóng slot cũ nếu có
         leaderSlotRepository.findByInterviewId(interviewId).ifPresent(oldSlot -> {
@@ -229,9 +259,13 @@ public class InterviewService {
         if (req.getSlotId() != null) {
             LeaderInterviewSlot newSlot = leaderSlotRepository.findById(req.getSlotId())
                     .orElseThrow(() -> new AppException("Khung giờ Leader không tồn tại", HttpStatus.NOT_FOUND));
+            if (!newSlot.getLeader().getId().equals(interviewer.getId())) {
+                throw new AppException("Khung giờ đã chọn không thuộc về người phỏng vấn này", HttpStatus.BAD_REQUEST);
+            }
             if (Boolean.TRUE.equals(newSlot.getIsBooked()) && !interviewId.equals(newSlot.getInterviewId())) {
                 throw new AppException("Khung giờ này đã được đặt lịch trước đó", HttpStatus.CONFLICT);
             }
+            validateTimeWithinSlot(newSlot, req.getScheduledAt(), duration);
             newSlot.setIsBooked(true);
             newSlot.setInterviewId(interviewId);
             leaderSlotRepository.save(newSlot);
@@ -242,7 +276,10 @@ public class InterviewService {
         interview.setDurationMinutes(duration);
         interview.setInterviewType(req.getInterviewType() != null ? req.getInterviewType() : interview.getInterviewType());
         interview.setLocationOrLink(req.getLocationOrLink());
-        interview.setNotes(req.getNotes());
+        String sanitizedNotes = req.getNotes() != null
+                ? req.getNotes().replace("[Ứng viên đã xác nhận tham gia]", "").trim()
+                : null;
+        interview.setNotes(StringUtils.hasText(sanitizedNotes) ? sanitizedNotes : null);
         interview.setStatus("RESCHEDULED");
 
         Interview saved = interviewRepository.save(interview);
@@ -392,6 +429,10 @@ public class InterviewService {
         Interview interview = interviewRepository.findById(interviewId)
                 .orElseThrow(() -> new AppException("Lịch phỏng vấn không tồn tại", HttpStatus.NOT_FOUND));
 
+        if ("CANCELLED".equals(interview.getStatus())) {
+            throw new AppException("Không thể chấm điểm cho buổi phỏng vấn đã bị hủy", HttpStatus.BAD_REQUEST);
+        }
+
         InterviewEvaluation eval = evaluationRepository.findByInterviewId(interviewId)
                 .orElse(InterviewEvaluation.builder().interview(interview).build());
 
@@ -412,7 +453,9 @@ public class InterviewService {
 
             Application app = interview.getApplication();
             if (app != null && app.getCurrentStatus() != ApplicationStatus.HIRED
-                    && app.getCurrentStatus() != ApplicationStatus.WITHDRAWN) {
+                    && app.getCurrentStatus() != ApplicationStatus.WITHDRAWN
+                    && app.getCurrentStatus() != ApplicationStatus.REJECTED
+                    && app.getCurrentStatus() != ApplicationStatus.OFFER) {
                 ApplicationStatus fromStatus = app.getCurrentStatus();
                 ApplicationStatus toStatus = "PASS".equals(result)
                         ? ApplicationStatus.INTERVIEW_PASSED
@@ -484,6 +527,34 @@ public class InterviewService {
             if (newStart.isBefore(existEnd) && newEnd.isAfter(existStart)) {
                 throw new AppException("Người phỏng vấn đã có lịch trùng vào khung giờ " + existStart.format(VI_DT_FMT) + ".", HttpStatus.CONFLICT);
             }
+        }
+    }
+
+    private void validateNoCandidateOverlap(Application app, LocalDateTime newStart, int durationMinutes, Long excludeInterviewId) {
+        if (app == null || app.getCandidate() == null || app.getCandidate().getUser() == null) return;
+        LocalDateTime newEnd = newStart.plusMinutes(durationMinutes);
+        List<Interview> candidateInterviews = interviewRepository.findByCandidateUserId(app.getCandidate().getUser().getId());
+        for (Interview inv : candidateInterviews) {
+            if (excludeInterviewId != null && excludeInterviewId.equals(inv.getId())) continue;
+            if (!"SCHEDULED".equals(inv.getStatus()) && !"RESCHEDULED".equals(inv.getStatus())) continue;
+            LocalDateTime existStart = inv.getScheduledAt();
+            LocalDateTime existEnd = existStart.plusMinutes(inv.getDurationMinutes() != null ? inv.getDurationMinutes() : 60);
+            if (newStart.isBefore(existEnd) && newEnd.isAfter(existStart)) {
+                throw new AppException("Ứng viên đã có lịch phỏng vấn khác trùng vào khung giờ " + existStart.format(VI_DT_FMT) + ".", HttpStatus.CONFLICT);
+            }
+        }
+    }
+
+    private void validateTimeWithinSlot(LeaderInterviewSlot slot, LocalDateTime scheduledAt, int durationMinutes) {
+        if (!scheduledAt.toLocalDate().equals(slot.getSlotDate())) {
+            throw new AppException("Ngày phỏng vấn phải trùng với ngày của khung giờ Leader đã chọn (" + slot.getSlotDate() + ")", HttpStatus.BAD_REQUEST);
+        }
+        java.time.LocalTime startTime = scheduledAt.toLocalTime();
+        LocalDateTime endDateTime = scheduledAt.plusMinutes(durationMinutes);
+        if (!endDateTime.toLocalDate().equals(slot.getSlotDate())
+                || startTime.isBefore(slot.getStartTime())
+                || endDateTime.toLocalTime().isAfter(slot.getEndTime())) {
+            throw new AppException("Khung giờ phỏng vấn phải nằm trong khoảng " + slot.getStartTime() + " - " + slot.getEndTime() + " của slot đã chọn", HttpStatus.BAD_REQUEST);
         }
     }
 

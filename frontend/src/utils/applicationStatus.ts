@@ -121,3 +121,17 @@ export function formatViDate(val?: string): string {
   if (Number.isNaN(d.getTime())) return val.split('T')[0];
   return d.toLocaleDateString('vi-VN');
 }
+
+export function formatSalaryRange(
+  salaryMin?: number | null,
+  salaryMax?: number | null,
+  isNegotiable?: boolean | null,
+  suffix = 'triệu'
+): string {
+  if (isNegotiable || (!salaryMin && !salaryMax)) return 'Thỏa thuận';
+  if (salaryMin && salaryMax) {
+    return `${Math.round(salaryMin / 1000000)} - ${Math.round(salaryMax / 1000000)} ${suffix}`;
+  }
+  if (salaryMin) return `Từ ${Math.round(salaryMin / 1000000)} ${suffix}`;
+  return `Đến ${Math.round((salaryMax || 0) / 1000000)} ${suffix}`;
+}

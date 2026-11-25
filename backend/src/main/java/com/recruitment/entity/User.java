@@ -49,16 +49,20 @@ public class User {
     @Column(nullable = false)
     private Boolean isActive = true;
 
+    @JsonIgnore
     @Column(name = "refresh_token_hash", length = 255)
     private String refreshTokenHash;
 
+    @JsonIgnore
     @Builder.Default
     @Column(name = "token_version", nullable = false)
     private Integer tokenVersion = 0;
 
+    @JsonIgnore
     @Column(name = "reset_password_token", length = 255)
     private String resetPasswordToken;
 
+    @JsonIgnore
     @Column(name = "reset_password_expiry")
     private LocalDateTime resetPasswordExpiry;
 

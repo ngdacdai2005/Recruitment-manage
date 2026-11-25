@@ -50,7 +50,7 @@ public class JobController {
     @GetMapping("/{slug}")
     @Operation(summary = "Xem chi tiết tin tuyển dụng bằng Slug (Public)")
     public ResponseEntity<ApiResponse<Job>> getJobBySlug(@PathVariable String slug) {
-        return ResponseEntity.ok(ApiResponse.ok(jobService.getJobBySlug(slug)));
+        return ResponseEntity.ok(ApiResponse.ok(jobService.getPublicJobBySlug(slug)));
     }
 
     @GetMapping("/admin/list")

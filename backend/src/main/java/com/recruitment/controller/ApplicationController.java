@@ -149,7 +149,7 @@ public class ApplicationController {
     }
 
     @GetMapping("/admin/applications/reviewers")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
     @Operation(summary = "Lấy danh sách các Leader / Reviewer để HR chỉ định thẩm định CV")
     public ResponseEntity<ApiResponse<List<ReviewerResponse>>> getReviewers() {
         return ResponseEntity.ok(ApiResponse.ok(applicationService.getReviewers()));
@@ -186,7 +186,7 @@ public class ApplicationController {
     }
 
     @PatchMapping("/admin/applications/{id}/status")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
     @Operation(summary = "Chuyển giai đoạn ứng viên trong Pipeline (Kéo thả Kanban / Duyệt vòng)")
     public ResponseEntity<ApiResponse<Application>> updateApplicationStatus(
             @PathVariable Long id,

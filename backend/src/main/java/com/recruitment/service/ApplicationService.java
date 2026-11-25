@@ -78,6 +78,15 @@ public class ApplicationService {
             throw new AppException("Vị trí này đã hết hạn nộp hồ sơ", HttpStatus.BAD_REQUEST);
         }
 
+        if (job.getQuantity() != null && job.getQuantity() > 0) {
+            long hiredForJob = applicationRepository.countByJobIdAndCurrentStatus(job.getId(), ApplicationStatus.HIRED);
+            if (hiredForJob >= job.getQuantity()) {
+                throw new AppException("Vị trí này đã tuyển đủ số lượng nhân sự", HttpStatus.BAD_REQUEST);
+            }
+        }
+
+        validateSafeCvUrl(request.getResumeUrl());
+
         if (applicationRepository.existsByCandidateIdAndJobId(candidate.getId(), job.getId())) {
             throw new AppException("Bạn đã nộp hồ sơ vào vị trí này rồi. Vui lòng theo dõi trạng thái tại mục Hồ sơ của tôi.", HttpStatus.CONFLICT);
         }
@@ -85,7 +94,7 @@ public class ApplicationService {
         Application application = Application.builder()
                 .candidate(candidate)
                 .job(job)
-                .resumeUrl(request.getResumeUrl())
+                .resumeUrl(request.getResumeUrl().trim())
                 .resumeFilename(request.getResumeFilename())
                 .coverLetter(request.getCoverLetter())
                 .expectedSalary(request.getExpectedSalary())
@@ -106,9 +115,9 @@ public class ApplicationService {
                 .build();
         historyRepository.save(initialHistory);
 
-        // Thông báo cho ứng viên và HR/Admin
-        String recipientEmail = StringUtils.hasText(request.getEmail()) ? request.getEmail().trim() : candidate.getEmail();
-        String recipientName = StringUtils.hasText(request.getFullName()) ? request.getFullName().trim() : candidate.getFullName();
+        // Thông báo cho ứng viên và HR/Admin (luôn dùng email đã xác thực của tài khoản ứng viên)
+        String recipientEmail = StringUtils.hasText(candidate.getEmail()) ? candidate.getEmail().trim() : candidate.getUser().getEmail();
+        String recipientName = StringUtils.hasText(candidate.getFullName()) ? candidate.getFullName().trim() : candidate.getUser().getFullName();
         String applicationCode = buildApplicationCode(saved);
 
         notificationService.createNotification(
@@ -164,6 +173,12 @@ public class ApplicationService {
     public Application createManualApplication(ManualApplicationRequest req, User currentUser) {
         Job job = jobRepository.findById(req.getJobId())
                 .orElseThrow(() -> new AppException("Yêu cầu tuyển dụng không tồn tại", HttpStatus.NOT_FOUND));
+
+        if (job.getStatus() == JobStatus.CLOSED || job.getStatus() == JobStatus.REJECTED) {
+            throw new AppException("Không thể thêm ứng viên vào yêu cầu tuyển dụng đã đóng hoặc bị từ chối", HttpStatus.BAD_REQUEST);
+        }
+
+        validateSafeCvUrl(req.getResumeUrl());
 
         String email = req.getEmail().trim().toLowerCase();
         Candidate candidate = candidateRepository.findByEmail(email).orElse(null);
@@ -233,20 +248,24 @@ public class ApplicationService {
     }
 
     public List<ReviewerResponse> getReviewers() {
-        List<User> reviewers = userRepository.findByRoleNameIn(List.of("ROLE_LEADER", "ROLE_ADMIN"));
-        return reviewers.stream().map(u -> {
-            Employee emp = employeeRepository.findByUserId(u.getId()).orElse(null);
-            return ReviewerResponse.builder()
-                    .id(u.getId())
-                    .fullName(u.getFullName())
-                    .email(u.getEmail())
-                    .phone(u.getPhone())
-                    .avatarUrl(u.getAvatarUrl())
-                    .roleName(u.getRole() != null ? u.getRole().getName() : "ROLE_LEADER")
-                    .departmentName(emp != null && emp.getDepartment() != null ? emp.getDepartment().getName() : "Phòng Công Nghệ")
-                    .positionName(emp != null && emp.getPosition() != null ? emp.getPosition().getName() : "Team Leader")
-                    .build();
-        }).toList();
+        List<User> reviewers = userRepository.findByRoleNameIn(
+                List.of("ROLE_LEADER", "ROLE_ADMIN", "ROLE_SUPER_ADMIN", "ROLE_INTERVIEWER", "ROLE_DEPARTMENT_HEAD")
+        );
+        return reviewers.stream()
+                .filter(u -> Boolean.TRUE.equals(u.getIsActive()))
+                .map(u -> {
+                    Employee emp = employeeRepository.findByUserId(u.getId()).orElse(null);
+                    return ReviewerResponse.builder()
+                            .id(u.getId())
+                            .fullName(u.getFullName())
+                            .email(u.getEmail())
+                            .phone(u.getPhone())
+                            .avatarUrl(u.getAvatarUrl())
+                            .roleName(u.getRole() != null ? u.getRole().getName() : "ROLE_LEADER")
+                            .departmentName(emp != null && emp.getDepartment() != null ? emp.getDepartment().getName() : "Phòng Công Nghệ")
+                            .positionName(emp != null && emp.getPosition() != null ? emp.getPosition().getName() : "Team Leader")
+                            .build();
+                }).toList();
     }
 
     @Transactional
@@ -254,11 +273,23 @@ public class ApplicationService {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new AppException("Không tìm thấy đơn ứng tuyển", HttpStatus.NOT_FOUND));
 
+        ApplicationStatus prevStatus = application.getCurrentStatus();
+        if (prevStatus != ApplicationStatus.APPLIED && prevStatus != ApplicationStatus.SENT_TO_LEADER) {
+            throw new AppException("Chỉ có thể gửi Leader duyệt CV khi hồ sơ đang ở giai đoạn Mới ứng tuyển hoặc Chờ Leader duyệt (" + prevStatus + ")", HttpStatus.BAD_REQUEST);
+        }
+
         User leader = userRepository.findById(leaderId)
                 .orElseThrow(() -> new AppException("Không tìm thấy Leader với ID: " + leaderId, HttpStatus.NOT_FOUND));
 
+        if (!Boolean.TRUE.equals(leader.getIsActive())) {
+            throw new AppException("Tài khoản Leader này đang bị khóa", HttpStatus.BAD_REQUEST);
+        }
+        String leaderRole = leader.getRole() != null ? leader.getRole().getName() : "";
+        if ("ROLE_CANDIDATE".equals(leaderRole) || "ROLE_GUEST".equals(leaderRole)) {
+            throw new AppException("Không thể chỉ định tài khoản Ứng viên làm Leader thẩm định", HttpStatus.BAD_REQUEST);
+        }
+
         application.setAssignedLeader(leader);
-        ApplicationStatus prevStatus = application.getCurrentStatus();
         application.setCurrentStatus(ApplicationStatus.SENT_TO_LEADER);
 
         Application updated = applicationRepository.save(application);
@@ -300,6 +331,19 @@ public class ApplicationService {
                 .orElseThrow(() -> new AppException("Không tìm thấy đơn ứng tuyển", HttpStatus.NOT_FOUND));
 
         ApplicationStatus fromStatus = application.getCurrentStatus();
+        if (fromStatus != ApplicationStatus.SENT_TO_LEADER && fromStatus != ApplicationStatus.SCREENING) {
+            throw new AppException("Hồ sơ không ở trạng thái chờ Leader duyệt CV (" + fromStatus + ")", HttpStatus.BAD_REQUEST);
+        }
+
+        if (leader != null && application.getAssignedLeader() != null
+                && !application.getAssignedLeader().getId().equals(leader.getId())) {
+            String roleName = leader.getRole() != null ? leader.getRole().getName() : "";
+            boolean isAdminOrHr = List.of("ROLE_ADMIN", "ROLE_SUPER_ADMIN", "ROLE_HR", "ROLE_HR_MANAGER").contains(roleName);
+            if (!isAdminOrHr) {
+                throw new AppException("Hồ sơ này đã được phân công cho Leader khác (" + application.getAssignedLeader().getFullName() + ")", HttpStatus.FORBIDDEN);
+            }
+        }
+
         ApplicationStatus toStatus = approved ? ApplicationStatus.PENDING_SCHEDULE : ApplicationStatus.REJECTED;
 
         application.setCurrentStatus(toStatus);
@@ -372,7 +416,7 @@ public class ApplicationService {
         }
 
         // Quy tắc 1: Hồ sơ đã ở trạng thái kết thúc (REJECTED / WITHDRAWN / HIRED) không được chuyển tiếp
-        if (fromStatus == ApplicationStatus.REJECTED || fromStatus == ApplicationStatus.WITHDRAWN) {
+        if (fromStatus == ApplicationStatus.REJECTED || fromStatus == ApplicationStatus.WITHDRAWN || fromStatus == ApplicationStatus.HIRED) {
             throw new AppException("Không thể chuyển đổi trạng thái đối với hồ sơ đã kết thúc (" + fromStatus + ")", HttpStatus.BAD_REQUEST);
         }
 
@@ -386,6 +430,17 @@ public class ApplicationService {
             boolean hasInterview = !interviewRepository.findByApplicationIdOrderByScheduledAtDesc(applicationId).isEmpty();
             if (!hasInterview) {
                 throw new AppException("Vui lòng tạo lịch phỏng vấn tại mục Lịch phỏng vấn trước khi chuyển sang Chờ phỏng vấn.", HttpStatus.BAD_REQUEST);
+            }
+        }
+
+        // Quy tắc 3b: Không cho nhảy cóc từ vòng hồ sơ (APPLIED / SENT_TO_LEADER / PENDING_SCHEDULE) sang INTERVIEW_PASSED nếu chưa phỏng vấn
+        if (toStatus == ApplicationStatus.INTERVIEW_PASSED
+                && fromStatus != ApplicationStatus.INTERVIEW_SCHEDULED
+                && fromStatus != ApplicationStatus.INTERVIEW
+                && fromStatus != ApplicationStatus.OFFER) {
+            boolean hasCompletedOrAnyInterview = !interviewRepository.findByApplicationIdOrderByScheduledAtDesc(applicationId).isEmpty();
+            if (!hasCompletedOrAnyInterview) {
+                throw new AppException("Ứng viên cần được lập lịch và tham gia phỏng vấn trước khi chuyển sang Đạt phỏng vấn.", HttpStatus.BAD_REQUEST);
             }
         }
 
@@ -566,6 +621,16 @@ public class ApplicationService {
         List<User> hrUsers = userRepository.findByRoleNameIn(List.of("ROLE_HR", "ROLE_ADMIN"));
         for (User u : hrUsers) {
             notificationService.createNotification(u, title, content, type, linkUrl);
+        }
+    }
+
+    private void validateSafeCvUrl(String resumeUrl) {
+        if (!StringUtils.hasText(resumeUrl)
+                || (!resumeUrl.startsWith("/api/v1/files/")
+                && !resumeUrl.startsWith("/files/")
+                && !resumeUrl.startsWith("http://")
+                && !resumeUrl.startsWith("https://"))) {
+            throw new AppException("Đường dẫn file CV không hợp lệ", HttpStatus.BAD_REQUEST);
         }
     }
 

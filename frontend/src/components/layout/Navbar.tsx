@@ -63,7 +63,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setCurrentTab }) => 
             </button>
             <button
               onClick={() => {
-                if (currentRole === 'ROLE_CANDIDATE') loginAs('ROLE_HR_MANAGER');
+                if (currentRole === 'ROLE_CANDIDATE') loginAs('ROLE_HR');
                 setActivePortal('ADMIN');
                 setCurrentTab('admin-dashboard');
               }}

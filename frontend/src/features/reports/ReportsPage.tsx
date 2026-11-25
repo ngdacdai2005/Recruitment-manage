@@ -11,8 +11,11 @@ import {
 import { Job, RecruitmentReport } from '@/types';
 import { jobApi, reportApi } from '@/api';
 import { getToken } from '@/api/client';
+import { useAuth } from '@/context/AuthContext';
 
 export const ReportsPage: React.FC = () => {
+  const { currentRole } = useAuth();
+  const canExportReport = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER'].includes(currentRole || '');
   const [report, setReport] = useState<RecruitmentReport | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
@@ -99,15 +102,17 @@ export const ReportsPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2.5 print:hidden">
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            disabled={exporting}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition-colors"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>{exporting ? 'Đang xuất...' : 'Xuất Excel'}</span>
-          </button>
+          {canExportReport && (
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={exporting}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>{exporting ? 'Đang xuất...' : 'Xuất Excel'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => window.print()}

@@ -16,7 +16,7 @@ export const InterviewsPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
 
   const loadAll = async () => {
-    const [invRes, appRes, userRes] = await Promise.all([
+    const [invRes, appRes, reviewerRes] = await Promise.all([
       interviewApi.getAdminInterviews().catch((err) => {
         console.warn('Could not load interviews:', err);
         return [];
@@ -25,19 +25,32 @@ export const InterviewsPage: React.FC = () => {
         console.warn('Could not load applications for interview scheduling:', err);
         return null;
       }),
-      userApi.getAllUsers().catch((err) => {
-        console.warn('Could not load users for interviewers:', err);
+      applicationApi.getReviewers().catch((err) => {
+        console.warn('Could not load reviewers for interviewers:', err);
         return [];
       }),
     ]);
 
     if (invRes && Array.isArray(invRes)) setInterviews(invRes);
     if (appRes && appRes.content) setApplications(appRes.content);
-    if (userRes && Array.isArray(userRes)) {
+    if (reviewerRes && Array.isArray(reviewerRes) && reviewerRes.length > 0) {
       setInterviewers(
-        userRes.filter((u) => {
+        reviewerRes.map((r) => ({
+          id: r.id,
+          email: r.email,
+          fullName: r.fullName,
+          phone: r.phone,
+          avatarUrl: r.avatarUrl,
+          role: (r.roleName as any) || 'ROLE_LEADER',
+        }))
+      );
+    } else {
+      const userRes = await userApi.getAllUsers().catch(() => []);
+      setInterviewers(
+        (userRes || []).filter((u) => {
           const r = typeof (u as any).role === 'object' ? (u as any).role?.name : u.role;
-          return r === 'ROLE_LEADER' || r === 'ROLE_ADMIN' || r === 'ROLE_INTERVIEWER';
+          const active = (u as any).isActive ?? true;
+          return active && (r === 'ROLE_LEADER' || r === 'ROLE_ADMIN' || r === 'ROLE_INTERVIEWER');
         })
       );
     }

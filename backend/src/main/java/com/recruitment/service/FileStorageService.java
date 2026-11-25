@@ -35,7 +35,15 @@ public class FileStorageService {
     }
 
     public String storeFile(MultipartFile file) {
-        String originalFilename = StringUtils.cleanPath(file.getOriginalFilename() != null ? file.getOriginalFilename() : "cv.pdf");
+        if (file == null || file.isEmpty()) {
+            throw new AppException("Vui lòng chọn file CV hợp lệ", HttpStatus.BAD_REQUEST);
+        }
+
+        String rawName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "cv.pdf";
+        if (rawName.contains("..") || rawName.contains("/") || rawName.contains("\\")) {
+            throw new AppException("Tên file không hợp lệ", HttpStatus.BAD_REQUEST);
+        }
+        String originalFilename = StringUtils.cleanPath(rawName).replaceAll("[^a-zA-Z0-9._\\-\\s()]", "_");
 
         // Validate extension
         String extension = "";
@@ -55,7 +63,10 @@ public class FileStorageService {
 
         try {
             String storedFileName = UUID.randomUUID() + "_" + originalFilename;
-            Path targetLocation = this.fileStorageLocation.resolve(storedFileName);
+            Path targetLocation = this.fileStorageLocation.resolve(storedFileName).normalize();
+            if (!targetLocation.startsWith(this.fileStorageLocation)) {
+                throw new AppException("Đường dẫn lưu file không hợp lệ", HttpStatus.BAD_REQUEST);
+            }
             Files.copy(file.getInputStream(), targetLocation, StandardCopyOption.REPLACE_EXISTING);
 
             return "/api/v1/files/download/" + storedFileName;
@@ -65,7 +76,14 @@ public class FileStorageService {
     }
 
     public Path loadFileAsResource(String fileName) {
-        return this.fileStorageLocation.resolve(fileName).normalize();
+        if (!StringUtils.hasText(fileName) || fileName.contains("..") || fileName.contains("/") || fileName.contains("\\")) {
+            throw new AppException("Tên file không hợp lệ", HttpStatus.BAD_REQUEST);
+        }
+        Path resolved = this.fileStorageLocation.resolve(fileName).normalize();
+        if (!resolved.startsWith(this.fileStorageLocation)) {
+            throw new AppException("Không có quyền truy cập file ngoài thư mục cho phép", HttpStatus.FORBIDDEN);
+        }
+        return resolved;
     }
 }
 

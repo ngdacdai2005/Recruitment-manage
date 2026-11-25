@@ -78,20 +78,22 @@ export const CandidateProfilePage: React.FC = () => {
         return;
       }
       setErrorMsg(null);
-      setCvName(file.name);
-      if (isBackendOnline) {
-        setIsUploading(true);
-        try {
-          const res = await fileApi.uploadCv(file);
-          await candidateApi.updateCvUrl(res.fileUrl);
-          setCvUrl(res.fileUrl);
-          setSavedSuccess(true);
-          setTimeout(() => setSavedSuccess(false), 3000);
-        } catch (err: any) {
-          setErrorMsg(err?.message || 'Tải file CV lên thất bại.');
-        } finally {
-          setIsUploading(false);
-        }
+      if (!isBackendOnline) {
+        setErrorMsg('Hệ thống máy chủ hiện không khả dụng, không thể tải lên CV.');
+        return;
+      }
+      setIsUploading(true);
+      try {
+        const res = await fileApi.uploadCv(file);
+        await candidateApi.updateCvUrl(res.fileUrl);
+        setCvUrl(res.fileUrl);
+        setCvName(file.name);
+        setSavedSuccess(true);
+        setTimeout(() => setSavedSuccess(false), 3000);
+      } catch (err: any) {
+        setErrorMsg(err?.message || 'Tải file CV lên thất bại.');
+      } finally {
+        setIsUploading(false);
       }
     }
   };
@@ -114,18 +116,20 @@ export const CandidateProfilePage: React.FC = () => {
     setErrorMsg(null);
     setIsSaving(true);
     try {
-      if (isBackendOnline && currentUser?.role === 'ROLE_CANDIDATE') {
-        const updated = await candidateApi.updateProfile({
-          fullName,
-          phone,
-          address,
-          headline,
-          summary,
-          skills,
-        });
-        if (updated?.fullName) {
-          setCurrentUser((prev) => (prev ? { ...prev, fullName: updated.fullName, phone: updated.phone } : prev));
-        }
+      if (!isBackendOnline || currentUser?.role !== 'ROLE_CANDIDATE') {
+        setErrorMsg('Chỉ tài khoản Ứng viên khi kết nối máy chủ mới có thể lưu hồ sơ.');
+        return;
+      }
+      const updated = await candidateApi.updateProfile({
+        fullName,
+        phone,
+        address,
+        headline,
+        summary,
+        skills,
+      });
+      if (updated?.fullName) {
+        setCurrentUser((prev) => (prev ? { ...prev, fullName: updated.fullName, phone: updated.phone } : prev));
       }
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);

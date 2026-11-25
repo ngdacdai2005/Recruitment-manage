@@ -3,8 +3,11 @@ import { Department } from '@/types';
 import { departmentApi } from '@/api';
 import { Plus, Search, X } from 'lucide-react';
 import { Table, Column } from '@/components/ui/Table';
+import { useAuth } from '@/context/AuthContext';
 
 export const DepartmentManagementPage: React.FC = () => {
+  const { currentRole } = useAuth();
+  const canCreateDepartment = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER'].includes(currentRole || '');
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [keyword, setKeyword] = useState('');
@@ -105,14 +108,16 @@ export const DepartmentManagementPage: React.FC = () => {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Thêm phòng ban</span>
-        </button>
+        {canCreateDepartment && (
+          <button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs self-start sm:self-auto"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Thêm phòng ban</span>
+          </button>
+        )}
       </div>
 
       <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex items-center">

@@ -46,6 +46,14 @@ public class JobService {
         return PageResponse.from(page);
     }
 
+    public Job getPublicJobBySlug(String slug) {
+        Job job = getJobBySlug(slug);
+        if (job.getStatus() != JobStatus.PUBLISHED) {
+            throw new AppException("Tin tuyển dụng không tồn tại hoặc đã ngừng nhận hồ sơ", HttpStatus.NOT_FOUND);
+        }
+        return job;
+    }
+
     public Job getJobBySlug(String slug) {
         if (slug != null && slug.matches("^\\d+$")) {
             try {
@@ -69,6 +77,7 @@ public class JobService {
 
     @Transactional
     public Job createJob(Job job, Integer departmentId, User currentUser) {
+        validateJobPayload(job);
         Department department = departmentRepository.findById(departmentId)
                 .orElseThrow(() -> new AppException("Phòng ban không tồn tại", HttpStatus.BAD_REQUEST));
 
@@ -98,6 +107,7 @@ public class JobService {
 
     @Transactional
     public Job updateJob(Long id, Job updatedJob, Integer departmentId) {
+        validateJobPayload(updatedJob);
         Job job = getJobById(id);
 
         if (departmentId != null) {
@@ -138,6 +148,22 @@ public class JobService {
             throw new AppException("Không thể xóa yêu cầu đã có " + appCount + " hồ sơ ứng viên. Hãy chuyển sang Đóng yêu cầu.", HttpStatus.BAD_REQUEST);
         }
         jobRepository.delete(job);
+    }
+
+    private void validateJobPayload(Job job) {
+        if (!StringUtils.hasText(job.getTitle())) {
+            throw new AppException("Tên vị trí tuyển dụng không được để trống", HttpStatus.BAD_REQUEST);
+        }
+        if (job.getQuantity() == null || job.getQuantity() < 1) {
+            throw new AppException("Số lượng cần tuyển phải lớn hơn hoặc bằng 1", HttpStatus.BAD_REQUEST);
+        }
+        if (job.getSalaryMin() != null && job.getSalaryMax() != null
+                && job.getSalaryMin().compareTo(job.getSalaryMax()) > 0) {
+            throw new AppException("Mức lương tối thiểu không được lớn hơn mức lương tối đa", HttpStatus.BAD_REQUEST);
+        }
+        if (job.getDeadline() != null && job.getDeadline().isBefore(LocalDate.now())) {
+            throw new AppException("Hạn nộp hồ sơ không được ở trong quá khứ", HttpStatus.BAD_REQUEST);
+        }
     }
 }
 

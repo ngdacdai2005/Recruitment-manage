@@ -42,6 +42,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String jwt = getJwtFromRequest(request);
 
             if (StringUtils.hasText(jwt) && jwtTokenService.validateToken(jwt)) {
+                String tokenType = jwtTokenService.getTokenTypeFromToken(jwt);
+                if ("REFRESH".equalsIgnoreCase(tokenType)) {
+                    log.warn("Từ chối sử dụng Refresh Token như Access Token");
+                    filterChain.doFilter(request, response);
+                    return;
+                }
+
                 // 1. Kiểm tra JTI trong Redis Blacklist (Đã logout)
                 String jti = jwtTokenService.getJtiFromToken(jwt);
                 if (tokenStateService.isTokenBlacklisted(jti)) {
@@ -52,6 +59,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                 String email = jwtTokenService.getEmailFromToken(jwt);
                 CustomUserDetails userDetails = (CustomUserDetails) customUserDetailsService.loadUserByUsername(email);
+
+                if (!userDetails.isEnabled()) {
+                    log.warn("Tài khoản [{}] đã bị khóa, từ chối xác thực JWT", email);
+                    filterChain.doFilter(request, response);
+                    return;
+                }
 
                 // 2. Kiểm tra token_version (nếu cả 2 bên đều có thông tin version)
                 Integer tokenVersionInToken = jwtTokenService.getTokenVersionFromToken(jwt);

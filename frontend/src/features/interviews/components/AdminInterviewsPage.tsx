@@ -22,6 +22,7 @@ import {
 } from '@/types';
 import { leaderSlotApi, ScheduleInterviewRequest } from '@/api';
 import { InterviewEvaluationModal } from './InterviewEvaluationModal';
+import { useAuth } from '@/context/AuthContext';
 
 interface AdminInterviewsPageProps {
   interviews: Interview[];
@@ -63,6 +64,25 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
   onSaveEvaluation,
 }) => {
   const navigate = useNavigate();
+  const { currentRole } = useAuth();
+  const canManageSchedule = [
+    'ROLE_ADMIN',
+    'ROLE_SUPER_ADMIN',
+    'ROLE_HR',
+    'ROLE_HR_MANAGER',
+    'ROLE_RECRUITER',
+  ].includes(currentRole || '');
+  const canCancelInterview = canManageSchedule || currentRole === 'ROLE_LEADER';
+  const canEvaluate = [
+    'ROLE_ADMIN',
+    'ROLE_SUPER_ADMIN',
+    'ROLE_HR',
+    'ROLE_HR_MANAGER',
+    'ROLE_LEADER',
+    'ROLE_RECRUITER',
+    'ROLE_INTERVIEWER',
+  ].includes(currentRole || '');
+
   const [searchKeyword, setSearchKeyword] = useState(initialSearch);
   const [scheduleModalOpen, setScheduleModalOpen] = useState(Boolean(initialScheduleAppId));
   const [reschedulingInterview, setReschedulingInterview] = useState<Interview | null>(null);
@@ -91,12 +111,13 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
     [applications, selectedAppId]
   );
 
-  // When selecting candidate, auto-select their assignedLeader if present
+  // When selecting candidate (in create mode), sync interviewerId to their assignedLeader
   useEffect(() => {
-    if (selectedApplication?.assignedLeader?.id && !interviewerId) {
+    if (!reschedulingInterview && selectedApplication?.assignedLeader?.id) {
       setInterviewerId(selectedApplication.assignedLeader.id);
+      setSelectedSlotId(undefined);
     }
-  }, [selectedApplication, interviewerId]);
+  }, [selectedApplication?.id, reschedulingInterview]);
 
   // Load Leader's available slots whenever interviewerId changes
   useEffect(() => {
@@ -146,7 +167,12 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
 
     const [sh, sm] = startTime.split(':').map(Number);
     const [eh, em] = endTime.split(':').map(Number);
-    const durationMinutes = Math.max(15, eh * 60 + em - (sh * 60 + sm));
+    const diffMinutes = eh * 60 + em - (sh * 60 + sm);
+    if (diffMinutes < 15) {
+      setFormError('Giờ kết thúc phải lớn hơn giờ bắt đầu ít nhất 15 phút.');
+      return;
+    }
+    const durationMinutes = diffMinutes;
 
     setSubmittingSchedule(true);
     try {
@@ -184,7 +210,7 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
     setInterviewerId(inv.interviewer?.id || inv.interviewerId || 0);
     setInterviewType(inv.interviewType === 'ONLINE' ? 'ONLINE' : 'OFFLINE');
     setLocationOrLink(inv.locationOrLink || '');
-    setNotes(inv.notes || '');
+    setNotes((inv.notes || '').replace('[Ứng viên đã xác nhận tham gia]', '').trim());
     setSelectedSlotId(undefined);
     if (inv.scheduledAt) {
       const dt = new Date(inv.scheduledAt);
@@ -256,17 +282,27 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
           </p>
         </div>
 
-        <button
-          onClick={() => {
-            setFormError(null);
-            setReschedulingInterview(null);
-            setScheduleModalOpen(true);
-          }}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Tạo lịch phỏng vấn</span>
-        </button>
+        {canManageSchedule && (
+          <button
+            onClick={() => {
+              setFormError(null);
+              setReschedulingInterview(null);
+              setSelectedAppId(initialScheduleAppId || 0);
+              setInterviewerId(0);
+              setInterviewDate('');
+              setStartTime('09:00');
+              setEndTime('10:00');
+              setLocationOrLink('');
+              setNotes('');
+              setSelectedSlotId(undefined);
+              setScheduleModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors self-start sm:self-auto"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Tạo lịch phỏng vấn</span>
+          </button>
+        )}
       </div>
 
       {/* Search Bar */}
@@ -399,7 +435,7 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
                     </a>
                   )}
 
-                  {(inv.status === 'SCHEDULED' || inv.status === 'RESCHEDULED') && onRescheduleInterview && (
+                  {canManageSchedule && (inv.status === 'SCHEDULED' || inv.status === 'RESCHEDULED') && onRescheduleInterview && (
                     <button
                       type="button"
                       onClick={() => openRescheduleModal(inv)}
@@ -409,7 +445,7 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
                     </button>
                   )}
 
-                  {(inv.status === 'SCHEDULED' || inv.status === 'RESCHEDULED') && onCancelInterview && (
+                  {canCancelInterview && (inv.status === 'SCHEDULED' || inv.status === 'RESCHEDULED') && onCancelInterview && (
                     <button
                       type="button"
                       onClick={() => {
@@ -422,13 +458,15 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
                     </button>
                   )}
 
-                  <button
-                    onClick={() => handleOpenEvaluation(inv)}
-                    className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-800 hover:bg-slate-900 transition-colors flex items-center gap-1.5"
-                  >
-                    <FileCheck className="w-3.5 h-3.5" />
-                    <span>{inv.evaluation ? 'Xem / Sửa phiếu chấm' : 'Chấm điểm phỏng vấn'}</span>
-                  </button>
+                  {canEvaluate && inv.status !== 'CANCELLED' && (
+                    <button
+                      onClick={() => handleOpenEvaluation(inv)}
+                      className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-800 hover:bg-slate-900 transition-colors flex items-center gap-1.5"
+                    >
+                      <FileCheck className="w-3.5 h-3.5" />
+                      <span>{inv.evaluation ? 'Xem / Sửa phiếu chấm' : 'Chấm điểm phỏng vấn'}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             );

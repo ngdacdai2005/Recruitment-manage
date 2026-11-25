@@ -65,6 +65,9 @@ public class LeaderSlotService {
         if (!req.getStartTime().isBefore(req.getEndTime())) {
             throw new AppException("Giờ kết thúc phải lớn hơn giờ bắt đầu", HttpStatus.BAD_REQUEST);
         }
+        if (req.getSlotDate().isEqual(today) && !req.getEndTime().isAfter(LocalTime.now())) {
+            throw new AppException("Khung giờ hôm nay đã trôi qua, vui lòng chọn khung giờ muộn hơn", HttpStatus.BAD_REQUEST);
+        }
         if (slotRepository.existsOverlappingSlot(leaderId, req.getSlotDate(), req.getStartTime(), req.getEndTime())) {
             throw new AppException("Khung giờ này bị trùng với khung giờ bạn đã đăng ký trước đó", HttpStatus.CONFLICT);
         }

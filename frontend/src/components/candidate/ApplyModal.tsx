@@ -94,7 +94,7 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
   if (!isOpen) return null;
 
   const hasAlreadyApplied = existingApplications.some(
-    (app) => app.job?.id === job.id && app.candidate?.email?.toLowerCase() === email.toLowerCase()
+    (app) => app.job?.id === job.id
   );
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {

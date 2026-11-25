@@ -4,6 +4,7 @@ import { ArrowLeft, User as UserIcon, FileCheck } from 'lucide-react';
 import { Interview } from '@/types';
 import { interviewApi } from '@/api';
 import { InterviewEvaluationModal } from './components/InterviewEvaluationModal';
+import { useAuth } from '@/context/AuthContext';
 
 const formatDate = (val?: string) => {
   if (!val) return '-';
@@ -35,6 +36,9 @@ const formatTimeRange = (scheduledAt?: string, durationMinutes?: number) => {
 export const InterviewDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { currentRole } = useAuth();
+  const canCancelInterview = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_LEADER'].includes(currentRole || '');
+  const canEvaluate = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER', 'ROLE_LEADER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER'].includes(currentRole || '');
 
   const [interview, setInterview] = useState<Interview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -174,7 +178,7 @@ export const InterviewDetailPage: React.FC = () => {
                 : 'Đang chờ phỏng vấn'}
             </span>
 
-            {(interview.status === 'SCHEDULED' || interview.status === 'RESCHEDULED') && (
+            {canCancelInterview && (interview.status === 'SCHEDULED' || interview.status === 'RESCHEDULED') && (
               <button
                 type="button"
                 onClick={handleCancelInterview}
@@ -184,14 +188,16 @@ export const InterviewDetailPage: React.FC = () => {
               </button>
             )}
 
-            <button
-              type="button"
-              onClick={() => setEvalModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
-            >
-              <FileCheck className="w-3.5 h-3.5" />
-              <span>{interview.evaluation ? 'Sửa phiếu chấm' : 'Chấm điểm PV'}</span>
-            </button>
+            {canEvaluate && interview.status !== 'CANCELLED' && (
+              <button
+                type="button"
+                onClick={() => setEvalModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+              >
+                <FileCheck className="w-3.5 h-3.5" />
+                <span>{interview.evaluation ? 'Sửa phiếu chấm' : 'Chấm điểm PV'}</span>
+              </button>
+            )}
           </div>
         </div>
 

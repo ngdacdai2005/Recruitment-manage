@@ -31,6 +31,27 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 }) => {
   const { currentUser, currentRole } = useAuth();
 
+  const canAccessPipeline = [
+    'ROLE_ADMIN',
+    'ROLE_SUPER_ADMIN',
+    'ROLE_HR',
+    'ROLE_HR_MANAGER',
+    'ROLE_LEADER',
+    'ROLE_RECRUITER',
+    'ROLE_TALENT_SOURCER',
+  ].includes(currentRole || '');
+
+  const canAccessJobs = [
+    'ROLE_ADMIN',
+    'ROLE_SUPER_ADMIN',
+    'ROLE_HR',
+    'ROLE_HR_MANAGER',
+    'ROLE_LEADER',
+    'ROLE_RECRUITER',
+    'ROLE_DEPARTMENT_HEAD',
+    'ROLE_TALENT_SOURCER',
+  ].includes(currentRole || '');
+
   const roleLabel =
     currentRole === 'ROLE_ADMIN' || currentRole === 'ROLE_SUPER_ADMIN'
       ? 'Admin'
@@ -138,13 +159,15 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           </div>
         </div>
 
-        <button
-          onClick={() => onNavigateTab('admin-pipeline')}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors self-start sm:self-auto"
-        >
-          <Kanban className="w-4 h-4" />
-          <span>Mở Kanban Pipeline</span>
-        </button>
+        {canAccessPipeline && (
+          <button
+            onClick={() => onNavigateTab('admin-pipeline')}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors self-start sm:self-auto"
+          >
+            <Kanban className="w-4 h-4" />
+            <span>Mở Kanban Pipeline</span>
+          </button>
+        )}
       </div>
 
       {/* 4 KPI Cards */}
@@ -287,12 +310,14 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
           <h2 className="text-sm font-bold text-slate-900">Yêu cầu tuyển dụng gần đây</h2>
-          <Link
-            to="/admin/jobs"
-            className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
-          >
-            Xem tất cả
-          </Link>
+          {canAccessJobs && (
+            <Link
+              to="/admin/jobs"
+              className="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+            >
+              Xem tất cả
+            </Link>
+          )}
         </div>
 
         <div className="overflow-x-auto">

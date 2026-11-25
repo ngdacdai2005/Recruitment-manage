@@ -112,18 +112,20 @@ public class AuthController {
 
     @PostMapping("/change-password")
     @Operation(summary = "Đổi mật khẩu cho người dùng đang đăng nhập")
-    public ResponseEntity<ApiResponse<Void>> changePassword(
+    public ResponseEntity<ApiResponse<AuthResponse>> changePassword(
             @AuthenticationPrincipal CustomUserDetails userDetails,
-            @RequestBody Map<String, String> request
+            @RequestBody Map<String, String> request,
+            HttpServletResponse response
     ) {
         if (userDetails == null) {
             return ResponseEntity.status(401).body(ApiResponse.error("Chưa xác thực"));
         }
-        authService.changePassword(
+        AuthResponse authResponse = authService.changePassword(
                 userDetails.getId(),
                 request.get("oldPassword"),
-                request.get("newPassword")
+                request.get("newPassword"),
+                response
         );
-        return ResponseEntity.ok(ApiResponse.ok("Đổi mật khẩu thành công", null));
+        return ResponseEntity.ok(ApiResponse.ok("Đổi mật khẩu thành công", authResponse));
     }
 }

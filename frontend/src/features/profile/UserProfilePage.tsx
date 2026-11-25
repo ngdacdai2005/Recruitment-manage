@@ -347,77 +347,84 @@ export const UserProfilePage: React.FC = () => {
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                <span>Tài khoản Quản trị viên hệ thống</span>
+                <span>Chưa liên kết hồ sơ nhân viên HRM</span>
               </span>
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {/* Thẻ công tác */}
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3.5">
-              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                <Building2 className="w-4 h-4 text-indigo-600" />
-                <span>Vị trí công tác & Phòng ban</span>
-              </h3>
+          {!employeeInfo ? (
+            <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500 space-y-1">
+              <p className="font-bold text-slate-700">Tài khoản này chưa có hồ sơ nhân sự chính thức trong phân hệ HRM.</p>
+              <p>Liên hệ bộ phận Nhân sự (HR) để liên kết mã nhân viên, hợp đồng và thông tin pháp lý nếu cần.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* Thẻ công tác */}
+              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3.5">
+                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-indigo-600" />
+                  <span>Vị trí công tác & Phòng ban</span>
+                </h3>
 
-              <div className="space-y-2.5 text-xs">
-                <div className="flex justify-between py-1 border-b border-slate-200/60">
-                  <span className="text-slate-500">Mã nhân viên:</span>
-                  <span className="font-bold text-slate-900 font-mono">{employeeInfo?.employeeCode || 'EMP-ADMIN'}</span>
+                <div className="space-y-2.5 text-xs">
+                  <div className="flex justify-between py-1 border-b border-slate-200/60">
+                    <span className="text-slate-500">Mã nhân viên:</span>
+                    <span className="font-bold text-slate-900 font-mono">{employeeInfo.employeeCode || '-'}</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-slate-200/60">
+                    <span className="text-slate-500">Phòng ban:</span>
+                    <span className="font-bold text-slate-900">{employeeInfo.department || '-'}</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-slate-200/60">
+                    <span className="text-slate-500">Chức vụ / Vị trí:</span>
+                    <span className="font-bold text-indigo-700">{employeeInfo.position || '-'}</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-slate-200/60">
+                    <span className="text-slate-500">Loại hợp đồng:</span>
+                    <span className="font-semibold text-slate-800">{employeeInfo.contractType === 'OFFICIAL' ? 'Hợp đồng không xác định thời hạn' : employeeInfo.contractType || '-'}</span>
+                  </div>
+                  <div className="flex justify-between py-1">
+                    <span className="text-slate-500">Ngày gia nhập:</span>
+                    <span className="font-medium text-slate-800">{employeeInfo.joinDate || '-'}</span>
+                  </div>
                 </div>
-                <div className="flex justify-between py-1 border-b border-slate-200/60">
-                  <span className="text-slate-500">Phòng ban:</span>
-                  <span className="font-bold text-slate-900">{employeeInfo?.department || 'Ban Giám Đốc (HQ)'}</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-slate-200/60">
-                  <span className="text-slate-500">Chức vụ / Vị trí:</span>
-                  <span className="font-bold text-indigo-700">{employeeInfo?.position || 'Quản trị viên / Trưởng khối'}</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-slate-200/60">
-                  <span className="text-slate-500">Loại hợp đồng:</span>
-                  <span className="font-semibold text-slate-800">{employeeInfo?.contractType === 'OFFICIAL' ? 'Hợp đồng không xác định thời hạn' : employeeInfo?.contractType || 'Chính thức'}</span>
-                </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-slate-500">Ngày gia nhập:</span>
-                  <span className="font-medium text-slate-800">{employeeInfo?.joinDate || '01/01/2020'}</span>
+              </div>
+
+              {/* Thẻ hành chính & ngân hàng */}
+              <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3.5">
+                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                  <CreditCard className="w-4 h-4 text-indigo-600" />
+                  <span>Thông tin Pháp lý & Trả lương</span>
+                </h3>
+
+                <div className="space-y-2.5 text-xs">
+                  <div className="flex justify-between py-1 border-b border-slate-200/60">
+                    <span className="text-slate-500">Số CCCD / Định danh:</span>
+                    <span className="font-medium text-slate-900 font-mono">{employeeInfo.cccd || 'Chưa cập nhật'}</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-slate-200/60">
+                    <span className="text-slate-500">Tài khoản ngân hàng:</span>
+                    <span className="font-bold text-slate-900 font-mono">{employeeInfo.bankAccount || 'Chưa cập nhật'}</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-slate-200/60">
+                    <span className="text-slate-500">Ngân hàng thụ hưởng:</span>
+                    <span className="font-medium text-slate-900">{employeeInfo.bankName || 'Chưa cập nhật'}</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-slate-200/60">
+                    <span className="text-slate-500">Địa chỉ thường trú:</span>
+                    <span className="font-medium text-slate-900 truncate max-w-[200px]">{employeeInfo.address || 'Chưa cập nhật'}</span>
+                  </div>
+                  <div className="flex justify-between py-1">
+                    <span className="text-slate-500">Trạng thái nhân sự:</span>
+                    <span className={`inline-flex items-center gap-1 font-bold ${employeeInfo.status === 1 ? 'text-emerald-600' : 'text-slate-500'}`}>
+                      <span className={`w-2 h-2 rounded-full ${employeeInfo.status === 1 ? 'bg-emerald-500' : 'bg-slate-400'}`}></span>
+                      {employeeInfo.status === 1 ? 'Đang công tác' : 'Tạm ngưng'}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
-
-            {/* Thẻ hành chính & ngân hàng */}
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3.5">
-              <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                <CreditCard className="w-4 h-4 text-indigo-600" />
-                <span>Thông tin Pháp lý & Trả lương</span>
-              </h3>
-
-              <div className="space-y-2.5 text-xs">
-                <div className="flex justify-between py-1 border-b border-slate-200/60">
-                  <span className="text-slate-500">Số CCCD / Định danh:</span>
-                  <span className="font-medium text-slate-900 font-mono">{employeeInfo?.cccd || '001088001122'}</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-slate-200/60">
-                  <span className="text-slate-500">Tài khoản ngân hàng:</span>
-                  <span className="font-bold text-slate-900 font-mono">{employeeInfo?.bankAccount || '19033445566778'}</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-slate-200/60">
-                  <span className="text-slate-500">Ngân hàng thụ hưởng:</span>
-                  <span className="font-medium text-slate-900">{employeeInfo?.bankName || 'Techcombank'}</span>
-                </div>
-                <div className="flex justify-between py-1 border-b border-slate-200/60">
-                  <span className="text-slate-500">Địa chỉ thường trú:</span>
-                  <span className="font-medium text-slate-900 truncate max-w-[200px]">{employeeInfo?.address || 'Hà Nội, Việt Nam'}</span>
-                </div>
-                <div className="flex justify-between py-1">
-                  <span className="text-slate-500">Trạng thái nhân sự:</span>
-                  <span className="inline-flex items-center gap-1 font-bold text-emerald-600">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    Đang công tác
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
+          )}
         </div>
       )}
 

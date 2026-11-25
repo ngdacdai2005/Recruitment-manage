@@ -48,6 +48,7 @@ public class JwtTokenService {
                 .claim("id", userId)
                 .claim("fullName", fullName)
                 .claim("role", role)
+                .claim("tokenType", "ACCESS")
                 .claim("tokenVersion", tokenVersion != null ? tokenVersion : 0)
                 .issuedAt(now)
                 .expiration(expiryDate)
@@ -67,6 +68,7 @@ public class JwtTokenService {
                 .id(jti)
                 .subject(email)
                 .claim("id", userId)
+                .claim("tokenType", "REFRESH")
                 .claim("tokenVersion", tokenVersion != null ? tokenVersion : 0)
                 .issuedAt(now)
                 .expiration(expiryDate)
@@ -98,6 +100,10 @@ public class JwtTokenService {
 
     public String getRoleFromToken(String token) {
         return extractAllClaims(token).get("role", String.class);
+    }
+
+    public String getTokenTypeFromToken(String token) {
+        return extractAllClaims(token).get("tokenType", String.class);
     }
 
     public String getJtiFromToken(String token) {

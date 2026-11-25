@@ -17,6 +17,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useMasterData } from '@/context/MasterDataContext';
 import { jobApi } from '@/api/jobApi';
 import { Job } from '@/types';
+import { formatSalaryRange } from '@/utils/applicationStatus';
 
 interface HomePageProps {
   onSelectJob: (job: Job) => void;
@@ -216,7 +217,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onSelectJob, onNavigateJobs,
                   <div className="bg-slate-50 p-3 rounded-xl flex items-center justify-between text-xs">
                     <span className="text-slate-500 font-medium">Mức lương:</span>
                     <span className="font-bold text-indigo-700 text-sm">
-                      {job.salaryMin ? `${(job.salaryMin / 1000000).toFixed(0)} - ${(job.salaryMax! / 1000000).toFixed(0)} triệu` : 'Thỏa thuận'}
+                      {formatSalaryRange(job.salaryMin, job.salaryMax, job.isSalaryNegotiable)}
                     </span>
                   </div>
 
