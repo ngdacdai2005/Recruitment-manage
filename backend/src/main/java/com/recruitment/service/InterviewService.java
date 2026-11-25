@@ -17,10 +17,12 @@ import com.recruitment.repository.InterviewRepository;
 import com.recruitment.repository.LeaderInterviewSlotRepository;
 import com.recruitment.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
+import org.springframework.web.util.HtmlUtils;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -39,6 +41,9 @@ public class InterviewService {
     private final LeaderInterviewSlotRepository leaderSlotRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+
+    @Value("${app.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
 
     @Transactional
     public Interview scheduleInterview(ScheduleInterviewRequest req, User currentUser) {
@@ -432,14 +437,26 @@ public class InterviewService {
                             .build());
 
                     if (app.getCandidate() != null && app.getCandidate().getUser() != null) {
+                        boolean passed = "PASS".equals(result);
                         notificationService.createNotification(
                                 app.getCandidate().getUser(),
-                                "PASS".equals(result) ? "Chúc mừng! Bạn đã đạt vòng phỏng vấn" : "Thông báo kết quả phỏng vấn",
-                                "PASS".equals(result)
+                                passed ? "Chúc mừng! Bạn đã đạt vòng phỏng vấn" : "Thông báo kết quả phỏng vấn",
+                                passed
                                         ? "Bạn đã vượt qua vòng phỏng vấn cho vị trí \"" + app.getJob().getTitle() + "\". Bộ phận HR sẽ sớm liên hệ bước tiếp theo."
                                         : "Cảm ơn bạn đã tham gia phỏng vấn vị trí \"" + app.getJob().getTitle() + "\". Rất tiếc kết quả chưa phù hợp ở đợt này.",
                                 "INTERVIEW",
                                 "/candidate/applications"
+                        );
+                        notificationService.sendHtmlEmailAsync(
+                                app.getCandidate().getEmail(),
+                                passed
+                                        ? "[RecruitPro] Chúc mừng bạn đã đạt phỏng vấn - " + app.getJob().getTitle()
+                                        : "[RecruitPro] Thông báo kết quả phỏng vấn - " + app.getJob().getTitle(),
+                                buildInterviewResultEmailHtml(
+                                        app.getCandidate().getFullName(),
+                                        app.getJob().getTitle(),
+                                        passed
+                                )
                         );
                     }
 
@@ -475,5 +492,80 @@ public class InterviewService {
         for (User u : hrUsers) {
             notificationService.createNotification(u, title, content, "INTERVIEW", linkUrl);
         }
+    }
+
+    private String buildInterviewResultEmailHtml(String candidateName, String jobTitle, boolean passed) {
+        String safeName = HtmlUtils.htmlEscape(candidateName != null ? candidateName : "Ứng viên");
+        String safeJobTitle = HtmlUtils.htmlEscape(jobTitle != null ? jobTitle : "Vị trí tuyển dụng");
+        String trackingUrl = (frontendUrl != null ? frontendUrl.replaceAll("/+$", "") : "http://localhost:5173")
+                + "/candidate/applications";
+
+        if (passed) {
+            return """
+                    <div style="font-family: Arial, Helvetica, sans-serif; background-color: #f8fafc; padding: 32px 16px; color: #0f172a;">
+                      <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden;">
+                        <div style="height: 5px; background: linear-gradient(90deg, #10b981, #4f46e5);"></div>
+                        <div style="padding: 28px 32px;">
+                          <p style="margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: #059669; text-transform: uppercase;">
+                            KẾT QUẢ PHỎNG VẤN · ĐẠT YÊU CẦU
+                          </p>
+                          <h1 style="margin: 0 0 16px; font-size: 22px; color: #0f172a;">
+                            Chúc mừng bạn đã vượt qua vòng phỏng vấn!
+                          </h1>
+                          <p style="margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: #334155;">
+                            Xin chào <strong>%s</strong>,
+                          </p>
+                          <p style="margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #334155;">
+                            Cảm ơn bạn đã dành thời gian tham gia buổi phỏng vấn cho vị trí <strong>%s</strong>. Hội đồng chuyên môn đánh giá rất cao năng lực và sự phù hợp của bạn.
+                          </p>
+                          <div style="background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; padding: 14px 18px; margin-bottom: 22px; font-size: 13.5px; color: #065f46;">
+                            <strong>Bước tiếp theo:</strong> Bộ phận Nhân sự (HR) sẽ sớm liên hệ với bạn để trao đổi chi tiết về thư mời nhận việc (Offer) và thời gian gia nhập.
+                          </div>
+                          <div style="text-align: center; margin-bottom: 22px;">
+                            <a href="%s" style="display: inline-block; background: #4f46e5; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 14px; padding: 12px 24px; border-radius: 10px;">
+                              Theo dõi hồ sơ trên Cổng Ứng Viên →
+                            </a>
+                          </div>
+                          <p style="margin: 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                            Trân trọng,<br/>Đội ngũ Tuyển dụng RecruitPro
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                    """.formatted(safeName, safeJobTitle, trackingUrl);
+        }
+
+        return """
+                <div style="font-family: Arial, Helvetica, sans-serif; background-color: #f8fafc; padding: 32px 16px; color: #0f172a;">
+                  <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden;">
+                    <div style="height: 5px; background: linear-gradient(90deg, #64748b, #4f46e5);"></div>
+                    <div style="padding: 28px 32px;">
+                      <p style="margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: #475569; text-transform: uppercase;">
+                        THÔNG BÁO KẾT QUẢ PHỎNG VẤN
+                      </p>
+                      <h1 style="margin: 0 0 16px; font-size: 20px; color: #0f172a;">
+                        Cảm ơn bạn đã tham gia phỏng vấn
+                      </h1>
+                      <p style="margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: #334155;">
+                        Xin chào <strong>%s</strong>,
+                      </p>
+                      <p style="margin: 0 0 16px; font-size: 14px; line-height: 1.6; color: #334155;">
+                        Chân thành cảm ơn bạn đã quan tâm và tham gia buổi phỏng vấn cho vị trí <strong>%s</strong> tại công ty chúng tôi.
+                      </p>
+                      <p style="margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #334155;">
+                        Sau khi cân nhắc kỹ lưỡng, chúng tôi rất tiếc phải thông báo hồ sơ của bạn chưa thật sự phù hợp với định hướng hiện tại của vị trí này. Chúng tôi xin phép lưu giữ thông tin của bạn để ưu tiên liên hệ khi có cơ hội phù hợp hơn trong tương lai.
+                      </p>
+                      <div style="text-align: center; margin-bottom: 22px;">
+                        <a href="%s" style="display: inline-block; background: #475569; color: #ffffff; text-decoration: none; font-weight: 700; font-size: 13px; padding: 10px 20px; border-radius: 10px;">
+                          Xem trạng thái hồ sơ
+                        </a>
+                      </div>
+                      <p style="margin: 0; font-size: 12px; color: #94a3b8; text-align: center;">
+                        Chúc bạn nhiều sức khỏe và thành công trên con đường sự nghiệp.<br/>Đội ngũ Tuyển dụng RecruitPro
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                """.formatted(safeName, safeJobTitle, trackingUrl);
     }
 }

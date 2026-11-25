@@ -21,6 +21,7 @@ import {
   LeaderInterviewSlot,
 } from '@/types';
 import { leaderSlotApi, ScheduleInterviewRequest } from '@/api';
+import { InterviewEvaluationModal } from './InterviewEvaluationModal';
 
 interface AdminInterviewsPageProps {
   interviews: Interview[];
@@ -84,14 +85,6 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [submittingSchedule, setSubmittingSchedule] = useState(false);
-
-  // Evaluation Form
-  const [techScore, setTechScore] = useState(8);
-  const [commScore, setCommScore] = useState(8);
-  const [probScore, setProbScore] = useState(8);
-  const [teamScore, setTeamScore] = useState(9);
-  const [generalNotes, setGeneralNotes] = useState('');
-  const [result, setResult] = useState<'PASS' | 'FAIL' | 'PENDING'>('PASS');
 
   const selectedApplication = useMemo(
     () => applications.find((a) => a.id === selectedAppId) || null,
@@ -236,36 +229,6 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
 
   const handleOpenEvaluation = (inv: Interview) => {
     setEvaluatingInterview(inv);
-    if (inv.evaluation) {
-      setTechScore(inv.evaluation.technicalScore);
-      setCommScore(inv.evaluation.communicationScore);
-      setProbScore(inv.evaluation.problemSolvingScore);
-      setTeamScore(inv.evaluation.teamworkScore);
-      setGeneralNotes(inv.evaluation.generalNotes || '');
-      setResult(inv.evaluation.result);
-    } else {
-      setTechScore(8);
-      setCommScore(8);
-      setProbScore(8);
-      setTeamScore(9);
-      setGeneralNotes('Ứng viên nắm chắc kiến thức cơ bản, tư duy logic tốt.');
-      setResult('PASS');
-    }
-  };
-
-  const handleSaveEvalForm = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!evaluatingInterview) return;
-
-    await onSaveEvaluation(evaluatingInterview.id, {
-      technicalScore: techScore,
-      communicationScore: commScore,
-      problemSolvingScore: probScore,
-      teamworkScore: teamScore,
-      generalNotes,
-      result,
-    });
-    setEvaluatingInterview(null);
   };
 
   const filteredInterviews = useMemo(() => {
@@ -781,160 +744,16 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
       )}
 
       {/* Interview Evaluation Sheet Modal */}
-      {evaluatingInterview && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden p-6 sm:p-7 shadow-2xl border border-slate-200">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
-              <div>
-                <h3 className="font-extrabold text-base text-slate-900">
-                  Phiếu Đánh Giá Phỏng Vấn Chuyên Môn
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Ứng viên:{' '}
-                  {evaluatingInterview.application?.candidate?.fullName ||
-                    evaluatingInterview.candidateName}{' '}
-                  - {evaluatingInterview.application?.job?.title || evaluatingInterview.jobTitle}
-                </p>
-              </div>
-              <button
-                onClick={() => setEvaluatingInterview(null)}
-                className="text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleSaveEvalForm}
-              className="flex-1 flex flex-col overflow-hidden pt-4"
-            >
-              <div className="flex-1 overflow-y-auto space-y-4 pr-1">
-                <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl">
-                  <div>
-                    <label className="text-xs font-semibold text-slate-700">
-                      Kiến thức chuyên môn (1-10): {techScore}
-                    </label>
-                    <input
-                      type="range"
-                      min="1"
-                      max="10"
-                      value={techScore}
-                      onChange={(e) => setTechScore(Number(e.target.value))}
-                      className="w-full accent-indigo-600"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-slate-700">
-                      Kỹ năng giao tiếp (1-10): {commScore}
-                    </label>
-                    <input
-                      type="range"
-                      min="1"
-                      max="10"
-                      value={commScore}
-                      onChange={(e) => setCommScore(Number(e.target.value))}
-                      className="w-full accent-indigo-600"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-slate-700">
-                      Giải quyết vấn đề (1-10): {probScore}
-                    </label>
-                    <input
-                      type="range"
-                      min="1"
-                      max="10"
-                      value={probScore}
-                      onChange={(e) => setProbScore(Number(e.target.value))}
-                      className="w-full accent-indigo-600"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-slate-700">
-                      Làm việc nhóm (1-10): {teamScore}
-                    </label>
-                    <input
-                      type="range"
-                      min="1"
-                      max="10"
-                      value={teamScore}
-                      onChange={(e) => setTeamScore(Number(e.target.value))}
-                      className="w-full accent-indigo-600"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">
-                    Nhận xét tổng quan *
-                  </label>
-                  <textarea
-                    rows={3}
-                    required
-                    value={generalNotes}
-                    onChange={(e) => setGeneralNotes(e.target.value)}
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-semibold text-slate-700">
-                    Kết luận cuối cùng *
-                  </label>
-                  <div className="flex gap-4 pt-1">
-                    <label className="flex items-center gap-1.5 text-xs font-bold text-emerald-700 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="evalResult"
-                        checked={result === 'PASS'}
-                        onChange={() => setResult('PASS')}
-                        className="accent-emerald-600"
-                      />
-                      <span>PASS (Đạt)</span>
-                    </label>
-                    <label className="flex items-center gap-1.5 text-xs font-bold text-rose-700 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="evalResult"
-                        checked={result === 'FAIL'}
-                        onChange={() => setResult('FAIL')}
-                        className="accent-rose-600"
-                      />
-                      <span>FAIL (Chưa đạt)</span>
-                    </label>
-                    <label className="flex items-center gap-1.5 text-xs font-bold text-amber-700 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="evalResult"
-                        checked={result === 'PENDING'}
-                        onChange={() => setResult('PENDING')}
-                        className="accent-amber-600"
-                      />
-                      <span>PENDING (Cân nhắc)</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-3 pt-3 border-t border-slate-100 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setEvaluatingInterview(null)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  className="px-6 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl"
-                >
-                  Lưu phiếu đánh giá
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <InterviewEvaluationModal
+        interview={evaluatingInterview}
+        isOpen={Boolean(evaluatingInterview)}
+        onClose={() => setEvaluatingInterview(null)}
+        onSubmit={async (evaluation) => {
+          if (!evaluatingInterview) return;
+          await onSaveEvaluation(evaluatingInterview.id, evaluation);
+          setEvaluatingInterview(null);
+        }}
+      />
     </div>
   );
 };

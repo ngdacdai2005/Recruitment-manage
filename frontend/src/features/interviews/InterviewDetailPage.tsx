@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, User as UserIcon, FileCheck, X } from 'lucide-react';
+import { ArrowLeft, User as UserIcon, FileCheck } from 'lucide-react';
 import { Interview } from '@/types';
 import { interviewApi } from '@/api';
+import { InterviewEvaluationModal } from './components/InterviewEvaluationModal';
 
 const formatDate = (val?: string) => {
   if (!val) return '-';
@@ -39,15 +40,6 @@ export const InterviewDetailPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [evalModalOpen, setEvalModalOpen] = useState(false);
 
-  // Evaluation State
-  const [techScore, setTechScore] = useState(8);
-  const [commScore, setCommScore] = useState(8);
-  const [probScore, setProbScore] = useState(8);
-  const [teamScore, setTeamScore] = useState(9);
-  const [generalNotes, setGeneralNotes] = useState('');
-  const [result, setResult] = useState<'PASS' | 'FAIL' | 'PENDING'>('PASS');
-  const [submittingEval, setSubmittingEval] = useState(false);
-
   const loadDetail = () => {
     if (!id) return;
     setLoading(true);
@@ -55,14 +47,6 @@ export const InterviewDetailPage: React.FC = () => {
       .getInterviewById(Number(id))
       .then((res) => {
         setInterview(res);
-        if (res?.evaluation) {
-          setTechScore(res.evaluation.technicalScore);
-          setCommScore(res.evaluation.communicationScore);
-          setProbScore(res.evaluation.problemSolvingScore);
-          setTeamScore(res.evaluation.teamworkScore);
-          setGeneralNotes(res.evaluation.generalNotes || '');
-          setResult(res.evaluation.result);
-        }
       })
       .catch((err) => {
         console.warn('Could not load interview detail:', err);
@@ -74,28 +58,6 @@ export const InterviewDetailPage: React.FC = () => {
   useEffect(() => {
     loadDetail();
   }, [id]);
-
-  const handleSubmitEval = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!interview) return;
-    setSubmittingEval(true);
-    try {
-      await interviewApi.evaluateInterview(interview.id, {
-        technicalScore: techScore,
-        communicationScore: commScore,
-        problemSolvingScore: probScore,
-        teamworkScore: teamScore,
-        generalNotes,
-        result,
-      });
-      setEvalModalOpen(false);
-      loadDetail();
-    } catch (err: any) {
-      alert(err?.message || 'Không thể lưu phiếu chấm điểm');
-    } finally {
-      setSubmittingEval(false);
-    }
-  };
 
   const handleCancelInterview = async () => {
     if (!interview) return;
@@ -420,112 +382,21 @@ export const InterviewDetailPage: React.FC = () => {
       </div>
 
       {/* Evaluation Modal */}
-      {evalModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-extrabold text-base text-slate-900">
-                Phiếu đánh giá phỏng vấn
-              </h3>
-              <button onClick={() => setEvalModalOpen(false)} className="text-slate-400">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleSubmitEval} className="space-y-4 text-xs">
-              <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl">
-                <div>
-                  <label className="font-semibold text-slate-700">Chuyên môn: {techScore}</label>
-                  <input
-                    type="range"
-                    min="1"
-                    max="10"
-                    value={techScore}
-                    onChange={(e) => setTechScore(Number(e.target.value))}
-                    className="w-full accent-indigo-600"
-                  />
-                </div>
-                <div>
-                  <label className="font-semibold text-slate-700">Giao tiếp: {commScore}</label>
-                  <input
-                    type="range"
-                    min="1"
-                    max="10"
-                    value={commScore}
-                    onChange={(e) => setCommScore(Number(e.target.value))}
-                    className="w-full accent-indigo-600"
-                  />
-                </div>
-                <div>
-                  <label className="font-semibold text-slate-700">
-                    Giải quyết vấn đề: {probScore}
-                  </label>
-                  <input
-                    type="range"
-                    min="1"
-                    max="10"
-                    value={probScore}
-                    onChange={(e) => setProbScore(Number(e.target.value))}
-                    className="w-full accent-indigo-600"
-                  />
-                </div>
-                <div>
-                  <label className="font-semibold text-slate-700">
-                    Làm việc nhóm: {teamScore}
-                  </label>
-                  <input
-                    type="range"
-                    min="1"
-                    max="10"
-                    value={teamScore}
-                    onChange={(e) => setTeamScore(Number(e.target.value))}
-                    className="w-full accent-indigo-600"
-                  />
-                </div>
-              </div>
-
-              <textarea
-                rows={3}
-                required
-                value={generalNotes}
-                onChange={(e) => setGeneralNotes(e.target.value)}
-                placeholder="Nhận xét tổng quan..."
-                className="w-full p-3 border border-slate-200 rounded-xl focus:outline-none"
-              />
-
-              <div className="flex gap-4">
-                {(['PASS', 'FAIL', 'PENDING'] as const).map((r) => (
-                  <label key={r} className="flex items-center gap-1.5 font-bold cursor-pointer">
-                    <input
-                      type="radio"
-                      checked={result === r}
-                      onChange={() => setResult(r)}
-                      className="accent-indigo-600"
-                    />
-                    <span>{r}</span>
-                  </label>
-                ))}
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setEvalModalOpen(false)}
-                  className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingEval}
-                  className="px-5 py-2 font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl"
-                >
-                  {submittingEval ? 'Đang lưu...' : 'Lưu phiếu đánh giá'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <InterviewEvaluationModal
+        interview={interview}
+        isOpen={evalModalOpen}
+        onClose={() => setEvalModalOpen(false)}
+        onSubmit={async (evaluation) => {
+          if (!interview) return;
+          try {
+            await interviewApi.evaluateInterview(interview.id, evaluation);
+            setEvalModalOpen(false);
+            loadDetail();
+          } catch (err: any) {
+            alert(err?.message || 'Không thể lưu phiếu chấm điểm');
+          }
+        }}
+      />
     </div>
   );
 };
