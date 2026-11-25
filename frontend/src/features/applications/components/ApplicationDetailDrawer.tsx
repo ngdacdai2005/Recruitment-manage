@@ -1,38 +1,32 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  X, 
-  User, 
-  Mail, 
-  Phone, 
-  Calendar, 
-  DollarSign, 
-  FileText, 
-  ExternalLink, 
-  Download, 
-  CheckCircle, 
-  Clock, 
-  AlertCircle, 
-  ChevronRight, 
-  ChevronLeft, 
-  Building2, 
+import {
+  X,
+  User,
+  Calendar,
+  FileText,
+  ExternalLink,
+  AlertCircle,
+  ChevronRight,
+  ChevronLeft,
   History,
   FileCheck,
   UserCheck,
   Sparkles,
-  Send,
   ThumbsUp,
   ThumbsDown,
-  Check
+  Send,
 } from 'lucide-react';
-import { Application, ApplicationHistory, ApplicationStatus } from '@/types';
+import { Application, ApplicationHistory, ApplicationStatus, Interview } from '@/types';
 import { applicationApi } from '@/api/applicationApi';
-import { useAuth } from '@/context/AuthContext';
-import { Link } from 'react-router-dom';
-import { resolveFileUrl } from '@/utils/applicationStatus';
+import { Link, useNavigate } from 'react-router-dom';
+import { getApplicationStatusMeta, resolveFileUrl } from '@/utils/applicationStatus';
 
 interface ApplicationDetailDrawerProps {
   application: Application | null;
+  scheduledInterview?: Interview;
   isOpen: boolean;
+  canManageHr?: boolean;
+  canLeaderReview?: boolean;
   onClose: () => void;
   onMoveCandidate: (app: Application, targetStatus: ApplicationStatus) => void;
   onAssignLeaderClick?: (app: Application) => void;
@@ -43,15 +37,18 @@ interface ApplicationDetailDrawerProps {
 
 export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = ({
   application,
+  scheduledInterview,
   isOpen,
+  canManageHr = true,
+  canLeaderReview = true,
   onClose,
   onMoveCandidate,
   onAssignLeaderClick,
   onRejectClick,
   onLeaderReview,
-  columns
+  columns,
 }) => {
-  const { currentUser, currentRole } = useAuth();
+  const navigate = useNavigate();
   const [history, setHistory] = useState<ApplicationHistory[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [activeTab, setActiveTab] = useState<'DETAILS' | 'HISTORY'>('DETAILS');
@@ -60,12 +57,14 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
 
   useEffect(() => {
     if (application && isOpen) {
+      setLeaderNoteInput(application.leaderReviewNote || '');
       setLoadingHistory(true);
-      applicationApi.getApplicationTracking(application.id)
-        .then(res => {
+      applicationApi
+        .getApplicationTracking(application.id)
+        .then((res) => {
           setHistory(res || []);
         })
-        .catch(err => {
+        .catch((err) => {
           console.warn('Could not load application history:', err);
           setHistory([]);
         })
@@ -77,9 +76,14 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
 
   if (!isOpen || !application) return null;
 
-  const currentColumnIndex = columns.findIndex(col => col.id === application.currentStatus);
-  const prevColumn = currentColumnIndex > 0 ? columns[currentColumnIndex - 1] : null;
-  const nextColumn = currentColumnIndex >= 0 && currentColumnIndex < columns.length - 2 ? columns[currentColumnIndex + 1] : null;
+  const isTerminal =
+    application.currentStatus === 'REJECTED' ||
+    application.currentStatus === 'WITHDRAWN' ||
+    application.currentStatus === 'HIRED';
+
+  const currentColumnIndex = columns.findIndex((col) => col.id === application.currentStatus);
+  const prevColumn =
+    !isTerminal && currentColumnIndex > 0 ? columns[currentColumnIndex - 1] : null;
 
   const formatCurrency = (amount?: number) => {
     if (!amount) return 'Thỏa thuận';
@@ -87,12 +91,12 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
   };
 
   const formatDate = (val?: string) => {
-    if (!val) return 'Gần đây';
+    if (!val) return 'Sẵn sàng ngay';
     if (val.includes('T')) return val.split('T')[0];
     return val.split(' ')[0];
   };
 
-  const currentBadgeBg = columns.find(c => c.id === application.currentStatus)?.badgeBg || 'bg-slate-100 text-slate-700';
+  const statusMeta = getApplicationStatusMeta(application.currentStatus);
 
   const handleLeaderReviewSubmit = async (approved: boolean) => {
     if (!onLeaderReview) return;
@@ -110,32 +114,45 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
   return (
     <div className="fixed inset-0 z-50 overflow-hidden">
       {/* Backdrop */}
-      <div 
+      <div
         onClick={onClose}
         className="absolute inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity animate-in fade-in"
       />
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
         <div className="w-screen max-w-2xl bg-white shadow-2xl flex flex-col border-l border-slate-200 animate-in slide-in-from-right duration-300">
-          
           {/* Header */}
           <div className="p-6 bg-slate-50 border-b border-slate-200 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className={`text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider ${currentBadgeBg}`}>
-                {columns.find(c => c.id === application.currentStatus)?.title || application.currentStatus}
-              </span>
-              <button
-                onClick={onClose}
-                className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl transition-colors"
-                title="Đóng chi tiết"
+            <div className="flex items-center justify-between gap-2">
+              <span
+                className={`text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wider ${statusMeta.badgeClass}`}
               >
-                <X className="w-5 h-5" />
-              </button>
+                {statusMeta.label}
+              </span>
+              <div className="flex items-center gap-2">
+                <Link
+                  to={`/admin/candidates/${application.id}`}
+                  onClick={onClose}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-indigo-600 hover:bg-indigo-50 transition-colors"
+                >
+                  <span>Trang chi tiết</span>
+                  <ExternalLink className="w-3 h-3" />
+                </Link>
+                <button
+                  onClick={onClose}
+                  className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 rounded-xl transition-colors"
+                  title="Đóng chi tiết"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-md shadow-indigo-200 shrink-0">
-                {application.candidate?.fullName ? application.candidate.fullName.charAt(0).toUpperCase() : 'U'}
+                {application.candidate?.fullName
+                  ? application.candidate.fullName.charAt(0).toUpperCase()
+                  : 'U'}
               </div>
               <div className="flex-1 min-w-0">
                 <h2 className="text-lg font-bold text-slate-900 truncate">
@@ -144,20 +161,20 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
                 <p className="text-xs text-slate-500 truncate mt-0.5">
                   {application.candidate?.headline || application.candidate?.email}
                 </p>
-                <div className="flex items-center gap-2 mt-2 text-xs font-semibold text-slate-700">
+                <div className="flex flex-wrap items-center gap-2 mt-2 text-xs font-semibold text-slate-700">
                   <span className="text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-100">
                     {application.job?.title || 'Vị trí ứng tuyển'}
                   </span>
                   <span className="text-slate-400">•</span>
                   <span className="text-slate-500">
-                    Phòng: {application.job?.department?.name || 'Kỹ thuật'}
+                    Phòng: {application.job?.department?.name || 'Chuyên môn'}
                   </span>
                 </div>
               </div>
             </div>
 
             {/* Tab switchers */}
-            <div className="flex rounded-xl bg-white p-1 border border-slate-200 text-xs font-bold pt-1">
+            <div className="flex rounded-xl bg-white p-1 border border-slate-200 text-xs font-bold">
               <button
                 onClick={() => setActiveTab('DETAILS')}
                 className={`flex-1 py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
@@ -194,7 +211,7 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
                       <UserCheck className="w-4 h-4 text-amber-600" />
                       <span>Thẩm định chuyên môn & Phân công Leader</span>
                     </h3>
-                    {onAssignLeaderClick && application.currentStatus === 'APPLIED' && (
+                    {canManageHr && onAssignLeaderClick && application.currentStatus === 'APPLIED' && (
                       <button
                         onClick={() => onAssignLeaderClick(application)}
                         className="text-xs font-bold text-amber-700 hover:text-amber-900 hover:underline flex items-center gap-1"
@@ -225,8 +242,10 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
                     </div>
                   ) : (
                     <div className="p-3 bg-white rounded-xl border border-amber-200/80 flex items-center justify-between text-xs">
-                      <span className="text-slate-500 italic">Chưa chỉ định Leader chuyên môn thẩm định CV.</span>
-                      {onAssignLeaderClick && (
+                      <span className="text-slate-500 italic">
+                        Chưa chỉ định Leader chuyên môn thẩm định CV.
+                      </span>
+                      {canManageHr && onAssignLeaderClick && application.currentStatus === 'APPLIED' && (
                         <button
                           onClick={() => onAssignLeaderClick(application)}
                           className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg transition-colors text-[11px]"
@@ -237,41 +256,43 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
                     </div>
                   )}
 
-                  {/* Interactive Leader Review Box (when status is SENT_TO_LEADER) */}
-                  {(application.currentStatus === 'SENT_TO_LEADER' || application.currentStatus === 'SCREENING') && (
-                    <div className="pt-2 border-t border-amber-200/80 space-y-2">
-                      <p className="text-xs font-bold text-amber-950">
-                        Đánh giá kết quả lọc hồ sơ CV (Dành cho Leader):
-                      </p>
-                      <textarea
-                        rows={2}
-                        value={leaderNoteInput}
-                        onChange={(e) => setLeaderNoteInput(e.target.value)}
-                        placeholder="Nhập nhận xét chuyên môn (kinh nghiệm, kỹ năng, kiến trúc hệ thống...)"
-                        className="w-full text-xs p-2.5 bg-white border border-amber-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-amber-500"
-                      />
-                      <div className="flex items-center justify-end gap-2 pt-1">
-                        <button
-                          type="button"
-                          disabled={submittingReview}
-                          onClick={() => handleLeaderReviewSubmit(false)}
-                          className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl text-xs transition-colors flex items-center gap-1"
-                        >
-                          <ThumbsDown className="w-3.5 h-3.5" />
-                          <span>Không Đạt (Từ chối)</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={submittingReview}
-                          onClick={() => handleLeaderReviewSubmit(true)}
-                          className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-colors shadow-sm shadow-emerald-200 flex items-center gap-1"
-                        >
-                          <ThumbsUp className="w-3.5 h-3.5" />
-                          <span>Duyệt Đạt (Chờ HR xếp lịch PV)</span>
-                        </button>
+                  {/* Interactive Leader Review Box */}
+                  {canLeaderReview &&
+                    (application.currentStatus === 'SENT_TO_LEADER' ||
+                      application.currentStatus === 'SCREENING') && (
+                      <div className="pt-2 border-t border-amber-200/80 space-y-2">
+                        <p className="text-xs font-bold text-amber-950">
+                          Đánh giá kết quả lọc hồ sơ CV (Dành cho Leader):
+                        </p>
+                        <textarea
+                          rows={2}
+                          value={leaderNoteInput}
+                          onChange={(e) => setLeaderNoteInput(e.target.value)}
+                          placeholder="Nhập nhận xét chuyên môn (kinh nghiệm, kỹ năng, kiến trúc hệ thống...)"
+                          className="w-full text-xs p-2.5 bg-white border border-amber-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-amber-500"
+                        />
+                        <div className="flex items-center justify-end gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={submittingReview}
+                            onClick={() => handleLeaderReviewSubmit(false)}
+                            className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl text-xs transition-colors flex items-center gap-1"
+                          >
+                            <ThumbsDown className="w-3.5 h-3.5" />
+                            <span>Không Đạt (Từ chối)</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={submittingReview}
+                            onClick={() => handleLeaderReviewSubmit(true)}
+                            className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-colors shadow-sm shadow-emerald-200 flex items-center gap-1"
+                          >
+                            <ThumbsUp className="w-3.5 h-3.5" />
+                            <span>Duyệt Đạt (Chờ HR xếp lịch PV)</span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
                 </div>
 
                 {/* Section 2: Contact information card */}
@@ -283,7 +304,7 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div className="space-y-1">
                       <span className="text-slate-400">Email:</span>
-                      <a 
+                      <a
                         href={`mailto:${application.candidate?.email}`}
                         className="block font-semibold text-indigo-600 hover:underline truncate"
                       >
@@ -292,11 +313,11 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
                     </div>
                     <div className="space-y-1">
                       <span className="text-slate-400">Số điện thoại:</span>
-                      <a 
+                      <a
                         href={`tel:${application.candidate?.phone}`}
                         className="block font-semibold text-slate-800 hover:text-indigo-600"
                       >
-                        {application.candidate?.phone || '0912 345 678'}
+                        {application.candidate?.phone || 'Chưa cập nhật'}
                       </a>
                     </div>
                     <div className="space-y-1">
@@ -308,7 +329,7 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
                     <div className="space-y-1">
                       <span className="text-slate-400">Ngày có thể nhận việc:</span>
                       <p className="font-semibold text-slate-800">
-                        {formatDate(application.availableDate) || 'Sẵn sàng ngay'}
+                        {formatDate(application.availableDate)}
                       </p>
                     </div>
                   </div>
@@ -324,7 +345,7 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
                   <div className="p-3 bg-indigo-50/60 rounded-xl border border-indigo-100 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-9 h-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
-                        PDF
+                        CV
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs font-bold text-slate-900 truncate">
@@ -420,8 +441,7 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
 
           {/* Sticky Bottom Actions */}
           <div className="p-4 bg-white border-t border-slate-200 flex items-center justify-between gap-3">
-            {/* Lùi lại */}
-            {prevColumn && application.currentStatus !== 'REJECTED' && (
+            {canManageHr && prevColumn ? (
               <button
                 onClick={() => {
                   onMoveCandidate(application, prevColumn.id);
@@ -433,53 +453,109 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
                 <ChevronLeft className="w-4 h-4" />
                 <span className="hidden sm:inline">Vòng trước</span>
               </button>
+            ) : (
+              <span />
             )}
 
-            {/* Từ chối */}
-            {application.currentStatus !== 'REJECTED' && application.currentStatus !== 'HIRED' && (
-              <button
-                onClick={() => {
-                  onRejectClick(application);
-                  onClose();
-                }}
-                className="px-4 py-2 border border-rose-200 text-rose-600 hover:bg-rose-50 rounded-xl text-xs font-bold transition-colors"
-              >
-                Từ chối hồ sơ
-              </button>
-            )}
+            <div className="flex items-center gap-2 ml-auto">
+              {canManageHr && !isTerminal && (
+                <button
+                  onClick={() => {
+                    onRejectClick(application);
+                    onClose();
+                  }}
+                  className="px-4 py-2 border border-rose-200 text-rose-600 hover:bg-rose-50 rounded-xl text-xs font-bold transition-colors"
+                >
+                  Từ chối hồ sơ
+                </button>
+              )}
 
-            {/* If HIRED: Celebration link to Employees page */}
-            {application.currentStatus === 'HIRED' && (
-              <Link
-                to="/admin/employees"
-                className="ml-auto px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shadow-md shadow-emerald-200"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Xem Hồ Sơ Nhân Viên Mới</span>
-              </Link>
-            )}
+              {application.currentStatus === 'HIRED' && (
+                <Link
+                  to="/admin/employees"
+                  onClick={onClose}
+                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shadow-md shadow-emerald-200"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Xem Hồ Sơ Nhân Viên Mới</span>
+                </Link>
+              )}
 
-            {/* Next stage button */}
-            {nextColumn && application.currentStatus !== 'REJECTED' && application.currentStatus !== 'HIRED' && (
-              <button
-                onClick={() => {
-                  onMoveCandidate(application, nextColumn.id);
-                  onClose();
-                }}
-                className={`ml-auto px-5 py-2 rounded-xl text-xs font-bold transition-colors flex items-center gap-1 ${
-                  application.currentStatus === 'INTERVIEW_PASSED'
-                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-200'
-                    : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-200'
-                }`}
-              >
-                <span>
-                  {application.currentStatus === 'INTERVIEW_PASSED' 
-                    ? '🎉 Tuyển dụng & Tạo Hồ sơ nhân sự' 
-                    : `Chuyển sang: ${nextColumn.title.split('. ')[1] || nextColumn.title}`}
-                </span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            )}
+              {canManageHr && application.currentStatus === 'APPLIED' && onAssignLeaderClick && (
+                <button
+                  onClick={() => {
+                    onAssignLeaderClick(application);
+                    onClose();
+                  }}
+                  className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
+                >
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>Gửi Leader duyệt CV</span>
+                </button>
+              )}
+
+              {canManageHr && application.currentStatus === 'PENDING_SCHEDULE' && (
+                <button
+                  onClick={() => {
+                    onClose();
+                    navigate(`/admin/interviews?scheduleAppId=${application.id}`);
+                  }}
+                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
+                >
+                  <Calendar className="w-3.5 h-3.5" />
+                  <span>Lập lịch phỏng vấn</span>
+                </button>
+              )}
+
+              {(application.currentStatus === 'INTERVIEW_SCHEDULED' ||
+                application.currentStatus === 'INTERVIEW') && (
+                <button
+                  onClick={() => {
+                    onClose();
+                    if (scheduledInterview) {
+                      navigate(`/admin/interviews/${scheduledInterview.id}`);
+                    } else {
+                      navigate(
+                        `/admin/interviews?search=${encodeURIComponent(
+                          application.candidate?.fullName || ''
+                        )}`
+                      );
+                    }
+                  }}
+                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
+                >
+                  <FileCheck className="w-3.5 h-3.5" />
+                  <span>Chấm điểm phỏng vấn</span>
+                </button>
+              )}
+
+              {canManageHr && application.currentStatus === 'INTERVIEW_PASSED' && (
+                <button
+                  onClick={() => {
+                    onMoveCandidate(application, 'OFFER');
+                    onClose();
+                  }}
+                  className="px-5 py-2 bg-fuchsia-600 hover:bg-fuchsia-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  <span>Gửi Offer</span>
+                </button>
+              )}
+
+              {canManageHr && application.currentStatus === 'OFFER' && (
+                <button
+                  onClick={() => {
+                    onMoveCandidate(application, 'HIRED');
+                    onClose();
+                  }}
+                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 shadow-md shadow-emerald-200"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Tuyển dụng & Tạo Nhân sự</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

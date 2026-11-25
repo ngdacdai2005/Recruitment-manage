@@ -1,17 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import './ApplicationsPage.css';
 import { AdminKanbanPage } from './components/AdminKanbanPage';
-import { Application, ApplicationStatus, Job } from '@/types';
-import { applicationApi, jobApi } from '@/api';
+import { Application, ApplicationStatus, Interview, Job } from '@/types';
+import { applicationApi, interviewApi, jobApi } from '@/api';
 
 export const ApplicationsPage: React.FC = () => {
   const [applications, setApplications] = useState<Application[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [interviews, setInterviews] = useState<Interview[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
   const fetchApplications = () => {
     Promise.all([
-      applicationApi.getAdminApplications({ size: 100 }).catch((err) => {
+      applicationApi.getAdminApplications({ size: 200 }).catch((err) => {
         console.warn('Could not load applications:', err);
         return null;
       }),
@@ -19,10 +20,12 @@ export const ApplicationsPage: React.FC = () => {
         console.warn('Could not load jobs:', err);
         return null;
       }),
+      interviewApi.getAdminInterviews().catch(() => []),
     ])
-      .then(([appRes, jobRes]) => {
+      .then(([appRes, jobRes, invRes]) => {
         setApplications(appRes?.content || []);
         setJobs(jobRes?.content || []);
+        setInterviews(Array.isArray(invRes) ? invRes : []);
       })
       .finally(() => {
         setLoading(false);
@@ -75,6 +78,7 @@ export const ApplicationsPage: React.FC = () => {
         <AdminKanbanPage
           applications={applications}
           jobs={jobs}
+          interviews={interviews}
           onUpdateStatus={handleUpdateStatus}
           onAssignLeader={handleAssignLeader}
           onLeaderReview={handleLeaderReview}
