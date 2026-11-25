@@ -29,6 +29,8 @@ interface AdminInterviewsPageProps {
   initialSearch?: string;
   initialScheduleAppId?: number;
   onAddInterview: (req: ScheduleInterviewRequest) => Promise<void>;
+  onRescheduleInterview?: (interviewId: number, req: ScheduleInterviewRequest) => Promise<void>;
+  onCancelInterview?: (interviewId: number, reason?: string) => Promise<void>;
   onSaveEvaluation: (interviewId: number, evaluation: InterviewEvaluation) => Promise<void>;
 }
 
@@ -55,11 +57,16 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
   initialSearch = '',
   initialScheduleAppId,
   onAddInterview,
+  onRescheduleInterview,
+  onCancelInterview,
   onSaveEvaluation,
 }) => {
   const navigate = useNavigate();
   const [searchKeyword, setSearchKeyword] = useState(initialSearch);
   const [scheduleModalOpen, setScheduleModalOpen] = useState(Boolean(initialScheduleAppId));
+  const [reschedulingInterview, setReschedulingInterview] = useState<Interview | null>(null);
+  const [cancellingInterview, setCancellingInterview] = useState<Interview | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
   const [evaluatingInterview, setEvaluatingInterview] = useState<Interview | null>(null);
 
   // Schedule Form State (matching Image 8)
@@ -150,7 +157,7 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
 
     setSubmittingSchedule(true);
     try {
-      await onAddInterview({
+      const payload: ScheduleInterviewRequest = {
         applicationId: selectedAppId,
         interviewerId,
         scheduledAt: `${interviewDate}T${startTime}:00`,
@@ -159,17 +166,73 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
         locationOrLink: locationOrLink.trim(),
         notes: notes.trim() || undefined,
         slotId: selectedSlotId,
-      });
+      };
+      if (reschedulingInterview && onRescheduleInterview) {
+        await onRescheduleInterview(reschedulingInterview.id, payload);
+      } else {
+        await onAddInterview(payload);
+      }
       setScheduleModalOpen(false);
+      setReschedulingInterview(null);
       setSelectedSlotId(undefined);
       setLocationOrLink('');
       setNotes('');
     } catch (err: any) {
-      setFormError(err?.message || 'Không thể tạo lịch phỏng vấn.');
+      setFormError(err?.message || 'Không thể lưu lịch phỏng vấn.');
     } finally {
       setSubmittingSchedule(false);
     }
   };
+
+  const openRescheduleModal = (inv: Interview) => {
+    setFormError(null);
+    setReschedulingInterview(inv);
+    setSelectedAppId(inv.application?.id || inv.applicationId || 0);
+    setInterviewerId(inv.interviewer?.id || inv.interviewerId || 0);
+    setInterviewType(inv.interviewType === 'ONLINE' ? 'ONLINE' : 'OFFLINE');
+    setLocationOrLink(inv.locationOrLink || '');
+    setNotes(inv.notes || '');
+    setSelectedSlotId(undefined);
+    if (inv.scheduledAt) {
+      const dt = new Date(inv.scheduledAt);
+      if (!Number.isNaN(dt.getTime())) {
+        setInterviewDate(inv.scheduledAt.slice(0, 10));
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const mm = String(dt.getMinutes()).padStart(2, '0');
+        setStartTime(`${hh}:${mm}`);
+        const endDt = new Date(dt.getTime() + (inv.durationMinutes || 60) * 60000);
+        setEndTime(
+          `${String(endDt.getHours()).padStart(2, '0')}:${String(endDt.getMinutes()).padStart(2, '0')}`
+        );
+      }
+    }
+    setScheduleModalOpen(true);
+  };
+
+  const handleConfirmCancel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cancellingInterview || !onCancelInterview) return;
+    setSubmittingSchedule(true);
+    try {
+      await onCancelInterview(cancellingInterview.id, cancelReason.trim() || undefined);
+      setCancellingInterview(null);
+      setCancelReason('');
+    } catch (err: any) {
+      alert(err?.message || 'Không thể hủy lịch phỏng vấn.');
+    } finally {
+      setSubmittingSchedule(false);
+    }
+  };
+
+  const eligibleApplications = useMemo(
+    () =>
+      applications.filter(
+        (a) =>
+          !['REJECTED', 'WITHDRAWN', 'HIRED'].includes(a.currentStatus) ||
+          a.id === selectedAppId
+      ),
+    [applications, selectedAppId]
+  );
 
   const handleOpenEvaluation = (inv: Interview) => {
     setEvaluatingInterview(inv);
@@ -233,6 +296,7 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
         <button
           onClick={() => {
             setFormError(null);
+            setReschedulingInterview(null);
             setScheduleModalOpen(true);
           }}
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors self-start sm:self-auto"
@@ -294,6 +358,8 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
                           ? 'bg-emerald-100 text-emerald-800'
                           : inv.status === 'CANCELLED'
                           ? 'bg-rose-100 text-rose-800'
+                          : inv.status === 'RESCHEDULED'
+                          ? 'bg-amber-100 text-amber-800'
                           : 'bg-indigo-100 text-indigo-800'
                       }`}
                     >
@@ -370,6 +436,29 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
                     </a>
                   )}
 
+                  {(inv.status === 'SCHEDULED' || inv.status === 'RESCHEDULED') && onRescheduleInterview && (
+                    <button
+                      type="button"
+                      onClick={() => openRescheduleModal(inv)}
+                      className="px-3 py-2 rounded-xl text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors"
+                    >
+                      Đổi lịch
+                    </button>
+                  )}
+
+                  {(inv.status === 'SCHEDULED' || inv.status === 'RESCHEDULED') && onCancelInterview && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCancellingInterview(inv);
+                        setCancelReason('');
+                      }}
+                      className="px-3 py-2 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors"
+                    >
+                      Hủy lịch
+                    </button>
+                  )}
+
                   <button
                     onClick={() => handleOpenEvaluation(inv)}
                     className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-800 hover:bg-slate-900 transition-colors flex items-center gap-1.5"
@@ -390,9 +479,13 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
           <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
               <div>
-                <h3 className="font-extrabold text-lg text-slate-900">Tạo lịch phỏng vấn</h3>
+                <h3 className="font-extrabold text-lg text-slate-900">
+                  {reschedulingInterview ? 'Đổi lịch phỏng vấn' : 'Tạo lịch phỏng vấn'}
+                </h3>
                 <p className="text-xs text-slate-500">
-                  Thiết lập thông tin buổi phỏng vấn cho ứng viên
+                  {reschedulingInterview
+                    ? 'Cập nhật thời gian, địa điểm hoặc người phỏng vấn mới'
+                    : 'Thiết lập thông tin buổi phỏng vấn cho ứng viên'}
                 </p>
               </div>
               <button
@@ -420,12 +513,13 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
                     </label>
                     <select
                       required
+                      disabled={Boolean(reschedulingInterview)}
                       value={selectedAppId || ''}
                       onChange={(e) => setSelectedAppId(Number(e.target.value))}
-                      className="w-full px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none"
+                      className="w-full px-3 py-2.5 border border-slate-200 rounded-xl focus:outline-none disabled:bg-slate-50"
                     >
                       <option value="">-- Chọn ứng viên --</option>
-                      {applications.map((a) => (
+                      {eligibleApplications.map((a) => (
                         <option key={a.id} value={a.id}>
                           {a.candidate?.fullName} - {a.job?.title} ({a.currentStatus})
                         </option>
@@ -626,7 +720,59 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
                   disabled={submittingSchedule}
                   className="px-5 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 rounded-xl shadow-xs"
                 >
-                  {submittingSchedule ? 'Đang tạo...' : 'Tạo lịch phỏng vấn'}
+                  {submittingSchedule
+                    ? 'Đang lưu...'
+                    : reschedulingInterview
+                    ? 'Lưu thay đổi lịch'
+                    : 'Tạo lịch phỏng vấn'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Cancel Interview Modal */}
+      {cancellingInterview && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-rose-200 space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-extrabold text-sm text-rose-700">
+                Hủy lịch phỏng vấn
+              </h3>
+              <button onClick={() => setCancellingInterview(null)} className="text-slate-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-slate-600">
+              Bạn xác nhận hủy lịch phỏng vấn của{' '}
+              <strong className="text-slate-900">
+                {cancellingInterview.application?.candidate?.fullName || cancellingInterview.candidateName}
+              </strong>
+              ? Khung giờ Leader đã đặt (nếu có) sẽ được giải phóng.
+            </p>
+            <form onSubmit={handleConfirmCancel} className="space-y-4">
+              <textarea
+                rows={3}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Nhập lý do hủy lịch (không bắt buộc)..."
+                className="w-full p-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-rose-500"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCancellingInterview(null)}
+                  className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+                >
+                  Đóng
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingSchedule}
+                  className="px-5 py-2 font-bold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 rounded-xl"
+                >
+                  {submittingSchedule ? 'Đang hủy...' : 'Xác nhận hủy lịch'}
                 </button>
               </div>
             </form>

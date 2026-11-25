@@ -6,6 +6,7 @@ import { JobListingPage } from '../features/public-portal/JobListingPage';
 import { JobDetailPage } from '../features/public-portal/JobDetailPage';
 import { CulturePage } from '../features/public-portal/CulturePage';
 import { AuthPage } from '../features/auth/AuthPage';
+import { ResetPasswordPage } from '../features/auth/ResetPasswordPage';
 import { ApplyModal } from '../components/candidate/ApplyModal';
 import { Job, Application } from '../types';
 import { jobApi } from '../api/jobApi';
@@ -24,8 +25,11 @@ const HomeRouteWrapper: React.FC = () => {
     <HomePage
       onSelectJob={(job) => navigate(`/jobs/${job.id}`)}
       onNavigateJobs={(params) => {
-        const query = params?.keyword ? `?keyword=${encodeURIComponent(params.keyword)}` : '';
-        navigate(`/jobs${query}`);
+        const search = new URLSearchParams();
+        if (params?.keyword) search.set('keyword', params.keyword);
+        if (params?.departmentId) search.set('departmentId', String(params.departmentId));
+        const queryStr = search.toString();
+        navigate(`/jobs${queryStr ? `?${queryStr}` : ''}`);
       }}
       onApplyClick={onApplyClick}
     />
@@ -36,11 +40,14 @@ const JobListingRouteWrapper: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const keyword = searchParams.get('keyword') || '';
+  const deptParam = searchParams.get('departmentId');
+  const departmentId = deptParam ? Number(deptParam) : undefined;
   const { onApplyClick } = useOutletContext<PublicOutletContext>();
 
   return (
     <JobListingPage
       initialKeyword={keyword}
+      initialDepartmentId={Number.isFinite(departmentId) ? departmentId : undefined}
       onSelectJob={(job) => navigate(`/jobs/${job.id}`)}
       onApplyClick={onApplyClick}
     />
@@ -164,6 +171,10 @@ export const publicRoutes: RouteObject[] = [
       {
         path: 'auth',
         element: <AuthPage />,
+      },
+      {
+        path: 'reset-password',
+        element: <ResetPasswordPage />,
       },
     ],
   },

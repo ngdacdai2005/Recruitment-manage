@@ -36,10 +36,12 @@ public class NotificationService {
         return notificationRepository.findByUserIdOrderByCreatedAtDesc(userId);
     }
 
-    public void markAsRead(Long notificationId) {
+    public void markAsRead(Long notificationId, Long currentUserId) {
         notificationRepository.findById(notificationId).ifPresent(n -> {
-            n.setIsRead(true);
-            notificationRepository.save(n);
+            if (n.getUser() != null && n.getUser().getId().equals(currentUserId)) {
+                n.setIsRead(true);
+                notificationRepository.save(n);
+            }
         });
     }
 

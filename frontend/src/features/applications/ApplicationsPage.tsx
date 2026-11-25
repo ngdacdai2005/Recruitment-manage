@@ -11,28 +11,22 @@ export const ApplicationsPage: React.FC = () => {
 
   const fetchApplications = () => {
     Promise.all([
-      applicationApi.getAdminApplications({ size: 100 }).catch(err => {
+      applicationApi.getAdminApplications({ size: 100 }).catch((err) => {
         console.warn('Could not load applications:', err);
         return null;
       }),
-      jobApi.getAdminJobs({ size: 100 }).catch(err => {
+      jobApi.getAdminJobs({ size: 100 }).catch((err) => {
         console.warn('Could not load jobs:', err);
         return null;
+      }),
+    ])
+      .then(([appRes, jobRes]) => {
+        setApplications(appRes?.content || []);
+        setJobs(jobRes?.content || []);
       })
-    ]).then(([appRes, jobRes]) => {
-      if (appRes && appRes.content) {
-        setApplications(appRes.content);
-      } else {
-        setApplications([]);
-      }
-      if (jobRes && jobRes.content) {
-        setJobs(jobRes.content);
-      } else {
-        setJobs([]);
-      }
-    }).finally(() => {
-      setLoading(false);
-    });
+      .finally(() => {
+        setLoading(false);
+      });
   };
 
   useEffect(() => {
@@ -40,46 +34,34 @@ export const ApplicationsPage: React.FC = () => {
     fetchApplications();
   }, []);
 
-  const handleUpdateStatus = async (appId: number, toStatus: ApplicationStatus, reason?: string) => {
-    try {
-      const updated = await applicationApi.updateStatus(appId, { toStatus, rejectionReason: reason });
-      setApplications(prev =>
-        prev.map(app => (app.id === appId ? { ...app, currentStatus: toStatus, rejectionReason: reason || app.rejectionReason } : app))
-      );
-    } catch (err) {
-      console.warn('Backend update application status failed:', err);
-    }
+  const handleUpdateStatus = async (
+    appId: number,
+    toStatus: ApplicationStatus,
+    reason?: string,
+    note?: string
+  ) => {
+    const updated = await applicationApi.updateStatus(appId, {
+      toStatus,
+      rejectionReason: reason,
+      note,
+    });
+    setApplications((prev) =>
+      prev.map((app) => (app.id === appId ? updated : app))
+    );
   };
 
   const handleAssignLeader = async (appId: number, leaderId: number, note?: string) => {
-    try {
-      const updated = await applicationApi.assignLeader(appId, leaderId, note);
-      setApplications(prev =>
-        prev.map(app => (app.id === appId ? { 
-          ...app, 
-          currentStatus: 'SENT_TO_LEADER', 
-          assignedLeader: updated.assignedLeader 
-        } : app))
-      );
-    } catch (err) {
-      console.warn('Backend assign leader failed:', err);
-    }
+    const updated = await applicationApi.assignLeader(appId, leaderId, note);
+    setApplications((prev) =>
+      prev.map((app) => (app.id === appId ? updated : app))
+    );
   };
 
   const handleLeaderReview = async (appId: number, approved: boolean, note?: string) => {
-    try {
-      const updated = await applicationApi.leaderReview(appId, approved, note);
-      setApplications(prev =>
-        prev.map(app => (app.id === appId ? { 
-          ...app, 
-          currentStatus: updated.currentStatus, 
-          leaderReviewNote: updated.leaderReviewNote,
-          rejectionReason: updated.rejectionReason 
-        } : app))
-      );
-    } catch (err) {
-      console.warn('Backend leader review failed:', err);
-    }
+    const updated = await applicationApi.leaderReview(appId, approved, note);
+    setApplications((prev) =>
+      prev.map((app) => (app.id === appId ? updated : app))
+    );
   };
 
   return (

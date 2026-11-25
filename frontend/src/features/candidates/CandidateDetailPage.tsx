@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Application, ApplicationHistory, Interview } from '@/types';
 import { applicationApi, interviewApi } from '@/api';
+import { resolveFileUrl } from '@/utils/applicationStatus';
 
 const formatDate = (val?: string) => {
   if (!val) return 'Chưa cập nhật';
@@ -160,10 +161,21 @@ export const CandidateDetailPage: React.FC = () => {
           </span>
         );
       case 'INTERVIEW_PASSED':
-      case 'OFFER':
         return (
           <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
             ● Đạt phỏng vấn
+          </span>
+        );
+      case 'OFFER':
+        return (
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-fuchsia-50 text-fuchsia-700 border border-fuchsia-200">
+            ● Đã gửi Offer
+          </span>
+        );
+      case 'WITHDRAWN':
+        return (
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-300">
+            ● Ứng viên rút đơn
           </span>
         );
       case 'INTERVIEW_SCHEDULED':
@@ -245,6 +257,33 @@ export const CandidateDetailPage: React.FC = () => {
             >
               <Calendar className="w-3.5 h-3.5" />
               <span>Tạo lịch phỏng vấn</span>
+            </button>
+          )}
+          {application.currentStatus === 'INTERVIEW_PASSED' && (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={async () => {
+                if (!application) return;
+                const offerInfo = window.prompt('Nhập nội dung thư mời nhận việc (mức lương, ngày nhận việc):', 'Mời nhận việc theo thỏa thuận phỏng vấn.');
+                if (offerInfo === null) return;
+                setSubmitting(true);
+                try {
+                  const updated = await applicationApi.updateStatus(application.id, {
+                    toStatus: 'OFFER',
+                    note: offerInfo,
+                  });
+                  setApplication(updated);
+                  await loadDetail();
+                } catch (err: any) {
+                  alert(err?.message || 'Không thể gửi Offer');
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-bold"
+            >
+              <span>Gửi Offer</span>
             </button>
           )}
           {(application.currentStatus === 'INTERVIEW_PASSED' || application.currentStatus === 'OFFER') && (
@@ -353,7 +392,7 @@ export const CandidateDetailPage: React.FC = () => {
 
           <div className="flex items-center gap-2">
             <a
-              href={application.resumeUrl}
+              href={resolveFileUrl(application.resumeUrl)}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold"
@@ -362,7 +401,7 @@ export const CandidateDetailPage: React.FC = () => {
               <span>Xem</span>
             </a>
             <a
-              href={application.resumeUrl}
+              href={resolveFileUrl(application.resumeUrl)}
               download={application.resumeFilename || 'cv.pdf'}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold"
             >

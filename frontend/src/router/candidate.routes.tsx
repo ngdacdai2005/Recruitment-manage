@@ -6,6 +6,7 @@ import { CandidateProfilePage as ProfilePage } from '../features/candidate-porta
 import { CandidateProfilePage as MyCVPage } from '../features/candidate-portal/CandidateProfilePage';
 import { MyApplicationsPage } from '../features/candidate-portal/MyApplicationsPage';
 import { CandidateInterviewsPage } from '../features/candidate-portal/CandidateInterviewsPage';
+import { SavedJobsPage } from '../features/candidate-portal/SavedJobsPage';
 import { NotificationsPage } from '../features/notifications/NotificationsPage';
 import { ProtectedRoute } from './guards/ProtectedRoute';
 import { RoleGuard } from './guards/RoleGuard';
@@ -29,7 +30,14 @@ const CandidateInterviewsWrapper: React.FC = () => {
     return () => { isMounted = false; };
   }, []);
 
-  return <CandidateInterviewsPage interviews={interviews} />;
+  return (
+    <CandidateInterviewsPage
+      interviews={interviews}
+      onInterviewUpdated={(updated) => {
+        setInterviews((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
+      }}
+    />
+  );
 };
 
 export const candidateRoutes: RouteObject[] = [
@@ -62,6 +70,10 @@ export const candidateRoutes: RouteObject[] = [
       {
         path: 'interviews',
         element: <CandidateInterviewsWrapper />,
+      },
+      {
+        path: 'saved-jobs',
+        element: <SavedJobsPage />,
       },
       {
         path: 'notifications',

@@ -10,6 +10,7 @@ export const ROUTES = {
     PROFILE: '/candidate/profile',
     APPLICATIONS: '/candidate/applications',
     INTERVIEWS: '/candidate/interviews',
+    SAVED_JOBS: '/candidate/saved-jobs',
     NOTIFICATIONS: '/candidate/notifications',
     CV: '/candidate/cv',
   },

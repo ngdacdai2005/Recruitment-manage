@@ -34,8 +34,10 @@ public class NotificationController {
     @PatchMapping("/{id}/read")
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Đánh dấu thông báo đã đọc")
-    public ResponseEntity<ApiResponse<Void>> markAsRead(@PathVariable Long id) {
-        notificationService.markAsRead(id);
+    public ResponseEntity<ApiResponse<Void>> markAsRead(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        notificationService.markAsRead(id, userDetails.getId());
         return ResponseEntity.ok(ApiResponse.ok("Đã đánh dấu đã đọc", null));
     }
 }

@@ -280,9 +280,6 @@ public class EmployeeService {
         if (!StringUtils.hasText(phone)) {
             phone = "090000" + String.format("%04d", candidateUser.getId() % 10000);
         }
-        if (employeeRepository.existsByPhone(phone)) {
-            phone = phone + "_" + candidateUser.getId();
-        }
 
         Department department = application.getJob().getDepartment();
         Position position = null;

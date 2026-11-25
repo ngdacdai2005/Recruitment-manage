@@ -42,7 +42,7 @@ const formatDate = (val: any): string => {
 interface AdminKanbanPageProps {
   applications: Application[];
   jobs?: Job[];
-  onUpdateStatus: (appId: number, toStatus: ApplicationStatus, reason?: string) => Promise<void> | void;
+  onUpdateStatus: (appId: number, toStatus: ApplicationStatus, reason?: string, note?: string) => Promise<void> | void;
   onAssignLeader?: (appId: number, leaderId: number, note?: string) => Promise<void> | void;
   onLeaderReview?: (appId: number, approved: boolean, note?: string) => Promise<void> | void;
 }
@@ -74,6 +74,12 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
   const [hiringApp, setHiringApp] = useState<Application | null>(null);
   const [hiredSuccessToast, setHiredSuccessToast] = useState<{ candidateName: string } | null>(null);
 
+  // Send Offer modal state
+  const [offeringApp, setOfferingApp] = useState<Application | null>(null);
+  const [offerSalary, setOfferSalary] = useState('');
+  const [offerStartDate, setOfferStartDate] = useState('');
+  const [offerNote, setOfferNote] = useState('');
+
   const [businessError, setBusinessError] = useState<string | null>(null);
 
   // Load Reviewers / Leaders for assignment
@@ -99,15 +105,16 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
       });
   }, []);
 
-  // 6 official Kanban columns representing the complete ATS lifecycle
+  // Official Kanban columns representing the complete ATS lifecycle
   const columns: { id: ApplicationStatus; title: string; color: string; badgeBg: string; description: string }[] = [
     { id: 'APPLIED', title: '1. Đã ứng tuyển', color: 'border-slate-300', badgeBg: 'bg-slate-100 text-slate-700', description: 'Ứng viên nộp hồ sơ, HR duyệt sơ bộ' },
     { id: 'SENT_TO_LEADER', title: '2. Leader đánh giá CV', color: 'border-amber-300', badgeBg: 'bg-amber-50 text-amber-700', description: 'Leader chuyên môn xem xét & duyệt CV' },
     { id: 'PENDING_SCHEDULE', title: '3. Chờ lập lịch PV', color: 'border-blue-300', badgeBg: 'bg-blue-50 text-blue-700', description: 'CV đạt, chờ HR xếp lịch phỏng vấn' },
     { id: 'INTERVIEW_SCHEDULED', title: '4. Chờ phỏng vấn', color: 'border-indigo-300', badgeBg: 'bg-indigo-50 text-indigo-700', description: 'Đã lên lịch, chờ tới ngày phỏng vấn' },
-    { id: 'INTERVIEW_PASSED', title: '5. Đạt PV / Chờ việc', color: 'border-purple-300', badgeBg: 'bg-purple-50 text-purple-700', description: 'Đạt phỏng vấn, chuẩn bị nhận việc' },
-    { id: 'HIRED', title: '6. Tuyển dụng thành công', color: 'border-emerald-400', badgeBg: 'bg-emerald-50 text-emerald-700', description: 'Đã nhận việc & Tự động tạo Hồ sơ nhân sự' },
-    { id: 'REJECTED', title: '7. Từ chối hồ sơ', color: 'border-rose-300', badgeBg: 'bg-rose-50 text-rose-700', description: 'Chưa phù hợp tiêu chí tuyển dụng' },
+    { id: 'INTERVIEW_PASSED', title: '5. Đạt phỏng vấn', color: 'border-violet-300', badgeBg: 'bg-violet-50 text-violet-700', description: 'Đạt phỏng vấn, chuẩn bị gửi Offer' },
+    { id: 'OFFER', title: '6. Đã gửi Offer', color: 'border-fuchsia-300', badgeBg: 'bg-fuchsia-50 text-fuchsia-700', description: 'Đã gửi thư mời nhận việc, chờ ứng viên xác nhận' },
+    { id: 'HIRED', title: '7. Tuyển dụng thành công', color: 'border-emerald-400', badgeBg: 'bg-emerald-50 text-emerald-700', description: 'Đã nhận việc & Tự động tạo Hồ sơ nhân sự' },
+    { id: 'REJECTED', title: '8. Từ chối / Rút đơn', color: 'border-rose-300', badgeBg: 'bg-rose-50 text-rose-700', description: 'Chưa phù hợp hoặc ứng viên rút hồ sơ' },
   ];
 
   const filteredApps = applications.filter(app => {
@@ -119,7 +126,7 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
   });
 
   // Business Rules validation
-  const handleMoveCandidate = (app: Application, targetStatus: ApplicationStatus) => {
+  const handleMoveCandidate = async (app: Application, targetStatus: ApplicationStatus) => {
     setBusinessError(null);
 
     // Rule: Terminal status cannot be moved
@@ -142,9 +149,18 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
       return;
     }
 
+    // Rule: When moving from INTERVIEW_PASSED to OFFER, open Send Offer modal
+    if (targetStatus === 'OFFER') {
+      setOfferingApp(app);
+      setOfferSalary(app.expectedSalary ? String(app.expectedSalary) : '');
+      setOfferStartDate(app.availableDate || '');
+      setOfferNote('');
+      return;
+    }
+
     // Rule: Cannot jump to HIRED without INTERVIEW_PASSED or OFFER
     if (targetStatus === 'HIRED' && app.currentStatus !== 'INTERVIEW_PASSED' && app.currentStatus !== 'OFFER') {
-      setBusinessError('Quy tắc nghiệp vụ: Ứng viên bắt buộc phải trải qua giai đoạn Đạt phỏng vấn (INTERVIEW_PASSED) trước khi chuyển sang Tuyển thành công (HIRED).');
+      setBusinessError('Quy tắc nghiệp vụ: Ứng viên bắt buộc phải trải qua giai đoạn Đạt phỏng vấn (INTERVIEW_PASSED) hoặc Offer trước khi chuyển sang Tuyển thành công (HIRED).');
       return;
     }
 
@@ -154,10 +170,14 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
       return;
     }
 
-    onUpdateStatus(app.id, targetStatus);
+    try {
+      await onUpdateStatus(app.id, targetStatus);
+    } catch (err: any) {
+      setBusinessError(err?.message || 'Không thể chuyển trạng thái hồ sơ.');
+    }
   };
 
-  const handleConfirmReject = (e: React.FormEvent) => {
+  const handleConfirmReject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!rejectingApp) return;
 
@@ -166,31 +186,67 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
       return;
     }
 
-    onUpdateStatus(rejectingApp.id, 'REJECTED', rejectionReason);
-    setRejectingApp(null);
+    try {
+      await onUpdateStatus(rejectingApp.id, 'REJECTED', rejectionReason);
+      setRejectingApp(null);
+    } catch (err: any) {
+      setBusinessError(err?.message || 'Không thể từ chối hồ sơ.');
+    }
   };
 
   const handleConfirmAssignLeader = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!assigningApp || !selectedLeaderId) return;
 
-    if (onAssignLeader) {
-      await onAssignLeader(assigningApp.id, selectedLeaderId, assignNote);
-    } else {
-      await onUpdateStatus(assigningApp.id, 'SENT_TO_LEADER', assignNote);
+    try {
+      if (onAssignLeader) {
+        await onAssignLeader(assigningApp.id, selectedLeaderId, assignNote);
+      } else {
+        await onUpdateStatus(assigningApp.id, 'SENT_TO_LEADER', undefined, assignNote);
+      }
+      setAssigningApp(null);
+    } catch (err: any) {
+      setBusinessError(err?.message || 'Không thể chỉ định Leader.');
     }
-    setAssigningApp(null);
+  };
+
+  const handleConfirmOffer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!offeringApp) return;
+    const summary = [
+      offerSalary ? `Mức lương đề xuất: ${Number(offerSalary).toLocaleString('vi-VN')} VNĐ` : '',
+      offerStartDate ? `Ngày dự kiến nhận việc: ${offerStartDate}` : '',
+      offerNote.trim(),
+    ]
+      .filter(Boolean)
+      .join(' • ');
+
+    try {
+      await onUpdateStatus(
+        offeringApp.id,
+        'OFFER',
+        undefined,
+        summary || 'Đã gửi thư đề nghị nhận việc (Offer Letter).'
+      );
+      setOfferingApp(null);
+    } catch (err: any) {
+      setBusinessError(err?.message || 'Không thể gửi Offer.');
+    }
   };
 
   const handleConfirmHire = async () => {
     if (!hiringApp) return;
     const candidateName = hiringApp.candidate?.fullName || 'Ứng viên';
-    await onUpdateStatus(hiringApp.id, 'HIRED', 'Ứng viên nhận việc ngày đầu tiên. Tự động khởi tạo hồ sơ nhân sự.');
-    setHiringApp(null);
-    setHiredSuccessToast({ candidateName });
-    setTimeout(() => {
-      setHiredSuccessToast(null);
-    }, 8000);
+    try {
+      await onUpdateStatus(hiringApp.id, 'HIRED', undefined, 'Ứng viên nhận việc ngày đầu tiên. Tự động khởi tạo hồ sơ nhân sự.');
+      setHiringApp(null);
+      setHiredSuccessToast({ candidateName });
+      setTimeout(() => {
+        setHiredSuccessToast(null);
+      }, 8000);
+    } catch (err: any) {
+      setBusinessError(err?.message || 'Không thể hoàn tất tuyển dụng.');
+    }
   };
 
   return (
@@ -300,8 +356,8 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
             if (col.id === 'INTERVIEW_SCHEDULED') {
               return a.currentStatus === 'INTERVIEW_SCHEDULED' || a.currentStatus === 'INTERVIEW';
             }
-            if (col.id === 'INTERVIEW_PASSED') {
-              return a.currentStatus === 'INTERVIEW_PASSED' || a.currentStatus === 'OFFER';
+            if (col.id === 'REJECTED') {
+              return a.currentStatus === 'REJECTED' || a.currentStatus === 'WITHDRAWN';
             }
             return a.currentStatus === col.id;
           });
@@ -422,13 +478,21 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
                                   handleMoveCandidate(app, columns[colIdx + 1].id);
                                 }}
                                 className={`px-2 py-0.5 text-[10px] font-bold text-white rounded transition-colors flex items-center gap-0.5 ${
-                                  col.id === 'INTERVIEW_PASSED'
+                                  col.id === 'OFFER'
                                     ? 'bg-emerald-600 hover:bg-emerald-700 shadow-xs'
+                                    : col.id === 'INTERVIEW_PASSED'
+                                    ? 'bg-fuchsia-600 hover:bg-fuchsia-700 shadow-xs'
                                     : 'bg-indigo-600 hover:bg-indigo-700'
                                 }`}
                                 title="Chuyển sang vòng tiếp theo"
                               >
-                                <span>{col.id === 'INTERVIEW_PASSED' ? 'Tuyển dụng' : 'Tiếp'}</span>
+                                <span>
+                                  {col.id === 'OFFER'
+                                    ? 'Tuyển dụng'
+                                    : col.id === 'INTERVIEW_PASSED'
+                                    ? 'Gửi Offer'
+                                    : 'Tiếp'}
+                                </span>
                                 <ChevronRight className="w-3 h-3" />
                               </button>
                             )}
@@ -555,6 +619,73 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
                   className="px-5 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-md shadow-rose-200"
                 >
                   Xác nhận từ chối
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Send Offer Modal */}
+      {offeringApp && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-fuchsia-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2 text-fuchsia-700 font-bold text-sm">
+                <Sparkles className="w-5 h-5" />
+                <span>Gửi Thư Mời Nhận Việc (Offer)</span>
+              </div>
+              <button onClick={() => setOfferingApp(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600">
+              Gửi Offer tới ứng viên <strong className="text-slate-900">{offeringApp.candidate?.fullName}</strong> cho vị trí{' '}
+              <strong>{offeringApp.job?.title}</strong>.
+            </p>
+            <form onSubmit={handleConfirmOffer} className="space-y-3 text-xs">
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700">Mức lương đề xuất (VNĐ/tháng)</label>
+                <input
+                  type="number"
+                  value={offerSalary}
+                  onChange={(e) => setOfferSalary(e.target.value)}
+                  placeholder="25000000"
+                  className="w-full p-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-fuchsia-500"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700">Ngày dự kiến nhận việc</label>
+                <input
+                  type="date"
+                  value={offerStartDate}
+                  onChange={(e) => setOfferStartDate(e.target.value)}
+                  className="w-full p-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-fuchsia-500"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700">Nội dung / Ghi chú Offer</label>
+                <textarea
+                  rows={2}
+                  value={offerNote}
+                  onChange={(e) => setOfferNote(e.target.value)}
+                  placeholder="Thông tin phúc lợi, thời gian thử việc, hướng dẫn xác nhận..."
+                  className="w-full p-2.5 border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-fuchsia-500"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setOfferingApp(null)}
+                  className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 font-bold text-white bg-fuchsia-600 hover:bg-fuchsia-700 rounded-xl"
+                >
+                  Xác nhận gửi Offer
                 </button>
               </div>
             </form>

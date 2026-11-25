@@ -3,9 +3,10 @@ import { Application } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { applicationApi } from '@/api';
 import { ApplicationTrackingPage } from './components/ApplicationTrackingView';
-import { FileText, Clock, ExternalLink, Building2, CheckCircle2 } from 'lucide-react';
+import { FileText, Clock, ExternalLink, Building2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/constants/routes.constants';
+import { formatViDate, getApplicationStatusMeta } from '@/utils/applicationStatus';
 
 export const MyApplicationsPage: React.FC = () => {
   const { currentUser } = useAuth();
@@ -14,24 +15,38 @@ export const MyApplicationsPage: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
-    applicationApi.getMyApplications()
-      .then(res => {
+    applicationApi
+      .getMyApplications()
+      .then((res) => {
         if (isMounted) setApplications(res || []);
       })
-      .catch(err => {
+      .catch((err) => {
         console.warn('Could not fetch applications:', err);
         if (isMounted) setApplications([]);
       });
 
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const myApps = applications.filter(
-    app => !currentUser?.email || app.candidate.email.toLowerCase() === currentUser.email.toLowerCase()
+    (app) =>
+      !currentUser?.email ||
+      app.candidate.email.toLowerCase() === currentUser.email.toLowerCase()
   );
 
   if (selectedApp) {
-    return <ApplicationTrackingPage application={selectedApp} onBack={() => setSelectedApp(null)} />;
+    return (
+      <ApplicationTrackingPage
+        application={selectedApp}
+        onBack={() => setSelectedApp(null)}
+        onApplicationUpdated={(updated) => {
+          setSelectedApp(updated);
+          setApplications((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+        }}
+      />
+    );
   }
 
   return (
@@ -61,38 +76,41 @@ export const MyApplicationsPage: React.FC = () => {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {myApps.map(app => (
-            <div
-              key={app.id}
-              className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm hover:border-indigo-300 transition-all flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-start justify-between gap-3 mb-2">
-                  <h3 className="font-bold text-slate-900 text-sm">{app.job.title}</h3>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                    {app.currentStatus}
-                  </span>
+          {myApps.map((app) => {
+            const statusMeta = getApplicationStatusMeta(app.currentStatus);
+            return (
+              <div
+                key={app.id}
+                className="bg-white rounded-3xl border border-slate-200 p-6 shadow-sm hover:border-indigo-300 transition-all flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-3 mb-2">
+                    <h3 className="font-bold text-slate-900 text-sm">{app.job?.title}</h3>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${statusMeta.badgeClass}`}>
+                      {statusMeta.label}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 flex items-center gap-1 mb-4">
+                    <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                    {app.job?.department?.name || 'Phòng ban'}
+                  </p>
+                  <div className="text-[11px] text-slate-400 flex items-center gap-1">
+                    <Clock className="w-3 h-3" />
+                    Nộp ngày: {formatViDate(app.createdAt)}
+                  </div>
                 </div>
-                <p className="text-xs text-slate-500 flex items-center gap-1 mb-4">
-                  <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                  {app.job.department.name}
-                </p>
-                <div className="text-[11px] text-slate-400 flex items-center gap-1">
-                  <Clock className="w-3 h-3" />
-                  Nộp ngày: {app.createdAt}
-                </div>
-              </div>
 
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-end mt-4">
-                <button
-                  onClick={() => setSelectedApp(app)}
-                  className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-semibold"
-                >
-                  Xem chi tiết tiến trình <ExternalLink className="w-3.5 h-3.5" />
-                </button>
+                <div className="pt-4 border-t border-slate-100 flex items-center justify-end mt-4">
+                  <button
+                    onClick={() => setSelectedApp(app)}
+                    className="inline-flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-semibold"
+                  >
+                    Xem chi tiết tiến trình <ExternalLink className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

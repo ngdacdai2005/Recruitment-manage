@@ -28,6 +28,7 @@ import { Application, ApplicationHistory, ApplicationStatus } from '@/types';
 import { applicationApi } from '@/api/applicationApi';
 import { useAuth } from '@/context/AuthContext';
 import { Link } from 'react-router-dom';
+import { resolveFileUrl } from '@/utils/applicationStatus';
 
 interface ApplicationDetailDrawerProps {
   application: Application | null;
@@ -335,7 +336,7 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       <a
-                        href={application.resumeUrl}
+                        href={resolveFileUrl(application.resumeUrl)}
                         target="_blank"
                         rel="noreferrer"
                         className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold transition-colors flex items-center gap-1"

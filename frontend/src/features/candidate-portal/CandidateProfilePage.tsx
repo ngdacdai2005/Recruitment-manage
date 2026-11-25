@@ -1,72 +1,94 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  UserCheck, 
-  FileText, 
-  UploadCloud, 
-  Plus, 
-  Trash2, 
-  CheckCircle, 
-  Download, 
-  Building2, 
-  GraduationCap, 
-  Sparkles 
+import {
+  UserCheck,
+  FileText,
+  UploadCloud,
+  Plus,
+  Trash2,
+  CheckCircle,
+  Download,
+  Sparkles,
+  AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { candidateApi, fileApi } from '@/api';
+import { resolveFileUrl } from '@/utils/applicationStatus';
 
 export const CandidateProfilePage: React.FC = () => {
-  const { currentUser, isBackendOnline } = useAuth();
+  const { currentUser, isBackendOnline, setCurrentUser } = useAuth();
 
-  const [fullName, setFullName] = useState(currentUser?.fullName || 'Đỗ Văn Ứng Viên');
-  const [email, setEmail] = useState(currentUser?.email || 'candidate@example.com');
-  const [phone, setPhone] = useState('0945678901');
-  const [address, setAddress] = useState('Cầu Giấy, Hà Nội');
-  const [headline, setHeadline] = useState('Senior Java Backend Engineer | Microservices Specialist');
-  const [summary, setSummary] = useState(
-    'Hơn 3 năm kinh nghiệm phát triển phần mềm doanh nghiệp với Java Spring Boot, kiến trúc Microservices, Redis Caching và Message Queue (Kafka). Đam mê tối ưu hiệu năng cơ sở dữ liệu và xây dựng giải pháp CI/CD tự động.'
-  );
+  const [fullName, setFullName] = useState(currentUser?.fullName || '');
+  const [email, setEmail] = useState(currentUser?.email || '');
+  const [phone, setPhone] = useState(currentUser?.phone || '');
+  const [address, setAddress] = useState('');
+  const [headline, setHeadline] = useState('');
+  const [summary, setSummary] = useState('');
 
-  const [cvName, setCvName] = useState('CV_DoVanUngVien_Backend_2026.pdf');
-  const [skills, setSkills] = useState<string[]>([
-    'Java 21', 'Spring Boot 3', 'PostgreSQL', 'Redis', 'Docker', 'Kubernetes', 'RESTful API', 'Git', 'Kafka'
-  ]);
+  const [cvUrl, setCvUrl] = useState('');
+  const [cvName, setCvName] = useState('');
+  const [skills, setSkills] = useState<string[]>([]);
   const [newSkill, setNewSkill] = useState('');
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    if (isBackendOnline) {
-      candidateApi.getMyProfile()
-        .then(profile => {
+    if (currentUser) {
+      setFullName((prev) => prev || currentUser.fullName || '');
+      setEmail(currentUser.email || '');
+      setPhone((prev) => prev || currentUser.phone || '');
+    }
+  }, [currentUser?.id]);
+
+  useEffect(() => {
+    if (isBackendOnline && currentUser?.role === 'ROLE_CANDIDATE') {
+      candidateApi
+        .getMyProfile()
+        .then((profile) => {
           if (profile) {
-            setFullName(profile.fullName || fullName);
-            setEmail(profile.email || email);
-            setPhone(profile.phone || phone);
-            setAddress(profile.address || address);
-            setHeadline(profile.headline || headline);
-            setSummary(profile.summary || summary);
+            setFullName(profile.fullName || currentUser.fullName || '');
+            setEmail(profile.email || currentUser.email || '');
+            setPhone(profile.phone || '');
+            setAddress(profile.address || '');
+            setHeadline(profile.headline || '');
+            setSummary(profile.summary || '');
+            setCvUrl(profile.currentCvUrl || '');
             if (profile.currentCvUrl) {
-              setCvName(profile.currentCvUrl.split('/').pop() || cvName);
+              const rawName = profile.currentCvUrl.split('/').pop() || '';
+              const cleaned = rawName.includes('_') ? rawName.split('_').slice(1).join('_') : rawName;
+              setCvName(cleaned || 'CV_MacDinh.pdf');
+            } else {
+              setCvName('');
+            }
+            if (Array.isArray(profile.skills)) {
+              setSkills(profile.skills.map((s) => s.skillName).filter(Boolean));
             }
           }
         })
-        .catch(err => console.warn('Could not fetch candidate profile:', err));
+        .catch((err) => console.warn('Could not fetch candidate profile:', err));
     }
-  }, [isBackendOnline]);
+  }, [isBackendOnline, currentUser?.id, currentUser?.role]);
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      if (file.size > 10 * 1024 * 1024) {
+        setErrorMsg('Dung lượng file CV không được vượt quá 10MB.');
+        return;
+      }
+      setErrorMsg(null);
       setCvName(file.name);
       if (isBackendOnline) {
         setIsUploading(true);
         try {
           const res = await fileApi.uploadCv(file);
           await candidateApi.updateCvUrl(res.fileUrl);
+          setCvUrl(res.fileUrl);
           setSavedSuccess(true);
           setTimeout(() => setSavedSuccess(false), 3000);
-        } catch (err) {
-          console.warn('Upload CV API failed:', err);
+        } catch (err: any) {
+          setErrorMsg(err?.message || 'Tải file CV lên thất bại.');
         } finally {
           setIsUploading(false);
         }
@@ -74,36 +96,47 @@ export const CandidateProfilePage: React.FC = () => {
     }
   };
 
-  const handleAddSkill = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (newSkill.trim() && !skills.includes(newSkill.trim())) {
-      setSkills([...skills, newSkill.trim()]);
+  const handleAddSkill = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const trimmed = newSkill.trim();
+    if (trimmed && !skills.includes(trimmed)) {
+      setSkills([...skills, trimmed]);
       setNewSkill('');
     }
   };
 
   const handleRemoveSkill = (skillToRemove: string) => {
-    setSkills(skills.filter(s => s !== skillToRemove));
+    setSkills(skills.filter((s) => s !== skillToRemove));
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isBackendOnline) {
-      try {
-        await candidateApi.updateProfile({
+    setErrorMsg(null);
+    setIsSaving(true);
+    try {
+      if (isBackendOnline && currentUser?.role === 'ROLE_CANDIDATE') {
+        const updated = await candidateApi.updateProfile({
           fullName,
           phone,
           address,
           headline,
           summary,
+          skills,
         });
-      } catch (err) {
-        console.warn('Update candidate profile API failed:', err);
+        if (updated?.fullName) {
+          setCurrentUser((prev) => (prev ? { ...prev, fullName: updated.fullName, phone: updated.phone } : prev));
+        }
       }
+      setSavedSuccess(true);
+      setTimeout(() => setSavedSuccess(false), 3000);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Không thể lưu hồ sơ, vui lòng thử lại.');
+    } finally {
+      setIsSaving(false);
     }
-    setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
   };
+
+  const resolvedCvUrl = resolveFileUrl(cvUrl);
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -111,7 +144,7 @@ export const CandidateProfilePage: React.FC = () => {
         <div>
           <h1 className="text-2xl font-extrabold text-slate-900">Hồ Sơ & Quản Lý CV Cá Nhân</h1>
           <p className="text-xs text-slate-500 mt-1">
-            Thông tin đầy đủ giúp hồ sơ của bạn nổi bật hơn trong mắt nhà tuyển dụng.
+            Thông tin đầy đủ giúp hồ sơ của bạn nổi bật hơn và tái sử dụng nhanh khi nộp đơn ứng tuyển.
           </p>
         </div>
 
@@ -123,43 +156,63 @@ export const CandidateProfilePage: React.FC = () => {
         )}
       </div>
 
+      {errorMsg && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
       <form onSubmit={handleSave} className="space-y-8">
         {/* 1. CV Upload & Management Card */}
         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <FileText className="w-5 h-5 text-indigo-600" />
-              CV Đính kèm của tôi
+              CV Đính kèm mặc định
             </h2>
-            <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
-              Sẵn sàng ứng tuyển
+            <span
+              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                cvUrl ? 'text-emerald-700 bg-emerald-50' : 'text-amber-700 bg-amber-50'
+              }`}
+            >
+              {cvUrl ? 'Sẵn sàng ứng tuyển' : 'Chưa tải lên CV'}
             </span>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-between p-4 bg-slate-50 rounded-xl border border-slate-200 gap-4">
-            <div className="flex items-center gap-3 w-full sm:w-auto">
+            <div className="flex items-center gap-3 w-full sm:w-auto min-w-0">
               <div className="w-10 h-10 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
                 <FileText className="w-5 h-5" />
               </div>
-              <div>
-                <div className="font-bold text-xs text-slate-800">{cvName}</div>
-                <div className="text-[11px] text-slate-400">Đã cập nhật 2 ngày trước • 1.8 MB (PDF)</div>
+              <div className="min-w-0">
+                <div className="font-bold text-xs text-slate-800 truncate">
+                  {cvName || 'Chưa có file CV mặc định'}
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  {cvUrl
+                    ? 'CV mặc định sẽ được gợi ý tự động khi bạn ứng tuyển việc làm mới'
+                    : 'Hỗ trợ định dạng PDF, DOC, DOCX (tối đa 10MB)'}
+                </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-              <button
-                type="button"
-                onClick={() => alert('Mở xem bản xem trước của CV')}
-                className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors flex items-center gap-1.5"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Tải CV</span>
-              </button>
+            <div className="flex items-center gap-2 w-full sm:w-auto justify-end shrink-0">
+              {resolvedCvUrl && (
+                <a
+                  href={resolvedCvUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg transition-colors flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Xem / Tải CV</span>
+                </a>
+              )}
 
               <label className="px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg cursor-pointer transition-colors flex items-center gap-1.5">
                 <UploadCloud className="w-3.5 h-3.5" />
-                <span>{isUploading ? 'Đang tải lên...' : 'Thay CV mới'}</span>
+                <span>{isUploading ? 'Đang tải lên...' : cvUrl ? 'Thay CV mới' : 'Tải CV lên'}</span>
                 <input
                   type="file"
                   accept=".pdf,.doc,.docx"
@@ -184,9 +237,11 @@ export const CandidateProfilePage: React.FC = () => {
               <label className="text-xs font-semibold text-slate-700">Họ và tên</label>
               <input
                 type="text"
+                required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 className="w-full px-3.5 py-2 text-xs border border-slate-300 rounded-xl focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                placeholder="Nguyễn Văn A"
               />
             </div>
 
@@ -207,6 +262,7 @@ export const CandidateProfilePage: React.FC = () => {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 className="w-full px-3.5 py-2 text-xs border border-slate-300 rounded-xl focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                placeholder="0912345678"
               />
             </div>
 
@@ -217,6 +273,7 @@ export const CandidateProfilePage: React.FC = () => {
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 className="w-full px-3.5 py-2 text-xs border border-slate-300 rounded-xl focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                placeholder="Quận / Thành phố"
               />
             </div>
 
@@ -238,6 +295,7 @@ export const CandidateProfilePage: React.FC = () => {
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
                 className="w-full px-3.5 py-2 text-xs border border-slate-300 rounded-xl focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                placeholder="Tóm tắt kinh nghiệm, thế mạnh và mục tiêu nghề nghiệp của bạn..."
               />
             </div>
           </div>
@@ -250,35 +308,45 @@ export const CandidateProfilePage: React.FC = () => {
             Kỹ năng chuyên môn
           </h2>
 
-          <div className="flex flex-wrap gap-2">
-            {skills.map(s => (
-              <span
-                key={s}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold"
-              >
-                <span>{s}</span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveSkill(s)}
-                  className="hover:text-rose-600 transition-colors"
+          {skills.length === 0 ? (
+            <p className="text-xs text-slate-400 italic">Chưa có kỹ năng nào. Hãy thêm kỹ năng chuyên môn của bạn bên dưới.</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {skills.map((s) => (
+                <span
+                  key={s}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold"
                 >
-                  <Trash2 className="w-3 h-3" />
-                </button>
-              </span>
-            ))}
-          </div>
+                  <span>{s}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveSkill(s)}
+                    className="hover:text-rose-600 transition-colors"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
 
           <div className="flex items-center gap-2 max-w-sm pt-2">
             <input
               type="text"
               value={newSkill}
               onChange={(e) => setNewSkill(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddSkill();
+                }
+              }}
               placeholder="Thêm kỹ năng mới (Docker, CI/CD...)"
               className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-indigo-500"
             />
             <button
               type="button"
-              onClick={handleAddSkill}
+              onClick={() => handleAddSkill()}
               className="px-3 py-1.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-semibold transition-colors flex items-center gap-1"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -291,13 +359,13 @@ export const CandidateProfilePage: React.FC = () => {
         <div className="flex justify-end gap-3 pt-4">
           <button
             type="submit"
-            className="px-8 py-3 rounded-xl font-bold text-xs text-white bg-indigo-600 hover:bg-indigo-700 shadow-md shadow-indigo-200 transition-all"
+            disabled={isSaving}
+            className="px-8 py-3 rounded-xl font-bold text-xs text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 shadow-md shadow-indigo-200 transition-all"
           >
-            Lưu thay đổi hồ sơ
+            {isSaving ? 'Đang lưu...' : 'Lưu thay đổi hồ sơ'}
           </button>
         </div>
       </form>
     </div>
   );
 };
-

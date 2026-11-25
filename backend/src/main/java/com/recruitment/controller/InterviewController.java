@@ -19,6 +19,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequiredArgsConstructor
@@ -38,6 +39,33 @@ public class InterviewController {
         User currentUser = userDetails != null ? userRepository.findById(userDetails.getId()).orElse(null) : null;
         Interview saved = interviewService.scheduleInterview(req, currentUser);
         return ResponseEntity.ok(ApiResponse.ok("Lên lịch phỏng vấn thành công", saved));
+    }
+
+    @PatchMapping("/admin/interviews/{id}/cancel")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
+    @Operation(summary = "Hủy lịch phỏng vấn và giải phóng khung giờ của Leader")
+    public ResponseEntity<ApiResponse<Interview>> cancelInterview(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        User currentUser = userDetails != null ? userRepository.findById(userDetails.getId()).orElse(null) : null;
+        String reason = body != null ? body.get("reason") : null;
+        Interview saved = interviewService.cancelInterview(id, reason, currentUser);
+        return ResponseEntity.ok(ApiResponse.ok("Đã hủy lịch phỏng vấn thành công", saved));
+    }
+
+    @PutMapping("/admin/interviews/{id}/reschedule")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
+    @Operation(summary = "Đổi lịch phỏng vấn sang thời gian / người phỏng vấn mới")
+    public ResponseEntity<ApiResponse<Interview>> rescheduleInterview(
+            @PathVariable Long id,
+            @Valid @RequestBody ScheduleInterviewRequest req,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        User currentUser = userDetails != null ? userRepository.findById(userDetails.getId()).orElse(null) : null;
+        Interview saved = interviewService.rescheduleInterview(id, req, currentUser);
+        return ResponseEntity.ok(ApiResponse.ok("Đã cập nhật lịch phỏng vấn thành công", saved));
     }
 
     @GetMapping("/admin/interviews")
@@ -71,6 +99,30 @@ public class InterviewController {
         return ResponseEntity.ok(ApiResponse.ok(interviewService.getCandidateInterviews(userDetails.getId())));
     }
 
+    @PostMapping("/candidate/interviews/{id}/confirm")
+    @PreAuthorize("hasAuthority('ROLE_CANDIDATE')")
+    @Operation(summary = "Ứng viên xác nhận tham gia buổi phỏng vấn")
+    public ResponseEntity<ApiResponse<Interview>> confirmInterview(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        Interview saved = interviewService.confirmByCandidate(id, userDetails.getId());
+        return ResponseEntity.ok(ApiResponse.ok("Đã xác nhận tham gia phỏng vấn", saved));
+    }
+
+    @PostMapping("/candidate/interviews/{id}/request-reschedule")
+    @PreAuthorize("hasAuthority('ROLE_CANDIDATE')")
+    @Operation(summary = "Ứng viên gửi yêu cầu đổi lịch phỏng vấn")
+    public ResponseEntity<ApiResponse<Interview>> requestReschedule(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> body,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        String reason = body != null ? body.get("reason") : null;
+        Interview saved = interviewService.requestRescheduleByCandidate(id, userDetails.getId(), reason);
+        return ResponseEntity.ok(ApiResponse.ok("Đã gửi đề xuất đổi lịch cho nhà tuyển dụng", saved));
+    }
+
     @PostMapping("/admin/interviews/{id}/evaluate")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER')")
     @Operation(summary = "Chấm điểm và đánh giá phỏng vấn ứng viên")
@@ -84,4 +136,3 @@ public class InterviewController {
         return ResponseEntity.ok(ApiResponse.ok("Đã lưu kết quả đánh giá phỏng vấn", saved));
     }
 }
-

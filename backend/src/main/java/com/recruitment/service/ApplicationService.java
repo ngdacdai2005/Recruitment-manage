@@ -9,6 +9,7 @@ import com.recruitment.entity.Application;
 import com.recruitment.entity.ApplicationHistory;
 import com.recruitment.entity.Candidate;
 import com.recruitment.entity.Employee;
+import com.recruitment.entity.Interview;
 import com.recruitment.entity.Job;
 import com.recruitment.entity.Role;
 import com.recruitment.entity.User;
@@ -19,7 +20,9 @@ import com.recruitment.repository.ApplicationHistoryRepository;
 import com.recruitment.repository.ApplicationRepository;
 import com.recruitment.repository.CandidateRepository;
 import com.recruitment.repository.EmployeeRepository;
+import com.recruitment.repository.InterviewRepository;
 import com.recruitment.repository.JobRepository;
+import com.recruitment.repository.LeaderInterviewSlotRepository;
 import com.recruitment.repository.RoleRepository;
 import com.recruitment.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -49,6 +52,9 @@ public class ApplicationService {
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
+    private final InterviewRepository interviewRepository;
+    private final LeaderInterviewSlotRepository leaderSlotRepository;
 
     @Transactional
     public Application applyJob(Long userId, ApplyJobRequest request) {
@@ -94,6 +100,26 @@ public class ApplicationService {
                 .build();
         historyRepository.save(initialHistory);
 
+        // Thông báo cho ứng viên và HR/Admin
+        notificationService.createNotification(
+                candidate.getUser(),
+                "Đã tiếp nhận hồ sơ ứng tuyển",
+                "Hồ sơ ứng tuyển vị trí \"" + job.getTitle() + "\" của bạn đã được ghi nhận thành công.",
+                "APPLICATION",
+                "/candidate/applications"
+        );
+        notificationService.sendEmailAsync(
+                candidate.getEmail(),
+                "[RecruitPro] Xác nhận đã nhận hồ sơ - " + job.getTitle(),
+                "Xin chào " + candidate.getFullName() + ",\n\nHệ thống đã tiếp nhận hồ sơ ứng tuyển của bạn cho vị trí " + job.getTitle() + ". Bạn có thể theo dõi tiến trình xử lý tại Cổng Ứng Viên.\n\nTrân trọng."
+        );
+        notifyHrTeam(
+                "Hồ sơ ứng tuyển mới",
+                candidate.getFullName() + " vừa nộp hồ sơ ứng tuyển vị trí \"" + job.getTitle() + "\".",
+                "APPLICATION",
+                "/admin/candidates/" + saved.getId()
+        );
+
         return saved;
     }
 
@@ -103,7 +129,14 @@ public class ApplicationService {
         return applicationRepository.findByCandidateIdOrderByCreatedAtDesc(candidate.getId());
     }
 
-    public List<ApplicationHistory> getApplicationTrackingHistory(Long applicationId) {
+    public List<ApplicationHistory> getApplicationTrackingHistory(Long applicationId, Long currentUserId, boolean isCandidate) {
+        if (isCandidate) {
+            Application app = getApplicationById(applicationId);
+            if (app.getCandidate() == null || app.getCandidate().getUser() == null
+                    || !app.getCandidate().getUser().getId().equals(currentUserId)) {
+                throw new AppException("Bạn không có quyền xem tiến trình của hồ sơ này", HttpStatus.FORBIDDEN);
+            }
+        }
         return historyRepository.findByApplicationIdOrderByCreatedAtAsc(applicationId);
     }
 
@@ -229,6 +262,25 @@ public class ApplicationService {
                 .build();
         historyRepository.save(history);
 
+        notificationService.createNotification(
+                leader,
+                "Yêu cầu thẩm định CV mới",
+                "HR đã gửi CV của " + application.getCandidate().getFullName()
+                        + " cho vị trí \"" + application.getJob().getTitle() + "\" để bạn đánh giá.",
+                "APPLICATION",
+                "/admin/candidates/" + updated.getId()
+        );
+
+        if (application.getCandidate() != null && application.getCandidate().getUser() != null) {
+            notificationService.createNotification(
+                    application.getCandidate().getUser(),
+                    "Hồ sơ đang được thẩm định chuyên môn",
+                    "Hồ sơ vị trí \"" + application.getJob().getTitle() + "\" của bạn đã được chuyển tới Trưởng bộ phận chuyên môn xem xét.",
+                    "APPLICATION",
+                    "/candidate/applications"
+            );
+        }
+
         return updated;
     }
 
@@ -259,6 +311,28 @@ public class ApplicationService {
                 .build();
         historyRepository.save(history);
 
+        // Thông báo cho Ứng viên
+        if (application.getCandidate() != null && application.getCandidate().getUser() != null) {
+            notificationService.createNotification(
+                    application.getCandidate().getUser(),
+                    approved ? "Chúc mừng! CV của bạn đã vượt qua vòng sàng lọc" : "Cập nhật kết quả thẩm định hồ sơ",
+                    approved
+                            ? "CV ứng tuyển vị trí \"" + application.getJob().getTitle() + "\" đã đạt yêu cầu. HR sẽ sớm sắp xếp lịch phỏng vấn cho bạn."
+                            : "Rất tiếc hồ sơ vị trí \"" + application.getJob().getTitle() + "\" chưa phù hợp ở giai đoạn này.",
+                    "APPLICATION",
+                    "/candidate/applications"
+            );
+        }
+
+        // Thông báo cho HR
+        notifyHrTeam(
+                approved ? "Leader đã duyệt ĐẠT CV" : "Leader đánh giá CV chưa đạt",
+                "Hồ sơ của " + application.getCandidate().getFullName() + " (" + application.getJob().getTitle() + ") "
+                        + (approved ? "đã đạt CV, sẵn sàng lên lịch phỏng vấn." : "đã bị từ chối ở vòng duyệt CV."),
+                "APPLICATION",
+                "/admin/candidates/" + updated.getId()
+        );
+
         return updated;
     }
 
@@ -287,7 +361,7 @@ public class ApplicationService {
             return applicationRepository.save(application);
         }
 
-        // Quy tắc 1: Hồ sơ đã ở trạng thái kết thúc (REJECTED / WITHDRAWN) không được chuyển tiếp
+        // Quy tắc 1: Hồ sơ đã ở trạng thái kết thúc (REJECTED / WITHDRAWN / HIRED) không được chuyển tiếp
         if (fromStatus == ApplicationStatus.REJECTED || fromStatus == ApplicationStatus.WITHDRAWN) {
             throw new AppException("Không thể chuyển đổi trạng thái đối với hồ sơ đã kết thúc (" + fromStatus + ")", HttpStatus.BAD_REQUEST);
         }
@@ -297,9 +371,22 @@ public class ApplicationService {
             throw new AppException("Bắt buộc phải ghi nhận lý do từ chối hồ sơ ứng viên", HttpStatus.BAD_REQUEST);
         }
 
-        // Quy tắc 3: Chuyển sang HIRED phải trải qua INTERVIEW_PASSED hoặc OFFER
+        // Quy tắc 3: Không cho nhảy sang INTERVIEW_SCHEDULED nếu chưa có lịch phỏng vấn
+        if (toStatus == ApplicationStatus.INTERVIEW_SCHEDULED) {
+            boolean hasInterview = !interviewRepository.findByApplicationIdOrderByScheduledAtDesc(applicationId).isEmpty();
+            if (!hasInterview) {
+                throw new AppException("Vui lòng tạo lịch phỏng vấn tại mục Lịch phỏng vấn trước khi chuyển sang Chờ phỏng vấn.", HttpStatus.BAD_REQUEST);
+            }
+        }
+
+        // Quy tắc 4: Chuyển sang OFFER phải đạt phỏng vấn (INTERVIEW_PASSED)
+        if (toStatus == ApplicationStatus.OFFER && fromStatus != ApplicationStatus.INTERVIEW_PASSED) {
+            throw new AppException("Ứng viên cần đạt phỏng vấn (INTERVIEW_PASSED) trước khi gửi thư mời nhận việc (OFFER).", HttpStatus.BAD_REQUEST);
+        }
+
+        // Quy tắc 5: Chuyển sang HIRED phải trải qua INTERVIEW_PASSED hoặc OFFER
         if (toStatus == ApplicationStatus.HIRED && fromStatus != ApplicationStatus.INTERVIEW_PASSED && fromStatus != ApplicationStatus.OFFER) {
-            throw new AppException("Ứng viên phải đạt phỏng vấn (INTERVIEW_PASSED) trước khi chuyển sang Tuyển thành công (HIRED)", HttpStatus.BAD_REQUEST);
+            throw new AppException("Ứng viên phải đạt phỏng vấn (INTERVIEW_PASSED) hoặc nhận Offer (OFFER) trước khi chuyển sang Tuyển thành công (HIRED)", HttpStatus.BAD_REQUEST);
         }
 
         // Cập nhật trạng thái
@@ -308,7 +395,7 @@ public class ApplicationService {
             application.setRejectionReason(request.getRejectionReason());
         }
 
-        // Quy tắc 4: Tự động hóa tạo Hồ sơ nhân sự khi ứng viên nhận việc (HIRED)
+        // Quy tắc 6: Tự động hóa tạo Hồ sơ nhân sự khi ứng viên nhận việc (HIRED)
         if (toStatus == ApplicationStatus.HIRED) {
             employeeService.createEmployeeFromApplication(application, adminUser);
         }
@@ -326,6 +413,149 @@ public class ApplicationService {
                 .build();
         historyRepository.save(history);
 
+        // Thông báo cho Candidate khi trạng thái cập nhật
+        notifyCandidateOnStatusChange(updated, toStatus, request.getNote());
+
         return updated;
+    }
+
+    @Transactional
+    public Application withdrawApplication(Long applicationId, Long candidateUserId, String reason) {
+        Application application = getApplicationById(applicationId);
+        if (application.getCandidate() == null || application.getCandidate().getUser() == null
+                || !application.getCandidate().getUser().getId().equals(candidateUserId)) {
+            throw new AppException("Bạn không có quyền thao tác trên hồ sơ này", HttpStatus.FORBIDDEN);
+        }
+
+        ApplicationStatus fromStatus = application.getCurrentStatus();
+        if (fromStatus == ApplicationStatus.HIRED || fromStatus == ApplicationStatus.REJECTED || fromStatus == ApplicationStatus.WITHDRAWN) {
+            throw new AppException("Không thể rút hồ sơ đã ở trạng thái kết thúc (" + fromStatus + ")", HttpStatus.BAD_REQUEST);
+        }
+
+        // Hủy các lịch phỏng vấn đang chờ và giải phóng slot của Leader
+        List<Interview> interviews = interviewRepository.findByApplicationIdOrderByScheduledAtDesc(applicationId);
+        for (Interview inv : interviews) {
+            if ("SCHEDULED".equals(inv.getStatus()) || "RESCHEDULED".equals(inv.getStatus())) {
+                inv.setStatus("CANCELLED");
+                inv.setNotes((inv.getNotes() != null ? inv.getNotes() + "\n" : "") + "[Ứng viên đã chủ động rút hồ sơ]");
+                interviewRepository.save(inv);
+                leaderSlotRepository.findByInterviewId(inv.getId()).ifPresent(slot -> {
+                    slot.setIsBooked(false);
+                    slot.setInterviewId(null);
+                    leaderSlotRepository.save(slot);
+                });
+            }
+        }
+
+        application.setCurrentStatus(ApplicationStatus.WITHDRAWN);
+        Application updated = applicationRepository.save(application);
+
+        historyRepository.save(ApplicationHistory.builder()
+                .application(updated)
+                .fromStatus(fromStatus)
+                .toStatus(ApplicationStatus.WITHDRAWN)
+                .note(StringUtils.hasText(reason) ? "Ứng viên chủ động rút hồ sơ: " + reason.trim() : "Ứng viên chủ động rút hồ sơ")
+                .changedBy(application.getCandidate().getUser())
+                .build());
+
+        notifyHrTeam(
+                "Ứng viên rút hồ sơ",
+                application.getCandidate().getFullName() + " đã chủ động rút hồ sơ khỏi vị trí \"" + application.getJob().getTitle() + "\".",
+                "APPLICATION",
+                "/admin/candidates/" + updated.getId()
+        );
+
+        return updated;
+    }
+
+    @Transactional
+    public Application respondOffer(Long applicationId, Long candidateUserId, boolean accept, String note) {
+        Application application = getApplicationById(applicationId);
+        if (application.getCandidate() == null || application.getCandidate().getUser() == null
+                || !application.getCandidate().getUser().getId().equals(candidateUserId)) {
+            throw new AppException("Bạn không có quyền phản hồi Offer cho hồ sơ này", HttpStatus.FORBIDDEN);
+        }
+
+        if (application.getCurrentStatus() != ApplicationStatus.OFFER) {
+            throw new AppException("Hồ sơ này hiện không ở trạng thái chờ phản hồi Offer.", HttpStatus.BAD_REQUEST);
+        }
+
+        User candidateUser = application.getCandidate().getUser();
+        ApplicationStatus toStatus = accept ? ApplicationStatus.HIRED : ApplicationStatus.REJECTED;
+        String historyNote = accept
+                ? "Ứng viên đã CHẤP NHẬN thư mời nhận việc (Offer)" + (StringUtils.hasText(note) ? " - " + note.trim() : "")
+                : "Ứng viên đã TỪ CHỐI thư mời nhận việc (Offer)" + (StringUtils.hasText(note) ? " - " + note.trim() : "");
+
+        application.setCurrentStatus(toStatus);
+        if (!accept) {
+            application.setRejectionReason(StringUtils.hasText(note) ? note.trim() : "Ứng viên từ chối thư mời nhận việc (Offer)");
+        } else {
+            employeeService.createEmployeeFromApplication(application, candidateUser);
+        }
+
+        Application updated = applicationRepository.save(application);
+
+        historyRepository.save(ApplicationHistory.builder()
+                .application(updated)
+                .fromStatus(ApplicationStatus.OFFER)
+                .toStatus(toStatus)
+                .note(historyNote)
+                .rejectionReason(!accept ? application.getRejectionReason() : null)
+                .changedBy(candidateUser)
+                .build());
+
+        notifyHrTeam(
+                accept ? "Ứng viên đã CHẤP NHẬN Offer!" : "Ứng viên từ chối Offer",
+                application.getCandidate().getFullName()
+                        + (accept ? " đã đồng ý nhận việc vị trí \"" : " đã từ chối Offer vị trí \"")
+                        + application.getJob().getTitle() + "\".",
+                "APPLICATION",
+                "/admin/candidates/" + updated.getId()
+        );
+
+        return updated;
+    }
+
+    private void notifyCandidateOnStatusChange(Application app, ApplicationStatus toStatus, String note) {
+        if (app.getCandidate() == null || app.getCandidate().getUser() == null) return;
+        User candidateUser = app.getCandidate().getUser();
+        String jobTitle = app.getJob() != null ? app.getJob().getTitle() : "vị trí ứng tuyển";
+
+        String title;
+        String content;
+        switch (toStatus) {
+            case PENDING_SCHEDULE -> {
+                title = "CV đã đạt vòng thẩm định";
+                content = "Hồ sơ cho vị trí \"" + jobTitle + "\" đã đạt. HR sẽ sắp xếp lịch phỏng vấn cho bạn.";
+            }
+            case INTERVIEW_PASSED -> {
+                title = "Chúc mừng! Bạn đã đạt vòng phỏng vấn";
+                content = "Bạn đã vượt qua vòng phỏng vấn cho vị trí \"" + jobTitle + "\". Bộ phận HR sẽ sớm liên hệ trao đổi Offer.";
+            }
+            case OFFER -> {
+                title = "Bạn nhận được Thư mời nhận việc (Offer)!";
+                content = "Chúc mừng! Công ty đã gửi Offer cho vị trí \"" + jobTitle + "\". "
+                        + (StringUtils.hasText(note) ? note : "Vui lòng truy cập Hồ sơ đã nộp để phản hồi.");
+            }
+            case HIRED -> {
+                title = "Chào mừng bạn gia nhập công ty!";
+                content = "Quy trình tuyển dụng vị trí \"" + jobTitle + "\" đã hoàn tất (Trúng tuyển).";
+            }
+            case REJECTED -> {
+                title = "Cập nhật kết quả ứng tuyển";
+                content = "Cảm ơn bạn đã ứng tuyển vị trí \"" + jobTitle + "\". Rất tiếc hồ sơ chưa phù hợp ở đợt tuyển dụng này.";
+            }
+            default -> {
+                return;
+            }
+        }
+        notificationService.createNotification(candidateUser, title, content, "APPLICATION", "/candidate/applications");
+    }
+
+    private void notifyHrTeam(String title, String content, String type, String linkUrl) {
+        List<User> hrUsers = userRepository.findByRoleNameIn(List.of("ROLE_HR", "ROLE_ADMIN"));
+        for (User u : hrUsers) {
+            notificationService.createNotification(u, title, content, type, linkUrl);
+        }
     }
 }

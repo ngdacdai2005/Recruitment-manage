@@ -31,7 +31,7 @@ interface AdminCandidatesPageProps {
   applications: Application[];
   jobs?: Job[];
   interviews?: Interview[];
-  onUpdateStatus?: (appId: number, toStatus: ApplicationStatus, reason?: string) => Promise<void> | void;
+  onUpdateStatus?: (appId: number, toStatus: ApplicationStatus, reason?: string, note?: string) => Promise<void> | void;
   onAssignLeader?: (appId: number, leaderId: number, note?: string) => Promise<void> | void;
   onLeaderReview?: (appId: number, approved: boolean, note?: string) => Promise<void> | void;
   onManualCreate?: (payload: ManualApplicationRequest) => Promise<void>;
@@ -87,6 +87,8 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
   const [rejectionReason, setRejectionReason] = useState('');
 
   const [hiringApp, setHiringApp] = useState<Application | null>(null);
+  const [offeringApp, setOfferingApp] = useState<Application | null>(null);
+  const [offerNote, setOfferNote] = useState('');
   const [hiredSuccessToast, setHiredSuccessToast] = useState<{ candidateName: string } | null>(null);
   const [businessError, setBusinessError] = useState<string | null>(null);
 
@@ -258,10 +260,21 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
           </span>
         );
       case 'INTERVIEW_PASSED':
+        return (
+          <span className="px-2.5 py-1 rounded-full font-bold text-[10.5px] bg-violet-50 text-violet-800 border border-violet-200">
+            ● Đạt PV
+          </span>
+        );
       case 'OFFER':
         return (
-          <span className="px-2.5 py-1 rounded-full font-bold text-[10.5px] bg-purple-50 text-purple-800 border border-purple-200">
-            ● Đạt PV
+          <span className="px-2.5 py-1 rounded-full font-bold text-[10.5px] bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200">
+            ● Đã gửi Offer
+          </span>
+        );
+      case 'WITHDRAWN':
+        return (
+          <span className="px-2.5 py-1 rounded-full font-bold text-[10.5px] bg-slate-100 text-slate-600 border border-slate-300">
+            ● Rút hồ sơ
           </span>
         );
       case 'HIRED':
@@ -402,6 +415,23 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
       setRejectingApp(null);
     } catch (err: any) {
       setBusinessError(err?.message || 'Không thể từ chối hồ sơ');
+    }
+  };
+
+  const handleConfirmSendOffer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!offeringApp || !onUpdateStatus) return;
+    try {
+      await onUpdateStatus(
+        offeringApp.id,
+        'OFFER',
+        undefined,
+        offerNote.trim() || 'Đã gửi thư mời nhận việc (Offer Letter).'
+      );
+      setOfferingApp(null);
+      setOfferNote('');
+    } catch (err: any) {
+      setBusinessError(err?.message || 'Không thể gửi Offer');
     }
   };
 
@@ -636,8 +666,10 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
             <option value="PENDING_SCHEDULE">Chờ lập lịch PV</option>
             <option value="INTERVIEW_SCHEDULED">Chờ phỏng vấn</option>
             <option value="INTERVIEW_PASSED">Đạt PV</option>
+            <option value="OFFER">Đã gửi Offer</option>
             <option value="HIRED">Trúng tuyển</option>
             <option value="REJECTED">Từ chối</option>
+            <option value="WITHDRAWN">Ứng viên rút đơn</option>
           </select>
         </div>
 
@@ -825,38 +857,75 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                           <div className="flex items-center gap-1.5">
                             {interviewerName && (
                               <Link
-                                to={`/admin/interviews?search=${encodeURIComponent(
-                                  app.candidate?.fullName || ''
-                                )}`}
+                                to={
+                                  scheduledInv
+                                    ? `/admin/interviews/${scheduledInv.id}`
+                                    : `/admin/interviews?search=${encodeURIComponent(
+                                        app.candidate?.fullName || ''
+                                      )}`
+                                }
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold text-[11px]"
                               >
                                 <UserIcon className="w-3 h-3" />
                                 <span>{interviewerName}</span>
                               </Link>
                             )}
+                            {scheduledInv ? (
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/admin/interviews/${scheduledInv.id}`)}
+                                className="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10.5px]"
+                              >
+                                Chấm điểm PV
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEvaluatingApp(app);
+                                  setEvalResult('PASS');
+                                  setEvalNote('');
+                                }}
+                                className="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10.5px]"
+                              >
+                                Đánh giá
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {app.currentStatus === 'INTERVIEW_PASSED' && (
+                          <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => {
-                                setEvaluatingApp(app);
-                                setEvalResult('PASS');
-                                setEvalNote('');
+                                setOfferingApp(app);
+                                setOfferNote('');
                               }}
-                              className="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10.5px]"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold text-[11px]"
                             >
-                              Đánh giá
+                              <Send className="w-3 h-3" />
+                              <span>Gửi Offer</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setHiringApp(app)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]"
+                            >
+                              <Sparkles className="w-3 h-3" />
+                              <span>Tuyển dụng</span>
                             </button>
                           </div>
                         )}
 
-                        {(app.currentStatus === 'INTERVIEW_PASSED' ||
-                          app.currentStatus === 'OFFER') && (
+                        {app.currentStatus === 'OFFER' && (
                           <button
                             type="button"
                             onClick={() => setHiringApp(app)}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]"
                           >
                             <Sparkles className="w-3 h-3" />
-                            <span>Tuyển dụng</span>
+                            <span>Chốt Tuyển dụng</span>
                           </button>
                         )}
 
@@ -1363,6 +1432,46 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                   className="px-5 py-2 font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl"
                 >
                   Xác nhận từ chối
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Send Offer */}
+      {offeringApp && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-fuchsia-200 space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-extrabold text-sm text-fuchsia-700">
+                Gửi Thư Mời Nhận Việc (Offer): {offeringApp.candidate?.fullName}
+              </h3>
+              <button onClick={() => setOfferingApp(null)} className="text-slate-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleConfirmSendOffer} className="space-y-4">
+              <textarea
+                rows={3}
+                value={offerNote}
+                onChange={(e) => setOfferNote(e.target.value)}
+                placeholder="Nhập thông tin mức lương đề xuất, ngày dự kiến nhận việc, ghi chú gửi ứng viên..."
+                className="w-full p-3 border border-slate-200 rounded-xl focus:outline-none focus:ring-1 focus:ring-fuchsia-500"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setOfferingApp(null)}
+                  className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 font-bold text-white bg-fuchsia-600 hover:bg-fuchsia-700 rounded-xl"
+                >
+                  Gửi Offer
                 </button>
               </div>
             </form>

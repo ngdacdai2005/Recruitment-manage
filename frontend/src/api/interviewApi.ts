@@ -55,5 +55,32 @@ export const interviewApi = {
       body: JSON.stringify(data),
     });
   },
+
+  cancelInterview: async (interviewId: number, reason?: string): Promise<Interview> => {
+    return request<Interview>(`/admin/interviews/${interviewId}/cancel`, {
+      method: 'PATCH',
+      body: JSON.stringify({ reason }),
+    });
+  },
+
+  rescheduleInterview: async (interviewId: number, data: ScheduleInterviewRequest): Promise<Interview> => {
+    return request<Interview>(`/admin/interviews/${interviewId}/reschedule`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+  },
+
+  confirmCandidateInterview: async (interviewId: number): Promise<Interview> => {
+    return request<Interview>(`/candidate/interviews/${interviewId}/confirm`, {
+      method: 'POST',
+    });
+  },
+
+  requestCandidateReschedule: async (interviewId: number, reason: string): Promise<Interview> => {
+    return request<Interview>(`/candidate/interviews/${interviewId}/request-reschedule`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+  },
 };
 

@@ -121,4 +121,18 @@ export const applicationApi = {
       body: JSON.stringify(data),
     });
   },
+
+  withdrawApplication: async (applicationId: number, reason?: string): Promise<Application> => {
+    return request<Application>(`/candidate/applications/${applicationId}/withdraw`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+  },
+
+  respondOffer: async (applicationId: number, accept: boolean, note?: string): Promise<Application> => {
+    return request<Application>(`/candidate/applications/${applicationId}/offer-response`, {
+      method: 'POST',
+      body: JSON.stringify({ accept, note }),
+    });
+  },
 };

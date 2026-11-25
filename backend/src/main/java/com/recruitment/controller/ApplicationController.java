@@ -16,7 +16,6 @@ import com.recruitment.service.ApplicationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -63,9 +62,42 @@ public class ApplicationController {
     @PreAuthorize("hasAnyAuthority('ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
     @Operation(summary = "Xem dòng thời gian tiến độ hồ sơ (Timeline Tracking)")
     public ResponseEntity<ApiResponse<List<ApplicationHistory>>> getApplicationTracking(
-            @PathVariable Long id
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-        return ResponseEntity.ok(ApiResponse.ok(applicationService.getApplicationTrackingHistory(id)));
+        boolean isCandidate = userDetails != null && userDetails.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_CANDIDATE".equals(a.getAuthority()));
+        Long userId = userDetails != null ? userDetails.getId() : null;
+        return ResponseEntity.ok(ApiResponse.ok(applicationService.getApplicationTrackingHistory(id, userId, isCandidate)));
+    }
+
+    @PostMapping("/candidate/applications/{id}/withdraw")
+    @PreAuthorize("hasAuthority('ROLE_CANDIDATE')")
+    @Operation(summary = "Ứng viên chủ động rút hồ sơ ứng tuyển")
+    public ResponseEntity<ApiResponse<Application>> withdrawApplication(
+            @PathVariable Long id,
+            @RequestBody(required = false) Map<String, String> body,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        String reason = body != null ? body.get("reason") : null;
+        Application updated = applicationService.withdrawApplication(id, userDetails.getId(), reason);
+        return ResponseEntity.ok(ApiResponse.ok("Đã rút hồ sơ ứng tuyển thành công", updated));
+    }
+
+    @PostMapping("/candidate/applications/{id}/offer-response")
+    @PreAuthorize("hasAuthority('ROLE_CANDIDATE')")
+    @Operation(summary = "Ứng viên chấp nhận hoặc từ chối thư mời nhận việc (Offer)")
+    public ResponseEntity<ApiResponse<Application>> respondOffer(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> body,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        boolean accept = Boolean.parseBoolean(String.valueOf(body.get("accept")));
+        String note = body.get("note") != null ? body.get("note").toString() : null;
+        Application updated = applicationService.respondOffer(id, userDetails.getId(), accept, note);
+        return ResponseEntity.ok(ApiResponse.ok(
+                accept ? "Chúc mừng! Bạn đã xác nhận nhận việc thành công." : "Đã ghi nhận phản hồi từ chối Offer của bạn.",
+                updated));
     }
 
     // --- ADMIN / HR / LEADER PORTAL APIS ---

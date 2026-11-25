@@ -2,12 +2,22 @@ import { request } from './client';
 import { Candidate } from '../types';
 import { PageResult } from './jobApi';
 
+export interface UpdateCandidateProfilePayload {
+  fullName?: string;
+  phone?: string;
+  address?: string;
+  dateOfBirth?: string;
+  headline?: string;
+  summary?: string;
+  skills?: string[];
+}
+
 export const candidateApi = {
   getMyProfile: async (): Promise<Candidate> => {
     return request<Candidate>('/candidate/profile');
   },
 
-  updateProfile: async (candidate: Partial<Candidate>): Promise<Candidate> => {
+  updateProfile: async (candidate: UpdateCandidateProfilePayload): Promise<Candidate> => {
     return request<Candidate>('/candidate/profile', {
       method: 'PUT',
       body: JSON.stringify(candidate),
@@ -32,4 +42,3 @@ export const candidateApi = {
     return request<Candidate>(`/admin/candidates/${id}`);
   },
 };
-

@@ -1,10 +1,14 @@
 package com.recruitment.controller;
 
+import com.recruitment.dto.request.UpdateCandidateProfileRequest;
 import com.recruitment.dto.response.ApiResponse;
 import com.recruitment.dto.response.PageResponse;
 import com.recruitment.entity.Candidate;
+import com.recruitment.entity.CandidateSkill;
+import com.recruitment.entity.User;
 import com.recruitment.exception.AppException;
 import com.recruitment.repository.CandidateRepository;
+import com.recruitment.repository.UserRepository;
 import com.recruitment.security.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -16,6 +20,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -26,6 +32,7 @@ import java.util.Map;
 public class CandidateController {
 
     private final CandidateRepository candidateRepository;
+    private final UserRepository userRepository;
 
     @GetMapping("/candidate/profile")
     @PreAuthorize("hasAuthority('ROLE_CANDIDATE')")
@@ -38,20 +45,48 @@ public class CandidateController {
 
     @PutMapping("/candidate/profile")
     @PreAuthorize("hasAuthority('ROLE_CANDIDATE')")
-    @Operation(summary = "Cập nhật thông tin cá nhân của ứng viên")
+    @Transactional
+    @Operation(summary = "Cập nhật thông tin cá nhân và kỹ năng của ứng viên")
     public ResponseEntity<ApiResponse<Candidate>> updateProfile(
-            @RequestBody Candidate req,
+            @RequestBody UpdateCandidateProfileRequest req,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
         Candidate candidate = candidateRepository.findByUserId(userDetails.getId())
                 .orElseThrow(() -> new AppException("Hồ sơ không tồn tại", HttpStatus.NOT_FOUND));
 
-        candidate.setFullName(req.getFullName());
-        candidate.setPhone(req.getPhone());
+        if (StringUtils.hasText(req.getFullName())) {
+            candidate.setFullName(req.getFullName().trim());
+        }
+        candidate.setPhone(req.getPhone() != null ? req.getPhone().trim() : null);
         candidate.setAddress(req.getAddress());
         candidate.setDateOfBirth(req.getDateOfBirth());
         candidate.setHeadline(req.getHeadline());
         candidate.setSummary(req.getSummary());
+
+        if (req.getSkills() != null) {
+            candidate.getSkills().clear();
+            for (String skillName : req.getSkills()) {
+                if (StringUtils.hasText(skillName)) {
+                    candidate.getSkills().add(CandidateSkill.builder()
+                            .candidate(candidate)
+                            .skillName(skillName.trim())
+                            .proficiencyLevel("Intermediate")
+                            .build());
+                }
+            }
+        }
+
+        // Đồng bộ tên & số điện thoại về bảng users
+        User user = candidate.getUser();
+        if (user != null) {
+            if (StringUtils.hasText(req.getFullName())) {
+                user.setFullName(req.getFullName().trim());
+            }
+            if (req.getPhone() != null) {
+                user.setPhone(req.getPhone().trim());
+            }
+            userRepository.save(user);
+        }
 
         Candidate updated = candidateRepository.save(candidate);
         return ResponseEntity.ok(ApiResponse.ok("Cập nhật hồ sơ thành công", updated));
@@ -93,4 +128,3 @@ public class CandidateController {
         return ResponseEntity.ok(ApiResponse.ok(candidate));
     }
 }
-

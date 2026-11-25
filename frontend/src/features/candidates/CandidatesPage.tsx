@@ -40,16 +40,13 @@ export const CandidatesPage: React.FC = () => {
   const handleUpdateStatus = async (
     appId: number,
     toStatus: ApplicationStatus,
-    reason?: string
+    reason?: string,
+    note?: string
   ) => {
     try {
-      await applicationApi.updateStatus(appId, { toStatus, rejectionReason: reason });
+      const updated = await applicationApi.updateStatus(appId, { toStatus, rejectionReason: reason, note });
       setApplications((prev) =>
-        prev.map((app) =>
-          app.id === appId
-            ? { ...app, currentStatus: toStatus, rejectionReason: reason || app.rejectionReason }
-            : app
-        )
+        prev.map((app) => (app.id === appId ? updated : app))
       );
     } catch (err: any) {
       const msg =

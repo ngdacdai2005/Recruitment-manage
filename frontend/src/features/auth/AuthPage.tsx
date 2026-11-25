@@ -15,13 +15,20 @@ export const AuthPage: React.FC = () => {
 
   useEffect(() => {
     if (!isLoading && currentUser) {
-      if (currentUser.role === 'ROLE_CANDIDATE') {
+      const rawRedirect = searchParams.get('redirect');
+      const safeRedirect =
+        rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
+          ? rawRedirect
+          : null;
+      if (safeRedirect) {
+        navigate(safeRedirect, { replace: true });
+      } else if (currentUser.role === 'ROLE_CANDIDATE') {
         navigate('/candidate/dashboard', { replace: true });
       } else {
         navigate('/admin/dashboard', { replace: true });
       }
     }
-  }, [currentUser, isLoading, navigate]);
+  }, [currentUser, isLoading, navigate, searchParams]);
 
   useEffect(() => {
     const urlMode = searchParams.get('mode');
@@ -34,7 +41,10 @@ export const AuthPage: React.FC = () => {
 
   const handleModeChange = (newMode: 'login' | 'register') => {
     setMode(newMode);
-    setSearchParams({ mode: newMode });
+    const nextParams: Record<string, string> = { mode: newMode };
+    const redirect = searchParams.get('redirect');
+    if (redirect) nextParams.redirect = redirect;
+    setSearchParams(nextParams);
   };
 
   if (!isLoading && currentUser) {

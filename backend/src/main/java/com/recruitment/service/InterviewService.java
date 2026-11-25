@@ -22,11 +22,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class InterviewService {
+
+    private static final DateTimeFormatter VI_DT_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private final InterviewRepository interviewRepository;
     private final InterviewEvaluationRepository evaluationRepository;
@@ -34,14 +38,25 @@ public class InterviewService {
     private final ApplicationHistoryRepository historyRepository;
     private final LeaderInterviewSlotRepository leaderSlotRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     @Transactional
     public Interview scheduleInterview(ScheduleInterviewRequest req, User currentUser) {
         Application app = applicationRepository.findById(req.getApplicationId())
                 .orElseThrow(() -> new AppException("Đơn ứng tuyển không tồn tại", HttpStatus.NOT_FOUND));
 
+        ApplicationStatus currentStatus = app.getCurrentStatus();
+        if (currentStatus == ApplicationStatus.REJECTED
+                || currentStatus == ApplicationStatus.WITHDRAWN
+                || currentStatus == ApplicationStatus.HIRED) {
+            throw new AppException("Không thể lên lịch phỏng vấn cho hồ sơ ở trạng thái " + currentStatus, HttpStatus.BAD_REQUEST);
+        }
+
         User interviewer = userRepository.findById(req.getInterviewerId())
                 .orElseThrow(() -> new AppException("Interviewer không tồn tại", HttpStatus.NOT_FOUND));
+
+        int duration = req.getDurationMinutes() != null ? req.getDurationMinutes() : 60;
+        validateNoInterviewerOverlap(interviewer.getId(), req.getScheduledAt(), duration, null);
 
         LeaderInterviewSlot bookedSlot = null;
         if (req.getSlotId() != null) {
@@ -56,7 +71,7 @@ public class InterviewService {
                 .application(app)
                 .interviewer(interviewer)
                 .scheduledAt(req.getScheduledAt())
-                .durationMinutes(req.getDurationMinutes() != null ? req.getDurationMinutes() : 60)
+                .durationMinutes(duration)
                 .interviewType(req.getInterviewType() != null ? req.getInterviewType() : "ONLINE")
                 .locationOrLink(req.getLocationOrLink())
                 .notes(req.getNotes())
@@ -71,21 +86,261 @@ public class InterviewService {
             leaderSlotRepository.save(bookedSlot);
         }
 
-        ApplicationStatus prevStatus = app.getCurrentStatus();
-        if (prevStatus == ApplicationStatus.APPLIED
-                || prevStatus == ApplicationStatus.SENT_TO_LEADER
-                || prevStatus == ApplicationStatus.SCREENING
-                || prevStatus == ApplicationStatus.PENDING_SCHEDULE) {
+        if (currentStatus == ApplicationStatus.APPLIED
+                || currentStatus == ApplicationStatus.SENT_TO_LEADER
+                || currentStatus == ApplicationStatus.SCREENING
+                || currentStatus == ApplicationStatus.PENDING_SCHEDULE) {
             app.setCurrentStatus(ApplicationStatus.INTERVIEW_SCHEDULED);
             applicationRepository.save(app);
 
             historyRepository.save(ApplicationHistory.builder()
                     .application(app)
-                    .fromStatus(prevStatus)
+                    .fromStatus(currentStatus)
                     .toStatus(ApplicationStatus.INTERVIEW_SCHEDULED)
-                    .note("Đã lên lịch phỏng vấn (" + saved.getInterviewType() + ") với " + interviewer.getFullName())
+                    .note("Đã lên lịch phỏng vấn (" + saved.getInterviewType() + ") vào " + saved.getScheduledAt().format(VI_DT_FMT) + " với " + interviewer.getFullName())
                     .changedBy(currentUser)
                     .build());
+        }
+
+        // Thông báo cho Candidate & Interviewer
+        if (app.getCandidate() != null && app.getCandidate().getUser() != null) {
+            notificationService.createNotification(
+                    app.getCandidate().getUser(),
+                    "Lịch phỏng vấn mới",
+                    "Bạn có lịch phỏng vấn (" + saved.getInterviewType() + ") cho vị trí \""
+                            + app.getJob().getTitle() + "\" vào lúc " + saved.getScheduledAt().format(VI_DT_FMT) + ".",
+                    "INTERVIEW",
+                    "/candidate/interviews"
+            );
+            notificationService.sendEmailAsync(
+                    app.getCandidate().getEmail(),
+                    "[RecruitPro] Thư mời phỏng vấn - " + app.getJob().getTitle(),
+                    "Xin chào " + app.getCandidate().getFullName() + ",\n\nBạn có lịch phỏng vấn (" + saved.getInterviewType() + ") vào lúc "
+                            + saved.getScheduledAt().format(VI_DT_FMT) + ".\nNgười phỏng vấn: " + interviewer.getFullName()
+                            + "\nĐịa điểm / Link: " + saved.getLocationOrLink() + "\n\nVui lòng xác nhận trên Cổng Ứng Viên."
+            );
+        }
+
+        notificationService.createNotification(
+                interviewer,
+                "Lịch phỏng vấn mới được phân công",
+                "Bạn được phân công phỏng vấn ứng viên " + app.getCandidate().getFullName()
+                        + " (" + app.getJob().getTitle() + ") vào lúc " + saved.getScheduledAt().format(VI_DT_FMT) + ".",
+                "INTERVIEW",
+                "/admin/interviews/" + saved.getId()
+        );
+
+        return saved;
+    }
+
+    @Transactional
+    public Interview cancelInterview(Long interviewId, String reason, User currentUser) {
+        Interview interview = getInterviewById(interviewId);
+        if ("COMPLETED".equals(interview.getStatus()) || "CANCELLED".equals(interview.getStatus())) {
+            throw new AppException("Không thể hủy lịch phỏng vấn đã hoàn thành hoặc đã hủy trước đó.", HttpStatus.BAD_REQUEST);
+        }
+
+        interview.setStatus("CANCELLED");
+        if (StringUtils.hasText(reason)) {
+            interview.setNotes((StringUtils.hasText(interview.getNotes()) ? interview.getNotes() + "\n" : "")
+                    + "[Lý do hủy]: " + reason.trim());
+        }
+        Interview saved = interviewRepository.save(interview);
+
+        // Giải phóng slot của Leader nếu có
+        leaderSlotRepository.findByInterviewId(interviewId).ifPresent(slot -> {
+            slot.setIsBooked(false);
+            slot.setInterviewId(null);
+            leaderSlotRepository.save(slot);
+        });
+
+        Application app = interview.getApplication();
+        boolean hasOtherActiveInterview = interviewRepository.findByApplicationIdOrderByScheduledAtDesc(app.getId()).stream()
+                .anyMatch(i -> !i.getId().equals(interviewId)
+                        && ("SCHEDULED".equals(i.getStatus()) || "RESCHEDULED".equals(i.getStatus())));
+
+        if (!hasOtherActiveInterview && (app.getCurrentStatus() == ApplicationStatus.INTERVIEW_SCHEDULED
+                || app.getCurrentStatus() == ApplicationStatus.INTERVIEW)) {
+            ApplicationStatus prev = app.getCurrentStatus();
+            app.setCurrentStatus(ApplicationStatus.PENDING_SCHEDULE);
+            applicationRepository.save(app);
+
+            historyRepository.save(ApplicationHistory.builder()
+                    .application(app)
+                    .fromStatus(prev)
+                    .toStatus(ApplicationStatus.PENDING_SCHEDULE)
+                    .note("Đã hủy lịch phỏng vấn" + (StringUtils.hasText(reason) ? ": " + reason.trim() : ". Chờ sắp xếp lại."))
+                    .changedBy(currentUser)
+                    .build());
+        }
+
+        if (app.getCandidate() != null && app.getCandidate().getUser() != null) {
+            notificationService.createNotification(
+                    app.getCandidate().getUser(),
+                    "Lịch phỏng vấn đã bị hủy",
+                    "Buổi phỏng vấn vị trí \"" + app.getJob().getTitle() + "\" vào lúc "
+                            + interview.getScheduledAt().format(VI_DT_FMT) + " đã được hủy."
+                            + (StringUtils.hasText(reason) ? " Lý do: " + reason.trim() : ""),
+                    "INTERVIEW",
+                    "/candidate/interviews"
+            );
+        }
+        if (interview.getInterviewer() != null) {
+            notificationService.createNotification(
+                    interview.getInterviewer(),
+                    "Lịch phỏng vấn đã bị hủy",
+                    "Buổi phỏng vấn với " + app.getCandidate().getFullName() + " vào lúc "
+                            + interview.getScheduledAt().format(VI_DT_FMT) + " đã bị hủy.",
+                    "INTERVIEW",
+                    "/admin/interviews/" + interview.getId()
+            );
+        }
+
+        return saved;
+    }
+
+    @Transactional
+    public Interview rescheduleInterview(Long interviewId, ScheduleInterviewRequest req, User currentUser) {
+        Interview interview = getInterviewById(interviewId);
+        if ("COMPLETED".equals(interview.getStatus()) || "CANCELLED".equals(interview.getStatus())) {
+            throw new AppException("Không thể đổi lịch phỏng vấn đã hoàn thành hoặc đã hủy.", HttpStatus.BAD_REQUEST);
+        }
+
+        User interviewer = userRepository.findById(req.getInterviewerId())
+                .orElseThrow(() -> new AppException("Interviewer không tồn tại", HttpStatus.NOT_FOUND));
+
+        int duration = req.getDurationMinutes() != null ? req.getDurationMinutes() : 60;
+        validateNoInterviewerOverlap(interviewer.getId(), req.getScheduledAt(), duration, interviewId);
+
+        // Giải phóng slot cũ nếu có
+        leaderSlotRepository.findByInterviewId(interviewId).ifPresent(oldSlot -> {
+            if (req.getSlotId() == null || !oldSlot.getId().equals(req.getSlotId())) {
+                oldSlot.setIsBooked(false);
+                oldSlot.setInterviewId(null);
+                leaderSlotRepository.save(oldSlot);
+            }
+        });
+
+        if (req.getSlotId() != null) {
+            LeaderInterviewSlot newSlot = leaderSlotRepository.findById(req.getSlotId())
+                    .orElseThrow(() -> new AppException("Khung giờ Leader không tồn tại", HttpStatus.NOT_FOUND));
+            if (Boolean.TRUE.equals(newSlot.getIsBooked()) && !interviewId.equals(newSlot.getInterviewId())) {
+                throw new AppException("Khung giờ này đã được đặt lịch trước đó", HttpStatus.CONFLICT);
+            }
+            newSlot.setIsBooked(true);
+            newSlot.setInterviewId(interviewId);
+            leaderSlotRepository.save(newSlot);
+        }
+
+        interview.setInterviewer(interviewer);
+        interview.setScheduledAt(req.getScheduledAt());
+        interview.setDurationMinutes(duration);
+        interview.setInterviewType(req.getInterviewType() != null ? req.getInterviewType() : interview.getInterviewType());
+        interview.setLocationOrLink(req.getLocationOrLink());
+        interview.setNotes(req.getNotes());
+        interview.setStatus("RESCHEDULED");
+
+        Interview saved = interviewRepository.save(interview);
+        Application app = interview.getApplication();
+
+        historyRepository.save(ApplicationHistory.builder()
+                .application(app)
+                .fromStatus(app.getCurrentStatus())
+                .toStatus(app.getCurrentStatus())
+                .note("Đổi lịch phỏng vấn sang " + saved.getScheduledAt().format(VI_DT_FMT) + " với " + interviewer.getFullName())
+                .changedBy(currentUser)
+                .build());
+
+        if (app.getCandidate() != null && app.getCandidate().getUser() != null) {
+            notificationService.createNotification(
+                    app.getCandidate().getUser(),
+                    "Cập nhật thời gian phỏng vấn",
+                    "Lịch phỏng vấn vị trí \"" + app.getJob().getTitle() + "\" đã được chuyển sang "
+                            + saved.getScheduledAt().format(VI_DT_FMT) + ".",
+                    "INTERVIEW",
+                    "/candidate/interviews"
+            );
+        }
+        notificationService.createNotification(
+                interviewer,
+                "Cập nhật lịch phỏng vấn",
+                "Lịch phỏng vấn ứng viên " + app.getCandidate().getFullName() + " đã được cập nhật sang "
+                        + saved.getScheduledAt().format(VI_DT_FMT) + ".",
+                "INTERVIEW",
+                "/admin/interviews/" + saved.getId()
+        );
+
+        return saved;
+    }
+
+    @Transactional
+    public Interview confirmByCandidate(Long interviewId, Long candidateUserId) {
+        Interview interview = getInterviewById(interviewId);
+        Application app = interview.getApplication();
+        if (app == null || app.getCandidate() == null || app.getCandidate().getUser() == null
+                || !app.getCandidate().getUser().getId().equals(candidateUserId)) {
+            throw new AppException("Bạn không có quyền xác nhận lịch phỏng vấn này", HttpStatus.FORBIDDEN);
+        }
+        if ("CANCELLED".equals(interview.getStatus()) || "COMPLETED".equals(interview.getStatus())) {
+            throw new AppException("Lịch phỏng vấn này không thể xác nhận nữa.", HttpStatus.BAD_REQUEST);
+        }
+
+        String marker = "[Ứng viên đã xác nhận tham gia]";
+        if (interview.getNotes() == null || !interview.getNotes().contains(marker)) {
+            interview.setNotes((StringUtils.hasText(interview.getNotes()) ? interview.getNotes() + "\n" : "") + marker);
+        }
+        Interview saved = interviewRepository.save(interview);
+
+        if (interview.getInterviewer() != null) {
+            notificationService.createNotification(
+                    interview.getInterviewer(),
+                    "Ứng viên đã xác nhận lịch phỏng vấn",
+                    app.getCandidate().getFullName() + " đã xác nhận tham gia buổi phỏng vấn lúc "
+                            + interview.getScheduledAt().format(VI_DT_FMT) + ".",
+                    "INTERVIEW",
+                    "/admin/interviews/" + saved.getId()
+            );
+        }
+        notifyHrTeam(
+                "Ứng viên xác nhận tham gia PV",
+                app.getCandidate().getFullName() + " xác nhận tham gia phỏng vấn vị trí \"" + app.getJob().getTitle() + "\".",
+                "/admin/interviews/" + saved.getId()
+        );
+
+        return saved;
+    }
+
+    @Transactional
+    public Interview requestRescheduleByCandidate(Long interviewId, Long candidateUserId, String reason) {
+        Interview interview = getInterviewById(interviewId);
+        Application app = interview.getApplication();
+        if (app == null || app.getCandidate() == null || app.getCandidate().getUser() == null
+                || !app.getCandidate().getUser().getId().equals(candidateUserId)) {
+            throw new AppException("Bạn không có quyền thao tác trên lịch phỏng vấn này", HttpStatus.FORBIDDEN);
+        }
+        if ("CANCELLED".equals(interview.getStatus()) || "COMPLETED".equals(interview.getStatus())) {
+            throw new AppException("Không thể xin đổi lịch cho buổi phỏng vấn đã kết thúc.", HttpStatus.BAD_REQUEST);
+        }
+
+        String noteLine = "[Ứng viên đề xuất đổi lịch]: " + (StringUtils.hasText(reason) ? reason.trim() : "Bận đột xuất");
+        interview.setNotes((StringUtils.hasText(interview.getNotes()) ? interview.getNotes() + "\n" : "") + noteLine);
+        Interview saved = interviewRepository.save(interview);
+
+        notifyHrTeam(
+                "Ứng viên xin đổi lịch phỏng vấn",
+                app.getCandidate().getFullName() + " (" + app.getJob().getTitle() + ") đề xuất đổi lịch: "
+                        + (StringUtils.hasText(reason) ? reason.trim() : "Không có ghi chú"),
+                "/admin/interviews/" + saved.getId()
+        );
+        if (interview.getInterviewer() != null) {
+            notificationService.createNotification(
+                    interview.getInterviewer(),
+                    "Ứng viên xin đổi lịch phỏng vấn",
+                    app.getCandidate().getFullName() + " vừa gửi yêu cầu đổi lịch buổi phỏng vấn lúc "
+                            + interview.getScheduledAt().format(VI_DT_FMT) + ".",
+                    "INTERVIEW",
+                    "/admin/interviews/" + saved.getId()
+            );
         }
 
         return saved;
@@ -140,17 +395,85 @@ public class InterviewService {
         eval.setProblemSolvingScore(req.getProblemSolvingScore());
         eval.setTeamworkScore(req.getTeamworkScore());
         eval.setGeneralNotes(req.getGeneralNotes());
-        eval.setResult(req.getResult() != null ? req.getResult() : "PENDING");
+        String result = req.getResult() != null ? req.getResult().toUpperCase() : "PENDING";
+        eval.setResult(result);
         eval.setSubmittedBy(evaluator);
 
         InterviewEvaluation saved = evaluationRepository.save(eval);
 
-        if ("PASS".equalsIgnoreCase(req.getResult()) || "FAIL".equalsIgnoreCase(req.getResult())) {
+        if ("PASS".equals(result) || "FAIL".equals(result)) {
             interview.setStatus("COMPLETED");
             interviewRepository.save(interview);
+
+            Application app = interview.getApplication();
+            if (app != null && app.getCurrentStatus() != ApplicationStatus.HIRED
+                    && app.getCurrentStatus() != ApplicationStatus.WITHDRAWN) {
+                ApplicationStatus fromStatus = app.getCurrentStatus();
+                ApplicationStatus toStatus = "PASS".equals(result)
+                        ? ApplicationStatus.INTERVIEW_PASSED
+                        : ApplicationStatus.REJECTED;
+
+                if (fromStatus != toStatus) {
+                    app.setCurrentStatus(toStatus);
+                    if (toStatus == ApplicationStatus.REJECTED) {
+                        app.setRejectionReason(StringUtils.hasText(req.getGeneralNotes())
+                                ? req.getGeneralNotes()
+                                : "Chưa đạt yêu cầu sau buổi phỏng vấn chuyên môn.");
+                    }
+                    applicationRepository.save(app);
+
+                    historyRepository.save(ApplicationHistory.builder()
+                            .application(app)
+                            .fromStatus(fromStatus)
+                            .toStatus(toStatus)
+                            .note("Kết quả đánh giá phỏng vấn: " + ("PASS".equals(result) ? "ĐẠT" : "CHƯA ĐẠT"))
+                            .rejectionReason(toStatus == ApplicationStatus.REJECTED ? app.getRejectionReason() : null)
+                            .changedBy(evaluator)
+                            .build());
+
+                    if (app.getCandidate() != null && app.getCandidate().getUser() != null) {
+                        notificationService.createNotification(
+                                app.getCandidate().getUser(),
+                                "PASS".equals(result) ? "Chúc mừng! Bạn đã đạt vòng phỏng vấn" : "Thông báo kết quả phỏng vấn",
+                                "PASS".equals(result)
+                                        ? "Bạn đã vượt qua vòng phỏng vấn cho vị trí \"" + app.getJob().getTitle() + "\". Bộ phận HR sẽ sớm liên hệ bước tiếp theo."
+                                        : "Cảm ơn bạn đã tham gia phỏng vấn vị trí \"" + app.getJob().getTitle() + "\". Rất tiếc kết quả chưa phù hợp ở đợt này.",
+                                "INTERVIEW",
+                                "/candidate/applications"
+                        );
+                    }
+
+                    notifyHrTeam(
+                            "Có kết quả phỏng vấn mới",
+                            "Hội đồng đã chấm " + ("PASS".equals(result) ? "ĐẠT" : "CHƯA ĐẠT")
+                                    + " cho ứng viên " + app.getCandidate().getFullName() + " (" + app.getJob().getTitle() + ").",
+                            "/admin/candidates/" + app.getId()
+                    );
+                }
+            }
         }
 
         return saved;
     }
-}
 
+    private void validateNoInterviewerOverlap(Long interviewerId, LocalDateTime newStart, int durationMinutes, Long excludeInterviewId) {
+        LocalDateTime newEnd = newStart.plusMinutes(durationMinutes);
+        List<Interview> existing = interviewRepository.findByInterviewerIdOrderByScheduledAtDesc(interviewerId);
+        for (Interview inv : existing) {
+            if (excludeInterviewId != null && excludeInterviewId.equals(inv.getId())) continue;
+            if (!"SCHEDULED".equals(inv.getStatus()) && !"RESCHEDULED".equals(inv.getStatus())) continue;
+            LocalDateTime existStart = inv.getScheduledAt();
+            LocalDateTime existEnd = existStart.plusMinutes(inv.getDurationMinutes() != null ? inv.getDurationMinutes() : 60);
+            if (newStart.isBefore(existEnd) && newEnd.isAfter(existStart)) {
+                throw new AppException("Người phỏng vấn đã có lịch trùng vào khung giờ " + existStart.format(VI_DT_FMT) + ".", HttpStatus.CONFLICT);
+            }
+        }
+    }
+
+    private void notifyHrTeam(String title, String content, String linkUrl) {
+        List<User> hrUsers = userRepository.findByRoleNameIn(List.of("ROLE_HR", "ROLE_ADMIN"));
+        for (User u : hrUsers) {
+            notificationService.createNotification(u, title, content, "INTERVIEW", linkUrl);
+        }
+    }
+}

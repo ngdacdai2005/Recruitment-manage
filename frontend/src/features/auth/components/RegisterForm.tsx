@@ -3,7 +3,7 @@ import { Mail, Lock, User, Phone, AlertCircle, ArrowRight, CheckCircle2 } from '
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { appConfig } from '@/config/app.config';
 
 interface RegisterFormProps {
@@ -13,6 +13,7 @@ interface RegisterFormProps {
 export const RegisterForm: React.FC<RegisterFormProps> = ({ onSwitchToLogin }) => {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -56,7 +57,12 @@ export const RegisterForm: React.FC<RegisterFormProps> = ({ onSwitchToLogin }) =
       });
 
       if (user) {
-        navigate(appConfig.routes.candidate.dashboard);
+        const rawRedirect = searchParams.get('redirect');
+        const safeRedirect =
+          rawRedirect && rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')
+            ? rawRedirect
+            : null;
+        navigate(safeRedirect || appConfig.routes.candidate.dashboard, { replace: true });
       }
     } catch (err: any) {
       console.error('Registration failed:', err);

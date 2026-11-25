@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Application, Job, JobStatus } from '@/types';
 import { applicationApi, jobApi } from '@/api';
+import { resolveFileUrl } from '@/utils/applicationStatus';
 
 const formatDate = (val?: string) => {
   if (!val) return '-';
@@ -478,7 +479,7 @@ export const JobDetailPage: React.FC = () => {
                     </td>
                     <td className="py-3.5 px-4">
                       <a
-                        href={app.resumeUrl}
+                        href={resolveFileUrl(app.resumeUrl)}
                         target="_blank"
                         rel="noreferrer"
                         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-[11px]"

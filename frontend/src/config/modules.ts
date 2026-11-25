@@ -272,6 +272,17 @@ export const APP_MODULES: AppModule[] = [
     allowedRoles: ['ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER'],
   },
   {
+    key: 'candidate-saved-jobs',
+    portal: 'CANDIDATE',
+    path: '/candidate/saved-jobs',
+    label: 'Việc làm đã lưu',
+    description: 'Danh sách các vị trí tuyển dụng bạn đã đánh dấu quan tâm',
+    icon: 'Bookmark',
+    group: 'CANDIDATE',
+    groupLabel: 'Ứng tuyển',
+    allowedRoles: ['ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER'],
+  },
+  {
     key: 'candidate-profile',
     portal: 'CANDIDATE',
     path: '/candidate/profile',

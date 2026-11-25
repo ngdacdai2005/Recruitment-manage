@@ -97,6 +97,18 @@ export const InterviewDetailPage: React.FC = () => {
     }
   };
 
+  const handleCancelInterview = async () => {
+    if (!interview) return;
+    const reason = window.prompt('Nhập lý do hủy lịch phỏng vấn (có thể bỏ trống):', '');
+    if (reason === null) return;
+    try {
+      await interviewApi.cancelInterview(interview.id, reason || undefined);
+      loadDetail();
+    } catch (err: any) {
+      alert(err?.message || 'Không thể hủy lịch phỏng vấn');
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-[450px] flex flex-col items-center justify-center space-y-3">
@@ -195,8 +207,20 @@ export const InterviewDetailPage: React.FC = () => {
                 ? 'Đã hoàn thành'
                 : interview.status === 'CANCELLED'
                 ? 'Đã hủy'
+                : interview.status === 'RESCHEDULED'
+                ? 'Đã đổi lịch'
                 : 'Đang chờ phỏng vấn'}
             </span>
+
+            {(interview.status === 'SCHEDULED' || interview.status === 'RESCHEDULED') && (
+              <button
+                type="button"
+                onClick={handleCancelInterview}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold"
+              >
+                <span>Hủy lịch</span>
+              </button>
+            )}
 
             <button
               type="button"

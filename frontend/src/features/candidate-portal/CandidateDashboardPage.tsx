@@ -15,16 +15,18 @@ export const CandidateDashboardPage: React.FC = () => {
 
   useEffect(() => {
     let isMounted = true;
-    applicationApi.getMyApplications()
-      .then(res => {
+    applicationApi
+      .getMyApplications()
+      .then((res) => {
         if (isMounted) setApplications(res || []);
       })
-      .catch(err => {
+      .catch((err) => {
         console.warn('Could not load my applications:', err);
         if (isMounted) setApplications([]);
       });
 
-    interviewApi.getCandidateInterviews()
+    interviewApi
+      .getCandidateInterviews()
       .then((res: Interview[]) => {
         if (isMounted) setInterviews(res || []);
       })
@@ -33,7 +35,9 @@ export const CandidateDashboardPage: React.FC = () => {
         if (isMounted) setInterviews([]);
       });
 
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   if (trackingApp) {
@@ -41,6 +45,10 @@ export const CandidateDashboardPage: React.FC = () => {
       <ApplicationTrackingPage
         application={trackingApp}
         onBack={() => setTrackingApp(null)}
+        onApplicationUpdated={(updated) => {
+          setTrackingApp(updated);
+          setApplications((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
+        }}
       />
     );
   }
@@ -54,6 +62,7 @@ export const CandidateDashboardPage: React.FC = () => {
         if (tab === 'candidate-applications') navigate(ROUTES.CANDIDATE.APPLICATIONS);
         else if (tab === 'candidate-profile') navigate(ROUTES.CANDIDATE.PROFILE);
         else if (tab === 'candidate-interviews') navigate(ROUTES.CANDIDATE.INTERVIEWS);
+        else if (tab === 'candidate-saved-jobs') navigate(ROUTES.CANDIDATE.SAVED_JOBS);
         else if (tab === 'jobs') navigate(ROUTES.PUBLIC.JOBS);
       }}
     />

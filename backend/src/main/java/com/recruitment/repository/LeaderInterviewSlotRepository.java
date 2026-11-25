@@ -9,9 +9,12 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface LeaderInterviewSlotRepository extends JpaRepository<LeaderInterviewSlot, Long> {
+
+    Optional<LeaderInterviewSlot> findByInterviewId(Long interviewId);
 
     List<LeaderInterviewSlot> findByLeaderIdAndSlotDateBetweenOrderBySlotDateAscStartTimeAsc(
             Long leaderId, LocalDate startDate, LocalDate endDate);

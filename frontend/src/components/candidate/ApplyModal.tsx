@@ -1,20 +1,18 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { 
-  X, 
-  UploadCloud, 
-  FileText, 
-  CheckCircle, 
-  AlertCircle, 
-  DollarSign, 
-  Calendar, 
+import React, { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  X,
+  UploadCloud,
+  FileText,
+  CheckCircle,
+  AlertCircle,
   Send,
   LogIn,
-  UserPlus
+  UserPlus,
 } from 'lucide-react';
 import { Job, Application } from '../../types';
 import { useAuth } from '../../context/AuthContext';
-import { fileApi, applicationApi } from '../../api';
+import { fileApi, applicationApi, candidateApi } from '../../api';
 
 interface ApplyModalProps {
   job: Job;
@@ -29,28 +27,58 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
   isOpen,
   onClose,
   onSubmitSuccess,
-  existingApplications
+  existingApplications,
 }) => {
   const { currentUser, isBackendOnline } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [fullName, setFullName] = useState(currentUser?.fullName || '');
   const [email, setEmail] = useState(currentUser?.email || '');
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState(currentUser?.phone || '');
   const [expectedSalary, setExpectedSalary] = useState<string>('');
   const [availableDate, setAvailableDate] = useState<string>('');
   const [coverLetter, setCoverLetter] = useState<string>('');
   const [cvFile, setCvFile] = useState<File | null>(null);
   const [fileName, setFileName] = useState<string>('');
+  const [profileCvUrl, setProfileCvUrl] = useState<string>('');
+  const [useProfileCv, setUseProfileCv] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    setFullName(currentUser?.fullName || '');
+    setEmail(currentUser?.email || '');
+    setPhone(currentUser?.phone || '');
+    setErrorMsg(null);
+    setSuccess(false);
+
+    if (isBackendOnline && currentUser?.role === 'ROLE_CANDIDATE') {
+      candidateApi
+        .getMyProfile()
+        .then((profile) => {
+          if (!profile) return;
+          if (profile.fullName) setFullName(profile.fullName);
+          if (profile.email) setEmail(profile.email);
+          if (profile.phone) setPhone(profile.phone);
+          if (profile.currentCvUrl) {
+            setProfileCvUrl(profile.currentCvUrl);
+            const raw = profile.currentCvUrl.split('/').pop() || 'CV_MacDinh.pdf';
+            const cleaned = raw.includes('_') ? raw.split('_').slice(1).join('_') : raw;
+            setFileName(cleaned || raw);
+            setUseProfileCv(true);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [isOpen, currentUser?.id, currentUser?.role, isBackendOnline]);
+
   if (!isOpen) return null;
 
-  // Check if candidate already applied to this job!
   const hasAlreadyApplied = existingApplications.some(
-    app => app.job.id === job.id && app.candidate.email.toLowerCase() === email.toLowerCase()
+    (app) => app.job?.id === job.id && app.candidate?.email?.toLowerCase() === email.toLowerCase()
   );
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -62,6 +90,7 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
       }
       setCvFile(file);
       setFileName(file.name);
+      setUseProfileCv(false);
       setErrorMsg(null);
     }
   };
@@ -80,11 +109,12 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
     }
 
     if (hasAlreadyApplied) {
-      setErrorMsg('Bạn đã nộp hồ sơ vào vị trí này rồi. Vui lòng theo dõi tiến trình tại mục "Hồ sơ của tôi".');
+      setErrorMsg('Bạn đã nộp hồ sơ vào vị trí này rồi. Vui lòng theo dõi tiến trình tại mục "Hồ sơ đã nộp".');
       return;
     }
 
-    if (!fileName && !cvFile) {
+    const canUseExisting = useProfileCv && Boolean(profileCvUrl);
+    if (!cvFile && !canUseExisting) {
       setErrorMsg('Vui lòng tải lên file CV (PDF hoặc DOCX).');
       return;
     }
@@ -93,8 +123,8 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
     setErrorMsg(null);
 
     try {
-      let uploadedUrl = '';
-      let uploadedFilename = fileName || '';
+      let uploadedUrl = canUseExisting ? profileCvUrl : '';
+      let uploadedFilename = fileName || 'CV_UngVien.pdf';
 
       if (cvFile) {
         const uploadRes = await fileApi.uploadCv(cvFile);
@@ -108,10 +138,10 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
         email,
         phone,
         expectedSalary: expectedSalary ? Number(expectedSalary) : undefined,
-        availableDate,
+        availableDate: availableDate || undefined,
         resumeUrl: uploadedUrl,
         resumeFilename: uploadedFilename,
-        coverLetter,
+        coverLetter: coverLetter || undefined,
       });
 
       setIsSubmitting(false);
@@ -123,6 +153,8 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
       setErrorMsg(err.message || 'Không thể gửi hồ sơ. Vui lòng kiểm tra kết nối Backend và thử lại.');
     }
   };
+
+  const redirectTarget = encodeURIComponent(`${location.pathname}${location.search}`);
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
@@ -149,10 +181,22 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
             </div>
             <h4 className="text-xl font-bold text-slate-900">Ứng tuyển thành công!</h4>
             <p className="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-              Hệ thống đã ghi nhận hồ sơ và gửi email xác nhận. Bạn có thể theo dõi tiến độ xét duyệt trực tiếp tại mục <strong className="text-slate-800">Candidate Tracking Timeline</strong>.
+              Hệ thống đã ghi nhận hồ sơ và gửi thông báo xác nhận. Bạn có thể theo dõi tiến độ xét duyệt trực tiếp tại mục{' '}
+              <strong className="text-slate-800">Hồ sơ đã nộp</strong>.
             </p>
             <div className="pt-4 flex justify-center gap-3">
               <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  navigate('/candidate/applications');
+                }}
+                className="px-5 py-2.5 rounded-xl font-bold text-sm text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-colors"
+              >
+                Theo dõi hồ sơ ngay
+              </button>
+              <button
+                type="button"
                 onClick={onClose}
                 className="px-6 py-2.5 rounded-xl font-bold text-sm text-white bg-indigo-600 hover:bg-indigo-700 shadow-md shadow-indigo-200 transition-colors"
               >
@@ -173,7 +217,7 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
                     type="button"
                     onClick={() => {
                       onClose();
-                      navigate('/auth?mode=register');
+                      navigate(`/auth?mode=register&redirect=${redirectTarget}`);
                     }}
                     className="px-3 py-1.5 bg-white border border-indigo-300 text-indigo-700 rounded-xl font-bold hover:bg-indigo-50 shrink-0 flex items-center justify-center gap-1.5"
                   >
@@ -184,7 +228,7 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
                     type="button"
                     onClick={() => {
                       onClose();
-                      navigate('/auth?mode=login');
+                      navigate(`/auth?mode=login&redirect=${redirectTarget}`);
                     }}
                     className="px-3.5 py-1.5 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 shrink-0 flex items-center justify-center gap-1.5"
                   >
@@ -272,8 +316,29 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
             </div>
 
             {/* CV Upload Area */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">Tải lên file CV (PDF, DOCX - Tối đa 10MB) *</label>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-700">
+                  Hồ sơ CV (PDF, DOCX - Tối đa 10MB) *
+                </label>
+                {profileCvUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUseProfileCv(true);
+                      setCvFile(null);
+                      const raw = profileCvUrl.split('/').pop() || 'CV_MacDinh.pdf';
+                      const cleaned = raw.includes('_') ? raw.split('_').slice(1).join('_') : raw;
+                      setFileName(cleaned || raw);
+                    }}
+                    className="text-[11px] font-bold text-indigo-600 hover:underline flex items-center gap-1"
+                  >
+                    <FileText className="w-3 h-3" />
+                    <span>Dùng CV mặc định trong hồ sơ</span>
+                  </button>
+                )}
+              </div>
+
               <div className="border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-indigo-50/40 rounded-2xl p-4 text-center cursor-pointer transition-colors relative">
                 <input
                   type="file"
@@ -284,9 +349,15 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
                 <div className="flex flex-col items-center gap-1.5 pointer-events-none">
                   <UploadCloud className="w-8 h-8 text-indigo-600" />
                   <div className="text-xs font-semibold text-slate-800">
-                    {fileName ? `File đã chọn: ${fileName}` : 'Kéo thả file CV vào đây hoặc bấm để duyệt'}
+                    {fileName
+                      ? useProfileCv
+                        ? `Đang dùng CV mặc định: ${fileName} (bấm để thay file khác)`
+                        : `File đã chọn: ${fileName}`
+                      : 'Kéo thả file CV vào đây hoặc bấm để duyệt'}
                   </div>
-                  <div className="text-[11px] text-slate-400">Định dạng hỗ trợ: PDF, DOC, DOCX (Dung lượng ≤ 10MB)</div>
+                  <div className="text-[11px] text-slate-400">
+                    Định dạng hỗ trợ: PDF, DOC, DOCX (Dung lượng ≤ 10MB)
+                  </div>
                 </div>
               </div>
             </div>
@@ -318,7 +389,7 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
                 className="px-6 py-2.5 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 disabled:cursor-not-allowed rounded-xl shadow-md shadow-indigo-200 transition-all flex items-center gap-2"
               >
                 {isSubmitting ? (
-                  <span>Đang tải lên...</span>
+                  <span>Đang gửi hồ sơ...</span>
                 ) : (
                   <>
                     <Send className="w-3.5 h-3.5" />
@@ -333,4 +404,3 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
     </div>
   );
 };
-

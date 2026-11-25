@@ -17,6 +17,7 @@ public interface JobRepository extends JpaRepository<Job, Long> {
     Optional<Job> findBySlug(String slug);
 
     @Query("SELECT j FROM Job j WHERE j.status = com.recruitment.entity.enums.JobStatus.PUBLISHED " +
+           "AND (j.deadline IS NULL OR j.deadline >= CURRENT_DATE) " +
            "AND (:keyword IS NULL OR LOWER(j.title) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')) OR LOWER(j.description) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%'))) " +
            "AND (:departmentId IS NULL OR j.department.id = :departmentId) " +
            "AND (:location IS NULL OR LOWER(j.location) LIKE LOWER(CONCAT('%', CAST(:location AS string), '%'))) " +

@@ -15,11 +15,8 @@ export const InterviewsPage: React.FC = () => {
   const [interviewers, setInterviewers] = useState<User[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
-  useEffect(() => {
-    let isMounted = true;
-    setLoading(true);
-
-    Promise.all([
+  const loadAll = async () => {
+    const [invRes, appRes, userRes] = await Promise.all([
       interviewApi.getAdminInterviews().catch((err) => {
         console.warn('Could not load interviews:', err);
         return [];
@@ -32,41 +29,46 @@ export const InterviewsPage: React.FC = () => {
         console.warn('Could not load users for interviewers:', err);
         return [];
       }),
-    ])
-      .then(([invRes, appRes, userRes]) => {
-        if (!isMounted) return;
-        if (invRes && Array.isArray(invRes)) setInterviews(invRes);
-        if (appRes && appRes.content) setApplications(appRes.content);
-        if (userRes && Array.isArray(userRes)) {
-          setInterviewers(
-            userRes.filter((u) => {
-              const r = typeof (u as any).role === 'object' ? (u as any).role?.name : u.role;
-              return r === 'ROLE_LEADER' || r === 'ROLE_ADMIN' || r === 'ROLE_INTERVIEWER';
-            })
-          );
-        }
-      })
-      .finally(() => {
-        if (isMounted) setLoading(false);
-      });
+    ]);
 
-    return () => {
-      isMounted = false;
-    };
+    if (invRes && Array.isArray(invRes)) setInterviews(invRes);
+    if (appRes && appRes.content) setApplications(appRes.content);
+    if (userRes && Array.isArray(userRes)) {
+      setInterviewers(
+        userRes.filter((u) => {
+          const r = typeof (u as any).role === 'object' ? (u as any).role?.name : u.role;
+          return r === 'ROLE_LEADER' || r === 'ROLE_ADMIN' || r === 'ROLE_INTERVIEWER';
+        })
+      );
+    }
+  };
+
+  useEffect(() => {
+    setLoading(true);
+    loadAll().finally(() => setLoading(false));
   }, []);
 
   const handleAddInterview = async (req: ScheduleInterviewRequest) => {
     const created = await interviewApi.scheduleInterview(req);
     setInterviews((prev) => [created, ...prev]);
+    await loadAll();
+  };
+
+  const handleRescheduleInterview = async (interviewId: number, req: ScheduleInterviewRequest) => {
+    const updated = await interviewApi.rescheduleInterview(interviewId, req);
+    setInterviews((prev) => prev.map((inv) => (inv.id === interviewId ? updated : inv)));
+    await loadAll();
+  };
+
+  const handleCancelInterview = async (interviewId: number, reason?: string) => {
+    const updated = await interviewApi.cancelInterview(interviewId, reason);
+    setInterviews((prev) => prev.map((inv) => (inv.id === interviewId ? updated : inv)));
+    await loadAll();
   };
 
   const handleSaveEvaluation = async (interviewId: number, evaluation: InterviewEvaluation) => {
     await interviewApi.evaluateInterview(interviewId, evaluation);
-    setInterviews((prev) =>
-      prev.map((inv) =>
-        inv.id === interviewId ? { ...inv, status: 'COMPLETED', evaluation } : inv
-      )
-    );
+    await loadAll();
   };
 
   return (
@@ -84,6 +86,8 @@ export const InterviewsPage: React.FC = () => {
           initialSearch={initialSearch}
           initialScheduleAppId={scheduleAppIdParam ? Number(scheduleAppIdParam) : undefined}
           onAddInterview={handleAddInterview}
+          onRescheduleInterview={handleRescheduleInterview}
+          onCancelInterview={handleCancelInterview}
           onSaveEvaluation={handleSaveEvaluation}
         />
       )}
