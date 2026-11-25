@@ -12,6 +12,21 @@ export interface ApplyJobRequest {
   resumeUrl: string;
   resumeFilename?: string;
   coverLetter?: string;
+  source?: string;
+}
+
+export interface ManualApplicationRequest {
+  fullName: string;
+  email: string;
+  phone?: string;
+  jobId: number;
+  source?: string;
+  experienceYears?: string;
+  expectedSalary?: number;
+  availableDate?: string;
+  resumeUrl: string;
+  resumeFilename?: string;
+  coverLetter?: string;
 }
 
 export interface ChangeStatusRequest {
@@ -28,6 +43,9 @@ export interface Reviewer {
   email: string;
   phone?: string;
   avatarUrl?: string;
+  roleName?: string;
+  departmentName?: string;
+  positionName?: string;
 }
 
 export const applicationApi = {
@@ -50,13 +68,32 @@ export const applicationApi = {
     jobId?: number; 
     status?: ApplicationStatus; 
     leaderId?: number;
+    source?: string;
     keyword?: string; 
+    sortDir?: 'asc' | 'desc';
     page?: number; 
     size?: number 
   }): Promise<PageResult<Application>> => {
     return request<PageResult<Application>>('/admin/applications', {
       method: 'GET',
       params: params as Record<string, any>,
+    });
+  },
+
+  getAdminApplicationById: async (id: number): Promise<Application> => {
+    return request<Application>(`/admin/applications/${id}`);
+  },
+
+  createManualApplication: async (data: ManualApplicationRequest): Promise<Application> => {
+    return request<Application>('/admin/applications/manual', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+
+  deleteApplication: async (id: number): Promise<void> => {
+    return request<void>(`/admin/applications/${id}`, {
+      method: 'DELETE',
     });
   },
 

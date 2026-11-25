@@ -6,6 +6,7 @@ import com.recruitment.entity.Job;
 import com.recruitment.entity.User;
 import com.recruitment.entity.enums.JobStatus;
 import com.recruitment.exception.AppException;
+import com.recruitment.repository.ApplicationRepository;
 import com.recruitment.repository.DepartmentRepository;
 import com.recruitment.repository.JobRepository;
 import lombok.RequiredArgsConstructor;
@@ -14,8 +15,11 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.text.Normalizer;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -25,6 +29,7 @@ public class JobService {
 
     private final JobRepository jobRepository;
     private final DepartmentRepository departmentRepository;
+    private final ApplicationRepository applicationRepository;
 
     private static final Pattern NONLATIN = Pattern.compile("[^\\w-]");
     private static final Pattern WHITESPACE = Pattern.compile("[\\s]");
@@ -57,8 +62,8 @@ public class JobService {
                 .orElseThrow(() -> new AppException("Không tìm thấy tin tuyển dụng với ID: " + id, HttpStatus.NOT_FOUND));
     }
 
-    public PageResponse<Job> getAdminJobs(String keyword, JobStatus status, Integer departmentId, Pageable pageable) {
-        Page<Job> page = jobRepository.searchAdminJobs(keyword, status, departmentId, pageable);
+    public PageResponse<Job> getAdminJobs(String keyword, JobStatus status, Integer departmentId, Long createdById, Pageable pageable) {
+        Page<Job> page = jobRepository.searchAdminJobs(keyword, status, departmentId, createdById, pageable);
         return PageResponse.from(page);
     }
 
@@ -82,7 +87,13 @@ public class JobService {
             job.setStatus(JobStatus.DRAFT);
         }
 
-        return jobRepository.save(job);
+        Job saved = jobRepository.save(job);
+        if (!StringUtils.hasText(saved.getRequestCode())) {
+            String datePart = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+            saved.setRequestCode(String.format("RR-%s-%04d", datePart, saved.getId()));
+            saved = jobRepository.save(saved);
+        }
+        return saved;
     }
 
     @Transactional
@@ -117,6 +128,16 @@ public class JobService {
         Job job = getJobById(id);
         job.setStatus(newStatus);
         return jobRepository.save(job);
+    }
+
+    @Transactional
+    public void deleteJob(Long id) {
+        Job job = getJobById(id);
+        long appCount = applicationRepository.countByJobId(id);
+        if (appCount > 0) {
+            throw new AppException("Không thể xóa yêu cầu đã có " + appCount + " hồ sơ ứng viên. Hãy chuyển sang Đóng yêu cầu.", HttpStatus.BAD_REQUEST);
+        }
+        jobRepository.delete(job);
     }
 }
 

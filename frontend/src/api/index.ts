@@ -7,6 +7,7 @@ export * from './jobApi';
 export * from './applicationApi';
 export * from './candidateApi';
 export * from './interviewApi';
+export * from './leaderSlotApi';
 export * from './fileApi';
 export * from './reportApi';
 export * from './savedJobApi';

@@ -30,5 +30,6 @@ public class ScheduleInterviewRequest {
 
     private String locationOrLink;
     private String notes;
+    private Long slotId;
 }
 

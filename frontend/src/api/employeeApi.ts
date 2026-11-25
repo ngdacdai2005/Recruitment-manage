@@ -118,4 +118,11 @@ export const positionApi = {
   getPositionById: async (id: number): Promise<Position> => {
     return request<Position>(`/positions/${id}`);
   },
+
+  createPosition: async (params: { name: string; code: string; description?: string; departmentId?: number }): Promise<Position> => {
+    return request<Position>('/positions', {
+      method: 'POST',
+      params: params as Record<string, any>,
+    });
+  },
 };

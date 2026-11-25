@@ -51,6 +51,10 @@ public class Interview {
     @Column(length = 50)
     private String status = "SCHEDULED"; // SCHEDULED, COMPLETED, CANCELLED, RESCHEDULED
 
+    @JsonIgnoreProperties({"interview", "hibernateLazyInitializer", "handler"})
+    @OneToOne(mappedBy = "interview", fetch = FetchType.EAGER)
+    private InterviewEvaluation evaluation;
+
     @CreatedDate
     @Column(updatable = false)
     private LocalDateTime createdAt;

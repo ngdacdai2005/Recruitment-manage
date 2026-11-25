@@ -41,4 +41,6 @@ databaseChangeLog:
       file: db.changelog/changeset/20-migrate-to-4-roles.yaml
   - include:
       file: db.changelog/changeset/21-update-recruitment-pipeline.yaml
+  - include:
+      file: db.changelog/changeset/22-align-template-modules.yaml
 

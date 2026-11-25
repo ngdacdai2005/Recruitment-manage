@@ -12,6 +12,12 @@ import {
   ShieldAlert, 
   Settings,
   HelpCircle,
+  BarChart3,
+  Bell,
+  ShieldCheck,
+  BadgeCheck,
+  CalendarClock,
+  FileText,
   LucideProps
 } from 'lucide-react';
 
@@ -31,6 +37,12 @@ const iconMap: Record<string, React.FC<LucideProps>> = {
   Building2,
   ShieldAlert,
   Settings,
+  BarChart3,
+  Bell,
+  ShieldCheck,
+  BadgeCheck,
+  CalendarClock,
+  FileText,
 };
 
 export const ModuleIcon: React.FC<ModuleIconProps> = ({ name, ...props }) => {

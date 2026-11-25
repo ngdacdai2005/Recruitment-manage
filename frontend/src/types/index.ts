@@ -18,10 +18,11 @@ export interface Department {
   description: string;
 }
 
-export type JobStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'PUBLISHED' | 'CLOSED';
+export type JobStatus = 'DRAFT' | 'PENDING_APPROVAL' | 'PUBLISHED' | 'REJECTED' | 'CLOSED';
 
 export interface Job {
   id: number;
+  requestCode?: string;
   title: string;
   slug: string;
   department: Department;
@@ -38,6 +39,12 @@ export interface Job {
   benefits: string;
   deadline: string;
   status: JobStatus;
+  createdBy?: {
+    id: number;
+    fullName: string;
+    email?: string;
+    avatarUrl?: string;
+  };
   createdAt: string;
 }
 
@@ -105,6 +112,7 @@ export interface Application {
   };
   job: {
     id: number;
+    requestCode?: string;
     title: string;
     department: {
       name: string;
@@ -117,6 +125,13 @@ export interface Application {
   coverLetter?: string;
   expectedSalary?: number;
   availableDate?: string;
+  source?: string;
+  experienceYears?: string;
+  createdBy?: {
+    id: number;
+    fullName: string;
+    email?: string;
+  };
   currentStatus: ApplicationStatus;
   rejectionReason?: string;
   assignedLeader?: {
@@ -144,17 +159,19 @@ export interface ApplicationHistory {
 
 export interface Interview {
   id: number;
-  applicationId: number;
+  applicationId?: number;
   interviewerId?: number;
-  candidateName: string;
-  jobTitle: string;
-  interviewerName: string;
+  application?: Application;
+  interviewer?: User;
+  candidateName?: string;
+  jobTitle?: string;
+  interviewerName?: string;
   scheduledAt: string;
   durationMinutes: number;
   interviewType: 'ONLINE' | 'OFFLINE';
   locationOrLink: string;
   notes?: string;
-  status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED';
+  status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | 'RESCHEDULED';
   evaluation?: InterviewEvaluation;
 }
 
@@ -166,16 +183,82 @@ export interface InterviewEvaluation {
   teamworkScore: number;
   generalNotes: string;
   result: 'PASS' | 'FAIL' | 'PENDING';
+  submittedBy?: User;
+  createdAt?: string;
+}
+
+export interface LeaderInterviewSlot {
+  id: number;
+  leader?: User;
+  slotDate: string;
+  startTime: string;
+  endTime: string;
+  isBooked: boolean;
+  interviewId?: number;
+  note?: string;
+  createdAt?: string;
+}
+
+export interface LeaderSlotSummary {
+  slots: LeaderInterviewSlot[];
+  totalSlots: number;
+  upcomingSlots: number;
+  daysWithSlots: number;
+}
+
+export interface RecentJobItem {
+  id: number;
+  requestCode: string;
+  title: string;
+  jobLevel: string;
+  quantity: number;
+  hiredCount: number;
+  status: JobStatus;
+  createdAt: string;
 }
 
 export interface DashboardStats {
+  totalJobs?: number;
   totalPublishedJobs: number;
+  rejectedJobs?: number;
+  closedJobs?: number;
   totalCandidates: number;
   totalApplications: number;
+  inProgressApplications?: number;
   totalInterviews: number;
+  interviewsToday?: number;
   totalHired: number;
+  rejectedApplications?: number;
   statusBreakdown: Partial<Record<ApplicationStatus, number>> & Record<string, number>;
+  jobStatusBreakdown?: Record<string, number>;
+  sourceBreakdown?: Record<string, number>;
+  recentJobs?: RecentJobItem[];
   conversionRate: number;
+}
+
+export interface RecruitmentReport {
+  totalRequests: number;
+  hiredRate: number;
+  inProgressCandidates: number;
+  completionRate: number;
+  avgTimeToHireDays: number;
+  monthlyRequests: { month: string; count: number }[];
+  jobEffectiveness: {
+    jobId: number;
+    jobTitle: string;
+    totalCandidates: number;
+    passRate: number;
+    failRate: number;
+  }[];
+  monthlyDetails: {
+    monthLabel: string;
+    requests: number;
+    candidates: number;
+    cvPassed: number;
+    interviews: number;
+    hired: number;
+    rate: number;
+  }[];
 }
 
 

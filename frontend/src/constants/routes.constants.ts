@@ -10,6 +10,7 @@ export const ROUTES = {
     PROFILE: '/candidate/profile',
     APPLICATIONS: '/candidate/applications',
     INTERVIEWS: '/candidate/interviews',
+    NOTIFICATIONS: '/candidate/notifications',
     CV: '/candidate/cv',
   },
   ADMIN: {
@@ -17,9 +18,14 @@ export const ROUTES = {
     PIPELINE: '/admin/pipeline',
     JOBS: '/admin/jobs',
     CANDIDATES: '/admin/candidates',
+    CANDIDATE_DETAIL: '/admin/candidates/:id',
+    LEADER_SLOTS: '/admin/leader-slots',
     INTERVIEWS: '/admin/interviews',
+    REPORTS: '/admin/reports',
+    NOTIFICATIONS: '/admin/notifications',
     EMPLOYEES: '/admin/employees',
     DEPARTMENTS: '/admin/departments',
+    POSITIONS: '/admin/positions',
     USERS: '/admin/users',
   },
 } as const;

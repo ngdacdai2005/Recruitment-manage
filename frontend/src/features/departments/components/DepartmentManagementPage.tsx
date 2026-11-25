@@ -1,37 +1,65 @@
 import React, { useState, useEffect } from 'react';
 import { Department } from '@/types';
 import { departmentApi } from '@/api';
-import { Building2, Plus, Users, Search } from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
 import { Table, Column } from '@/components/ui/Table';
-import { Button } from '@/components/ui/Button';
 
 export const DepartmentManagementPage: React.FC = () => {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [keyword, setKeyword] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [description, setDescription] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
     setLoading(true);
-    departmentApi.getDepartments()
-      .then(res => {
+    departmentApi
+      .getDepartments()
+      .then((res) => {
         if (!isMounted) return;
         setDepartments(res || []);
       })
-      .catch(err => {
-        console.warn('Could not load departments:', err);
+      .catch(() => {
         if (isMounted) setDepartments([]);
       })
       .finally(() => {
         if (isMounted) setLoading(false);
       });
 
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  const filtered = departments.filter(d =>
-    d.name.toLowerCase().includes(keyword.toLowerCase()) ||
-    d.code.toLowerCase().includes(keyword.toLowerCase())
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const created = await departmentApi.createDepartment({
+        name: name.trim(),
+        code: code.trim().toUpperCase(),
+        description: description.trim(),
+      });
+      setDepartments((prev) => [created, ...prev]);
+      setModalOpen(false);
+      setName('');
+      setCode('');
+      setDescription('');
+    } catch (err: any) {
+      alert(err?.message || 'Không thể tạo phòng ban');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const filtered = departments.filter(
+    (d) =>
+      d.name.toLowerCase().includes(keyword.toLowerCase()) ||
+      d.code.toLowerCase().includes(keyword.toLowerCase())
   );
 
   const columns: Column<Department>[] = [
@@ -68,17 +96,26 @@ export const DepartmentManagementPage: React.FC = () => {
   ];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Quản Lý Phòng Ban & Khối Nghiệp Vụ</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900">Phòng ban</h1>
           <p className="text-xs text-slate-500 mt-1">
-            Cơ cấu tổ chức doanh nghiệp, đơn vị tuyển dụng và trung tâm chi phí (Cost Center).
+            Cơ cấu tổ chức doanh nghiệp và các đơn vị tuyển dụng
           </p>
         </div>
+
+        <button
+          type="button"
+          onClick={() => setModalOpen(true)}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs self-start sm:self-auto"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Thêm phòng ban</span>
+        </button>
       </div>
 
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex items-center">
         <Search className="w-4 h-4 text-slate-400 mr-2 shrink-0" />
         <input
           type="text"
@@ -89,12 +126,78 @@ export const DepartmentManagementPage: React.FC = () => {
         />
       </div>
 
-      <Table
-        columns={columns}
-        data={filtered}
-        rowKey={(d) => d.id}
-        emptyText="Không tìm thấy phòng ban nào."
-      />
+      {loading ? (
+        <div className="py-12 text-center text-xs text-slate-400">Đang tải phòng ban...</div>
+      ) : (
+        <Table
+          columns={columns}
+          data={filtered}
+          rowKey={(d) => d.id}
+          emptyText="Không tìm thấy phòng ban nào."
+        />
+      )}
+
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-extrabold text-base text-slate-900">Thêm phòng ban mới</h3>
+              <button onClick={() => setModalOpen(false)} className="text-slate-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleCreate} className="space-y-3 text-xs">
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700">Tên phòng ban *</label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Ví dụ: Phòng Công nghệ"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700">Mã phòng ban *</label>
+                <input
+                  type="text"
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="Ví dụ: TECH"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-semibold text-slate-700">Mô tả</label>
+                <textarea
+                  rows={2}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-xl"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-5 py-2 font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl"
+                >
+                  {submitting ? 'Đang lưu...' : 'Lưu phòng ban'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

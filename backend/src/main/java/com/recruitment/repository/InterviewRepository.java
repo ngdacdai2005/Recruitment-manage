@@ -15,7 +15,12 @@ public interface InterviewRepository extends JpaRepository<Interview, Long> {
     @Query("SELECT i FROM Interview i WHERE i.application.candidate.user.id = :userId ORDER BY i.scheduledAt DESC")
     List<Interview> findByCandidateUserId(@Param("userId") Long userId);
 
+    List<Interview> findByApplicationIdOrderByScheduledAtDesc(Long applicationId);
+
     List<Interview> findAllByOrderByScheduledAtDesc();
     long countByStatus(String status);
+
+    @Query("SELECT COUNT(i) FROM Interview i WHERE i.scheduledAt >= :start AND i.scheduledAt < :end")
+    long countScheduledBetween(@Param("start") java.time.LocalDateTime start, @Param("end") java.time.LocalDateTime end);
 }
 

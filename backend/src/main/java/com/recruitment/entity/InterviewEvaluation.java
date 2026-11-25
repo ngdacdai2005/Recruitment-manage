@@ -1,5 +1,6 @@
 package com.recruitment.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
@@ -10,6 +11,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "interview_evaluations")
 @EntityListeners(AuditingEntityListener.class)
+@JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 @Getter
 @Setter
 @NoArgsConstructor
@@ -21,6 +23,7 @@ public class InterviewEvaluation {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @JsonIgnoreProperties({"evaluation", "hibernateLazyInitializer", "handler"})
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "interview_id", unique = true, nullable = false)
     private Interview interview;
@@ -37,7 +40,8 @@ public class InterviewEvaluation {
     @Column(nullable = false, length = 30)
     private String result = "PENDING"; // PASS, FAIL, PENDING
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @JsonIgnoreProperties({"passwordHash", "refreshTokenHash", "resetPasswordToken", "resetPasswordExpiry", "tokenVersion", "hibernateLazyInitializer", "handler"})
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "submitted_by")
     private User submittedBy;
 

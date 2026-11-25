@@ -66,6 +66,18 @@ public class Application {
 
     private LocalDateTime leaderReviewedAt;
 
+    @Builder.Default
+    @Column(length = 100)
+    private String source = "Website công ty";
+
+    @Column(length = 100)
+    private String experienceYears;
+
+    @JsonIgnoreProperties({"passwordHash", "refreshTokenHash", "resetPasswordToken", "resetPasswordExpiry", "tokenVersion", "hibernateLazyInitializer", "handler"})
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "created_by")
+    private User createdBy;
+
     @CreatedDate
     @Column(updatable = false)
     private LocalDateTime createdAt;

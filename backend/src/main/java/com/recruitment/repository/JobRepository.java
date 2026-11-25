@@ -32,15 +32,20 @@ public interface JobRepository extends JpaRepository<Job, Long> {
     );
 
     @Query("SELECT j FROM Job j WHERE " +
-           "(:keyword IS NULL OR LOWER(j.title) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%'))) " +
+           "(:keyword IS NULL OR LOWER(j.title) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')) " +
+           "OR LOWER(COALESCE(j.requestCode, '')) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%'))) " +
            "AND (:status IS NULL OR j.status = :status) " +
-           "AND (:departmentId IS NULL OR j.department.id = :departmentId)")
+           "AND (:departmentId IS NULL OR j.department.id = :departmentId) " +
+           "AND (:createdById IS NULL OR j.createdBy.id = :createdById)")
     Page<Job> searchAdminJobs(
             @Param("keyword") String keyword,
             @Param("status") JobStatus status,
             @Param("departmentId") Integer departmentId,
+            @Param("createdById") Long createdById,
             Pageable pageable
     );
+
+    java.util.List<Job> findTop10ByOrderByCreatedAtDesc();
 
     long countByStatus(JobStatus status);
 }

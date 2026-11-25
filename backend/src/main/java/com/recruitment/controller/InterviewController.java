@@ -31,8 +31,12 @@ public class InterviewController {
     @PostMapping("/admin/interviews")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
     @Operation(summary = "Lên lịch phỏng vấn cho ứng viên")
-    public ResponseEntity<ApiResponse<Interview>> scheduleInterview(@Valid @RequestBody ScheduleInterviewRequest req) {
-        Interview saved = interviewService.scheduleInterview(req);
+    public ResponseEntity<ApiResponse<Interview>> scheduleInterview(
+            @Valid @RequestBody ScheduleInterviewRequest req,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        User currentUser = userDetails != null ? userRepository.findById(userDetails.getId()).orElse(null) : null;
+        Interview saved = interviewService.scheduleInterview(req, currentUser);
         return ResponseEntity.ok(ApiResponse.ok("Lên lịch phỏng vấn thành công", saved));
     }
 
@@ -40,9 +44,17 @@ public class InterviewController {
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD')")
     @Operation(summary = "Xem danh sách lịch phỏng vấn (Admin/HR/Interviewer)")
     public ResponseEntity<ApiResponse<List<Interview>>> getAdminInterviews(
-            @RequestParam(required = false) Long interviewerId
+            @RequestParam(required = false) Long interviewerId,
+            @RequestParam(required = false) String search
     ) {
-        return ResponseEntity.ok(ApiResponse.ok(interviewService.getAdminInterviews(interviewerId)));
+        return ResponseEntity.ok(ApiResponse.ok(interviewService.getAdminInterviews(interviewerId, search)));
+    }
+
+    @GetMapping("/admin/interviews/application/{applicationId}")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD')")
+    @Operation(summary = "Lấy lịch sử phỏng vấn theo hồ sơ ứng tuyển")
+    public ResponseEntity<ApiResponse<List<Interview>>> getInterviewsByApplication(@PathVariable Long applicationId) {
+        return ResponseEntity.ok(ApiResponse.ok(interviewService.getInterviewsByApplication(applicationId)));
     }
 
     @GetMapping("/candidate/interviews")

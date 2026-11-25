@@ -6,6 +6,7 @@ import { CandidateProfilePage as ProfilePage } from '../features/candidate-porta
 import { CandidateProfilePage as MyCVPage } from '../features/candidate-portal/CandidateProfilePage';
 import { MyApplicationsPage } from '../features/candidate-portal/MyApplicationsPage';
 import { CandidateInterviewsPage } from '../features/candidate-portal/CandidateInterviewsPage';
+import { NotificationsPage } from '../features/notifications/NotificationsPage';
 import { ProtectedRoute } from './guards/ProtectedRoute';
 import { RoleGuard } from './guards/RoleGuard';
 import { Interview } from '../types';
@@ -61,6 +62,10 @@ export const candidateRoutes: RouteObject[] = [
       {
         path: 'interviews',
         element: <CandidateInterviewsWrapper />,
+      },
+      {
+        path: 'notifications',
+        element: <NotificationsPage />,
       },
       {
         path: 'cv',

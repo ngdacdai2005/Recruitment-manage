@@ -1,0 +1,47 @@
+databaseChangeLog:
+  - changeSet:
+      id: 22-align-template-modules
+      author: recruitment-team
+      validCheckSum:
+        - "1:any"
+      changes:
+        - sql:
+            splitStatements: true
+            endDelimiter: ";"
+            sql: |
+              -- 1. Bổ sung mã yêu cầu tuyển dụng (request_code) & mở rộng trạng thái cho bảng jobs
+              ALTER TABLE jobs DROP CONSTRAINT IF EXISTS jobs_status_check;
+              ALTER TABLE jobs ADD COLUMN IF NOT EXISTS request_code VARCHAR(50);
+
+              UPDATE jobs
+              SET request_code = 'RR-' || TO_CHAR(COALESCE(created_at, CURRENT_TIMESTAMP), 'YYYYMMDD') || '-' || LPAD(id::text, 4, '0')
+              WHERE request_code IS NULL OR request_code = '';
+
+              CREATE UNIQUE INDEX IF NOT EXISTS idx_jobs_request_code ON jobs(request_code);
+
+              -- 2. Bổ sung nguồn ứng viên (source), kinh nghiệm & người tạo cho bảng applications
+              ALTER TABLE applications ADD COLUMN IF NOT EXISTS source VARCHAR(100) DEFAULT 'Website công ty';
+              ALTER TABLE applications ADD COLUMN IF NOT EXISTS experience_years VARCHAR(100);
+              ALTER TABLE applications ADD COLUMN IF NOT EXISTS created_by BIGINT REFERENCES users(id);
+
+              UPDATE applications SET source = 'Website công ty' WHERE source IS NULL AND id IN (1, 4, 8);
+              UPDATE applications SET source = 'LinkedIn' WHERE source IS NULL AND id IN (2, 5);
+              UPDATE applications SET source = 'TopCV' WHERE source IS NULL AND id IN (3, 7, 10);
+              UPDATE applications SET source = 'Giới thiệu nội bộ' WHERE source IS NULL AND id IN (6, 9);
+              UPDATE applications SET source = 'Website công ty' WHERE source IS NULL;
+
+              -- 3. Tạo bảng khung giờ phỏng vấn rảnh của Leader (leader_interview_slots)
+              CREATE TABLE IF NOT EXISTS leader_interview_slots (
+                  id BIGSERIAL PRIMARY KEY,
+                  leader_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                  slot_date DATE NOT NULL,
+                  start_time TIME NOT NULL,
+                  end_time TIME NOT NULL,
+                  is_booked BOOLEAN NOT NULL DEFAULT FALSE,
+                  interview_id BIGINT REFERENCES interviews(id) ON DELETE SET NULL,
+                  note TEXT,
+                  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+              );
+
+              CREATE INDEX IF NOT EXISTS idx_leader_slots_leader_date
+                  ON leader_interview_slots(leader_id, slot_date);

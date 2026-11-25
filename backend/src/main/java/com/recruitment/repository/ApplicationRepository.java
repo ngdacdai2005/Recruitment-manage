@@ -22,11 +22,16 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
            "(:jobId IS NULL OR a.job.id = :jobId) " +
            "AND (:status IS NULL OR a.currentStatus = :status) " +
            "AND (:leaderId IS NULL OR a.assignedLeader.id = :leaderId) " +
-           "AND (:keyword IS NULL OR LOWER(a.candidate.fullName) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')) OR LOWER(a.candidate.email) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')))")
+           "AND (:source IS NULL OR a.source = :source) " +
+           "AND (:keyword IS NULL OR LOWER(a.candidate.fullName) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')) " +
+           "OR LOWER(a.candidate.email) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')) " +
+           "OR LOWER(a.job.title) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')) " +
+           "OR LOWER(COALESCE(a.job.requestCode, '')) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')))")
     Page<Application> searchAdminApplications(
             @Param("jobId") Long jobId,
             @Param("status") ApplicationStatus status,
             @Param("leaderId") Long leaderId,
+            @Param("source") String source,
             @Param("keyword") String keyword,
             Pageable pageable
     );
@@ -34,5 +39,7 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     long countByCurrentStatus(ApplicationStatus status);
 
     long countByJobId(Long jobId);
+
+    long countByJobIdAndCurrentStatus(Long jobId, ApplicationStatus status);
 }
 

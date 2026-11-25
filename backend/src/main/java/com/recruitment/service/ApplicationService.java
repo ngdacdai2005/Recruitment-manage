@@ -2,11 +2,15 @@ package com.recruitment.service;
 
 import com.recruitment.dto.request.ApplyJobRequest;
 import com.recruitment.dto.request.ChangeStatusRequest;
+import com.recruitment.dto.request.ManualApplicationRequest;
 import com.recruitment.dto.response.PageResponse;
+import com.recruitment.dto.response.ReviewerResponse;
 import com.recruitment.entity.Application;
 import com.recruitment.entity.ApplicationHistory;
 import com.recruitment.entity.Candidate;
+import com.recruitment.entity.Employee;
 import com.recruitment.entity.Job;
+import com.recruitment.entity.Role;
 import com.recruitment.entity.User;
 import com.recruitment.entity.enums.ApplicationStatus;
 import com.recruitment.entity.enums.JobStatus;
@@ -14,12 +18,15 @@ import com.recruitment.exception.AppException;
 import com.recruitment.repository.ApplicationHistoryRepository;
 import com.recruitment.repository.ApplicationRepository;
 import com.recruitment.repository.CandidateRepository;
+import com.recruitment.repository.EmployeeRepository;
 import com.recruitment.repository.JobRepository;
+import com.recruitment.repository.RoleRepository;
 import com.recruitment.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -27,6 +34,7 @@ import org.springframework.util.StringUtils;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -37,6 +45,9 @@ public class ApplicationService {
     private final CandidateRepository candidateRepository;
     private final JobRepository jobRepository;
     private final EmployeeService employeeService;
+    private final EmployeeRepository employeeRepository;
+    private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
     private final UserRepository userRepository;
 
     @Transactional
@@ -67,6 +78,7 @@ public class ApplicationService {
                 .coverLetter(request.getCoverLetter())
                 .expectedSalary(request.getExpectedSalary())
                 .availableDate(request.getAvailableDate())
+                .source(StringUtils.hasText(request.getSource()) ? request.getSource() : "Website công ty")
                 .currentStatus(ApplicationStatus.APPLIED)
                 .build();
 
@@ -95,13 +107,103 @@ public class ApplicationService {
         return historyRepository.findByApplicationIdOrderByCreatedAtAsc(applicationId);
     }
 
-    public PageResponse<Application> getAdminApplications(Long jobId, ApplicationStatus status, Long leaderId, String keyword, Pageable pageable) {
-        Page<Application> page = applicationRepository.searchAdminApplications(jobId, status, leaderId, keyword, pageable);
+    public PageResponse<Application> getAdminApplications(Long jobId, ApplicationStatus status, Long leaderId, String source, String keyword, Pageable pageable) {
+        Page<Application> page = applicationRepository.searchAdminApplications(jobId, status, leaderId, source, keyword, pageable);
         return PageResponse.from(page);
     }
 
-    public List<User> getReviewers() {
-        return userRepository.findByRoleNameIn(List.of("ROLE_LEADER", "ROLE_ADMIN"));
+    public Application getApplicationById(Long id) {
+        return applicationRepository.findById(id)
+                .orElseThrow(() -> new AppException("Không tìm thấy hồ sơ ứng viên với ID: " + id, HttpStatus.NOT_FOUND));
+    }
+
+    @Transactional
+    public Application createManualApplication(ManualApplicationRequest req, User currentUser) {
+        Job job = jobRepository.findById(req.getJobId())
+                .orElseThrow(() -> new AppException("Yêu cầu tuyển dụng không tồn tại", HttpStatus.NOT_FOUND));
+
+        String email = req.getEmail().trim().toLowerCase();
+        Candidate candidate = candidateRepository.findByEmail(email).orElse(null);
+
+        if (candidate == null) {
+            User candidateUser = userRepository.findByEmail(email).orElse(null);
+            if (candidateUser == null) {
+                Role candidateRole = roleRepository.findByName("ROLE_CANDIDATE")
+                        .orElseThrow(() -> new AppException("Không tìm thấy quyền ROLE_CANDIDATE", HttpStatus.INTERNAL_SERVER_ERROR));
+                candidateUser = userRepository.save(User.builder()
+                        .email(email)
+                        .fullName(req.getFullName().trim())
+                        .phone(req.getPhone())
+                        .passwordHash(passwordEncoder.encode(UUID.randomUUID().toString()))
+                        .role(candidateRole)
+                        .isActive(true)
+                        .build());
+            }
+
+            candidate = candidateRepository.findByUserId(candidateUser.getId()).orElse(null);
+            if (candidate == null) {
+                candidate = candidateRepository.save(Candidate.builder()
+                        .user(candidateUser)
+                        .fullName(req.getFullName().trim())
+                        .email(email)
+                        .phone(req.getPhone())
+                        .currentCvUrl(req.getResumeUrl())
+                        .build());
+            }
+        }
+
+        if (applicationRepository.existsByCandidateIdAndJobId(candidate.getId(), job.getId())) {
+            throw new AppException("Ứng viên này đã có hồ sơ ứng tuyển vào vị trí " + job.getTitle(), HttpStatus.CONFLICT);
+        }
+
+        Application application = Application.builder()
+                .candidate(candidate)
+                .job(job)
+                .resumeUrl(req.getResumeUrl())
+                .resumeFilename(StringUtils.hasText(req.getResumeFilename()) ? req.getResumeFilename() : "CV_UngVien.pdf")
+                .coverLetter(req.getCoverLetter())
+                .expectedSalary(req.getExpectedSalary())
+                .availableDate(req.getAvailableDate())
+                .source(StringUtils.hasText(req.getSource()) ? req.getSource() : "Website công ty")
+                .experienceYears(req.getExperienceYears())
+                .createdBy(currentUser)
+                .currentStatus(ApplicationStatus.APPLIED)
+                .build();
+
+        Application saved = applicationRepository.save(application);
+
+        historyRepository.save(ApplicationHistory.builder()
+                .application(saved)
+                .fromStatus(null)
+                .toStatus(ApplicationStatus.APPLIED)
+                .note("HR thêm mới hồ sơ ứng viên thủ công" + (currentUser != null ? " (" + currentUser.getFullName() + ")" : ""))
+                .changedBy(currentUser)
+                .build());
+
+        return saved;
+    }
+
+    @Transactional
+    public void deleteApplication(Long id) {
+        Application app = getApplicationById(id);
+        applicationRepository.delete(app);
+    }
+
+    public List<ReviewerResponse> getReviewers() {
+        List<User> reviewers = userRepository.findByRoleNameIn(List.of("ROLE_LEADER", "ROLE_ADMIN"));
+        return reviewers.stream().map(u -> {
+            Employee emp = employeeRepository.findByUserId(u.getId()).orElse(null);
+            return ReviewerResponse.builder()
+                    .id(u.getId())
+                    .fullName(u.getFullName())
+                    .email(u.getEmail())
+                    .phone(u.getPhone())
+                    .avatarUrl(u.getAvatarUrl())
+                    .roleName(u.getRole() != null ? u.getRole().getName() : "ROLE_LEADER")
+                    .departmentName(emp != null && emp.getDepartment() != null ? emp.getDepartment().getName() : "Phòng Công Nghệ")
+                    .positionName(emp != null && emp.getPosition() != null ? emp.getPosition().getName() : "Team Leader")
+                    .build();
+        }).toList();
     }
 
     @Transactional

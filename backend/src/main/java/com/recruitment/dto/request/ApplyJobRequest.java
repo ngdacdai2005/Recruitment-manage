@@ -25,5 +25,6 @@ public class ApplyJobRequest {
     private String coverLetter;
     private BigDecimal expectedSalary;
     private LocalDate availableDate;
+    private String source;
 }
 

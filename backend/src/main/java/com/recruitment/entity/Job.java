@@ -32,6 +32,9 @@ public class Job {
     @JoinColumn(name = "department_id", nullable = false)
     private Department department;
 
+    @Column(unique = true, length = 50)
+    private String requestCode;
+
     @Column(nullable = false, length = 200)
     private String title;
 
@@ -75,8 +78,8 @@ public class Job {
     @Builder.Default
     private JobStatus status = JobStatus.DRAFT;
 
-    @JsonIgnore
-    @ManyToOne(fetch = FetchType.LAZY)
+    @JsonIgnoreProperties({"passwordHash", "refreshTokenHash", "resetPasswordToken", "resetPasswordExpiry", "tokenVersion", "hibernateLazyInitializer", "handler"})
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "created_by")
     private User createdBy;
 

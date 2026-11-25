@@ -2,8 +2,10 @@ package com.recruitment.controller;
 
 import com.recruitment.dto.request.ApplyJobRequest;
 import com.recruitment.dto.request.ChangeStatusRequest;
+import com.recruitment.dto.request.ManualApplicationRequest;
 import com.recruitment.dto.response.ApiResponse;
 import com.recruitment.dto.response.PageResponse;
+import com.recruitment.dto.response.ReviewerResponse;
 import com.recruitment.entity.Application;
 import com.recruitment.entity.ApplicationHistory;
 import com.recruitment.entity.User;
@@ -75,19 +77,49 @@ public class ApplicationController {
             @RequestParam(required = false) Long jobId,
             @RequestParam(required = false) ApplicationStatus status,
             @RequestParam(required = false) Long leaderId,
+            @RequestParam(required = false) String source,
             @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "desc") String sortDir,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "100") int size
     ) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
-        PageResponse<Application> result = applicationService.getAdminApplications(jobId, status, leaderId, keyword, pageable);
+        Sort sort = "asc".equalsIgnoreCase(sortDir) ? Sort.by("createdAt").ascending() : Sort.by("createdAt").descending();
+        Pageable pageable = PageRequest.of(page, size, sort);
+        PageResponse<Application> result = applicationService.getAdminApplications(jobId, status, leaderId, source, keyword, pageable);
         return ResponseEntity.ok(ApiResponse.ok(result));
+    }
+
+    @GetMapping("/admin/applications/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD', 'ROLE_TALENT_SOURCER')")
+    @Operation(summary = "Xem chi tiết hồ sơ ứng tuyển theo ID")
+    public ResponseEntity<ApiResponse<Application>> getAdminApplicationById(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.ok(applicationService.getApplicationById(id)));
+    }
+
+    @PostMapping("/admin/applications/manual")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
+    @Operation(summary = "HR thêm mới hồ sơ ứng viên thủ công")
+    public ResponseEntity<ApiResponse<Application>> createManualApplication(
+            @Valid @RequestBody ManualApplicationRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        User currentUser = userRepository.findById(userDetails.getId()).orElse(null);
+        Application created = applicationService.createManualApplication(request, currentUser);
+        return ResponseEntity.ok(ApiResponse.ok("Thêm mới ứng viên thành công", created));
+    }
+
+    @DeleteMapping("/admin/applications/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @Operation(summary = "Xóa hồ sơ ứng viên")
+    public ResponseEntity<ApiResponse<Void>> deleteApplication(@PathVariable Long id) {
+        applicationService.deleteApplication(id);
+        return ResponseEntity.ok(ApiResponse.ok("Đã xóa hồ sơ ứng viên", null));
     }
 
     @GetMapping("/admin/applications/reviewers")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
     @Operation(summary = "Lấy danh sách các Leader / Reviewer để HR chỉ định thẩm định CV")
-    public ResponseEntity<ApiResponse<List<User>>> getReviewers() {
+    public ResponseEntity<ApiResponse<List<ReviewerResponse>>> getReviewers() {
         return ResponseEntity.ok(ApiResponse.ok(applicationService.getReviewers()));
     }
 

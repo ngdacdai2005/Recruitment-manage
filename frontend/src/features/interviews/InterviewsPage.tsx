@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import './InterviewsPage.css';
 import { AdminInterviewsPage } from './components/AdminInterviewsPage';
 import { Interview, Application, InterviewEvaluation, User } from '@/types';
-import { interviewApi, applicationApi, userApi } from '@/api';
+import { interviewApi, applicationApi, userApi, ScheduleInterviewRequest } from '@/api';
 
 export const InterviewsPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const initialSearch = searchParams.get('search') || '';
+  const scheduleAppIdParam = searchParams.get('scheduleAppId');
+
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [applications, setApplications] = useState<Application[]>([]);
   const [interviewers, setInterviewers] = useState<User[]>([]);
@@ -15,61 +20,52 @@ export const InterviewsPage: React.FC = () => {
     setLoading(true);
 
     Promise.all([
-      interviewApi.getAdminInterviews().catch(err => {
+      interviewApi.getAdminInterviews().catch((err) => {
         console.warn('Could not load interviews:', err);
         return [];
       }),
-      applicationApi.getAdminApplications({ size: 100 }).catch(err => {
+      applicationApi.getAdminApplications({ size: 200 }).catch((err) => {
         console.warn('Could not load applications for interview scheduling:', err);
         return null;
       }),
-      userApi.getAllUsers().catch(err => {
+      userApi.getAllUsers().catch((err) => {
         console.warn('Could not load users for interviewers:', err);
         return [];
+      }),
+    ])
+      .then(([invRes, appRes, userRes]) => {
+        if (!isMounted) return;
+        if (invRes && Array.isArray(invRes)) setInterviews(invRes);
+        if (appRes && appRes.content) setApplications(appRes.content);
+        if (userRes && Array.isArray(userRes)) {
+          setInterviewers(
+            userRes.filter((u) => {
+              const r = typeof (u as any).role === 'object' ? (u as any).role?.name : u.role;
+              return r === 'ROLE_LEADER' || r === 'ROLE_ADMIN' || r === 'ROLE_INTERVIEWER';
+            })
+          );
+        }
       })
-    ]).then(([invRes, appRes, userRes]) => {
-      if (!isMounted) return;
-      if (invRes && Array.isArray(invRes)) setInterviews(invRes);
-      if (appRes && appRes.content) setApplications(appRes.content);
-      if (userRes && Array.isArray(userRes)) {
-        setInterviewers(userRes.filter(u => {
-          const r = typeof (u as any).role === 'object' ? (u as any).role?.name : u.role;
-          return r !== 'ROLE_CANDIDATE';
-        }));
-      }
-    }).finally(() => {
-      if (isMounted) setLoading(false);
-    });
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
 
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  const handleAddInterview = async (newInv: Interview) => {
-    try {
-      const created = await interviewApi.scheduleInterview({
-        applicationId: newInv.applicationId,
-        interviewerId: newInv.interviewerId || 4,
-        scheduledAt: newInv.scheduledAt,
-        durationMinutes: newInv.durationMinutes,
-        interviewType: newInv.interviewType,
-        locationOrLink: newInv.locationOrLink,
-        notes: newInv.notes,
-      });
-      setInterviews(prev => [created, ...prev]);
-    } catch (err) {
-      console.warn('Real API create interview failed, fallback to local:', err);
-      setInterviews(prev => [newInv, ...prev]);
-    }
+  const handleAddInterview = async (req: ScheduleInterviewRequest) => {
+    const created = await interviewApi.scheduleInterview(req);
+    setInterviews((prev) => [created, ...prev]);
   };
 
   const handleSaveEvaluation = async (interviewId: number, evaluation: InterviewEvaluation) => {
-    try {
-      await interviewApi.evaluateInterview(interviewId, evaluation);
-    } catch (err) {
-      console.warn('Real API submit evaluation failed:', err);
-    }
-    setInterviews(prev =>
-      prev.map(inv => (inv.id === interviewId ? { ...inv, status: 'COMPLETED', evaluation } : inv))
+    await interviewApi.evaluateInterview(interviewId, evaluation);
+    setInterviews((prev) =>
+      prev.map((inv) =>
+        inv.id === interviewId ? { ...inv, status: 'COMPLETED', evaluation } : inv
+      )
     );
   };
 
@@ -85,6 +81,8 @@ export const InterviewsPage: React.FC = () => {
           interviews={interviews}
           applications={applications}
           interviewers={interviewers}
+          initialSearch={initialSearch}
+          initialScheduleAppId={scheduleAppIdParam ? Number(scheduleAppIdParam) : undefined}
           onAddInterview={handleAddInterview}
           onSaveEvaluation={handleSaveEvaluation}
         />

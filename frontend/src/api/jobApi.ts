@@ -34,11 +34,15 @@ export const jobApi = {
     return request<Job>(`/jobs/${slug}`);
   },
 
-  getAdminJobs: async (params?: { keyword?: string; status?: JobStatus; departmentId?: number; page?: number; size?: number }): Promise<PageResult<Job>> => {
+  getAdminJobs: async (params?: { keyword?: string; status?: JobStatus; departmentId?: number; createdById?: number; page?: number; size?: number }): Promise<PageResult<Job>> => {
     return request<PageResult<Job>>('/jobs/admin/list', {
       method: 'GET',
       params: params as Record<string, any>,
     });
+  },
+
+  getAdminJobById: async (jobId: number): Promise<Job> => {
+    return request<Job>(`/jobs/admin/${jobId}`);
   },
 
   createJob: async (job: Partial<Job>, departmentId: number): Promise<Job> => {
@@ -49,10 +53,24 @@ export const jobApi = {
     });
   },
 
+  updateJob: async (jobId: number, job: Partial<Job>, departmentId?: number): Promise<Job> => {
+    return request<Job>(`/jobs/admin/${jobId}`, {
+      method: 'PUT',
+      params: departmentId ? { departmentId } : undefined,
+      body: JSON.stringify(job),
+    });
+  },
+
   updateJobStatus: async (jobId: number, status: JobStatus): Promise<Job> => {
     return request<Job>(`/jobs/admin/${jobId}/status`, {
       method: 'PATCH',
       params: { status },
+    });
+  },
+
+  deleteJob: async (jobId: number): Promise<void> => {
+    return request<void>(`/jobs/admin/${jobId}`, {
+      method: 'DELETE',
     });
   },
 };

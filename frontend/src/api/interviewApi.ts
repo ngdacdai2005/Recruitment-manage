@@ -9,6 +9,7 @@ export interface ScheduleInterviewRequest {
   interviewType: 'ONLINE' | 'OFFLINE';
   locationOrLink: string;
   notes?: string;
+  slotId?: number;
 }
 
 export interface EvaluationRequest {
@@ -28,11 +29,16 @@ export const interviewApi = {
     });
   },
 
-  getAdminInterviews: async (interviewerId?: number): Promise<Interview[]> => {
+  getAdminInterviews: async (params?: { interviewerId?: number; search?: string } | number): Promise<Interview[]> => {
+    const query = typeof params === 'number' ? { interviewerId: params } : params;
     return request<Interview[]>('/admin/interviews', {
       method: 'GET',
-      params: interviewerId ? { interviewerId } : undefined,
+      params: query as Record<string, any>,
     });
+  },
+
+  getInterviewsByApplication: async (applicationId: number): Promise<Interview[]> => {
+    return request<Interview[]>(`/admin/interviews/application/${applicationId}`);
   },
 
   getCandidateInterviews: async (): Promise<Interview[]> => {
