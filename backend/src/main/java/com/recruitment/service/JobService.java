@@ -3,6 +3,7 @@ package com.recruitment.service;
 import com.recruitment.dto.response.PageResponse;
 import com.recruitment.entity.Department;
 import com.recruitment.entity.Job;
+import com.recruitment.entity.Position;
 import com.recruitment.entity.User;
 import com.recruitment.entity.enums.ApplicationStatus;
 import com.recruitment.entity.enums.JobStatus;
@@ -11,6 +12,7 @@ import com.recruitment.realtime.RealtimePublisher;
 import com.recruitment.repository.ApplicationRepository;
 import com.recruitment.repository.DepartmentRepository;
 import com.recruitment.repository.JobRepository;
+import com.recruitment.repository.PositionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -34,6 +36,7 @@ public class JobService {
 
     private final JobRepository jobRepository;
     private final DepartmentRepository departmentRepository;
+    private final PositionRepository positionRepository;
     private final ApplicationRepository applicationRepository;
     private final RealtimePublisher realtimePublisher;
 
@@ -91,12 +94,20 @@ public class JobService {
     }
 
     @Transactional
-    public Job createJob(Job job, Integer departmentId, User currentUser) {
+    public Job createJob(Job job, Integer departmentId, Long positionId, User currentUser) {
         validateJobPayload(job);
         Department department = departmentRepository.findById(departmentId)
                 .orElseThrow(() -> new AppException("Phòng ban không tồn tại", HttpStatus.BAD_REQUEST));
 
         job.setDepartment(department);
+        Long targetPosId = positionId != null ? positionId : (job.getPosition() != null ? job.getPosition().getId() : null);
+        if (targetPosId != null) {
+            Position pos = positionRepository.findById(targetPosId)
+                    .orElseThrow(() -> new AppException("Chức vụ không tồn tại", HttpStatus.BAD_REQUEST));
+            job.setPosition(pos);
+        } else {
+            job.setPosition(null);
+        }
         job.setCreatedBy(currentUser);
 
         String baseSlug = toSlug(job.getTitle());
@@ -123,7 +134,7 @@ public class JobService {
     }
 
     @Transactional
-    public Job updateJob(Long id, Job updatedJob, Integer departmentId) {
+    public Job updateJob(Long id, Job updatedJob, Integer departmentId, Long positionId) {
         validateJobPayload(updatedJob);
         Job job = jobRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new AppException("Không tìm thấy tin tuyển dụng với ID: " + id, HttpStatus.NOT_FOUND));
@@ -137,6 +148,15 @@ public class JobService {
             Department department = departmentRepository.findById(departmentId)
                     .orElseThrow(() -> new AppException("Phòng ban không tồn tại", HttpStatus.BAD_REQUEST));
             job.setDepartment(department);
+        }
+
+        Long targetPosId = positionId != null ? positionId : (updatedJob.getPosition() != null ? updatedJob.getPosition().getId() : null);
+        if (targetPosId != null) {
+            Position pos = positionRepository.findById(targetPosId)
+                    .orElseThrow(() -> new AppException("Chức vụ không tồn tại", HttpStatus.BAD_REQUEST));
+            job.setPosition(pos);
+        } else {
+            job.setPosition(null);
         }
 
         job.setTitle(updatedJob.getTitle());

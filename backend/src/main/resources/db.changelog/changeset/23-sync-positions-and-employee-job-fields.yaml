@@ -1,0 +1,62 @@
+databaseChangeLog:
+  - changeSet:
+      id: 23-sync-positions-and-employee-job-fields
+      author: recruitment-team
+      validCheckSum:
+        - "1:any"
+      changes:
+        - sql:
+            splitStatements: true
+            endDelimiter: ";"
+            sql: |
+              -- 1. Bổ sung trường Cấp bậc (job_level) và Hồ sơ ứng tuyển nguồn (source_application_id) cho employees
+              ALTER TABLE employees ADD COLUMN IF NOT EXISTS job_level VARCHAR(50);
+              ALTER TABLE employees ADD COLUMN IF NOT EXISTS source_application_id BIGINT REFERENCES applications(id) ON DELETE SET NULL;
+
+              -- 2. Liên kết tùy chọn giữa Tin tuyển dụng (jobs) và Chức vụ (positions)
+              ALTER TABLE jobs ADD COLUMN IF NOT EXISTS position_id BIGINT REFERENCES positions(id) ON DELETE SET NULL;
+
+              -- 3. Chuẩn hóa department_id cho các chức vụ mẫu (1=IT, 2=MKT, 3=SALES, 4=HR, 5=FIN, 6=PRODUCT, 8=QA, 9=RND)
+              UPDATE positions SET department_id = 4 WHERE id IN (2, 3, 4);
+              UPDATE positions SET department_id = 1 WHERE id IN (5, 6, 7, 8);
+              UPDATE positions SET department_id = 2 WHERE id = 10;
+              UPDATE positions SET name = 'Kỹ Sư Phần Mềm Backend (Backend Engineer)' WHERE id = 8 AND code = 'DEV_SR';
+              UPDATE positions SET name = 'Chuyên Viên Tuyển Dụng (Recruiter)' WHERE id = 3 AND code = 'HR_REC_SR';
+
+              -- 4. Bổ sung danh mục Chức vụ chuẩn khớp với các phòng ban và tin tuyển dụng
+              INSERT INTO positions (name, code, description, department_id, is_active) VALUES
+              ('Kỹ Sư Frontend (Frontend Developer)', 'TECH_FE', 'Phát triển giao diện Web/App với React, TypeScript', 1, TRUE),
+              ('Kỹ Sư DevOps / Cloud (DevOps Engineer)', 'TECH_DEVOPS', 'Quản trị hạ tầng Cloud, CI/CD và Kubernetes', 1, TRUE),
+              ('Chuyên Viên Digital Marketing', 'MKT_DIGI', 'Triển khai chiến dịch Performance & Growth Marketing', 2, TRUE),
+              ('Chuyên Viên Kinh Doanh B2B (B2B Sales)', 'SALES_B2B', 'Tư vấn và phát triển khách hàng doanh nghiệp', 3, TRUE),
+              ('Product Owner / Business Analyst', 'PROD_PO_BA', 'Phân tích nghiệp vụ và quản lý lộ trình sản phẩm', 6, TRUE),
+              ('UI/UX Product Designer', 'PROD_DESIGN', 'Thiết kế trải nghiệm người dùng và Design System', 6, TRUE),
+              ('Kỹ Sư Kiểm Thử (QA / QC Engineer)', 'QA_ENG', 'Kiểm thử tự động hóa và đảm bảo chất lượng phần mềm', 8, TRUE),
+              ('Kỹ Sư AI / Machine Learning', 'RND_AI', 'Nghiên cứu và triển khai mô hình AI/ML và NLP', 9, TRUE)
+              ON CONFLICT (code) DO NOTHING;
+
+              SELECT setval('positions_id_seq', (SELECT COALESCE(MAX(id), 1) FROM positions));
+
+              -- 5. Đồng bộ phòng ban & bổ sung cấp bậc cho 10 nhân viên mẫu
+              UPDATE employees SET department_id = 1, job_level = 'Manager' WHERE id = 1 AND job_level IS NULL;
+              UPDATE employees SET department_id = 4, job_level = 'Manager' WHERE id = 2;
+              UPDATE employees SET department_id = 4, job_level = 'Senior' WHERE id = 3;
+              UPDATE employees SET department_id = 1, job_level = 'Leader' WHERE id = 4;
+              UPDATE employees SET department_id = 4, job_level = 'Middle' WHERE id = 5;
+              UPDATE employees SET department_id = 1, job_level = 'Leader' WHERE id = 6;
+              UPDATE employees SET department_id = 1, job_level = 'Manager' WHERE id = 7;
+              UPDATE employees SET department_id = 1, job_level = 'Senior' WHERE id = 8;
+              UPDATE employees SET department_id = 5, job_level = 'Manager' WHERE id = 9;
+              UPDATE employees SET department_id = 2, job_level = 'Manager' WHERE id = 10;
+
+              -- 6. Gắn chức vụ chuẩn (position_id) cho các tin tuyển dụng mẫu nếu chưa có
+              UPDATE jobs SET position_id = (SELECT id FROM positions WHERE code = 'DEV_SR' LIMIT 1) WHERE id = 1 AND position_id IS NULL;
+              UPDATE jobs SET position_id = (SELECT id FROM positions WHERE code = 'TECH_FE' LIMIT 1) WHERE id = 2 AND position_id IS NULL;
+              UPDATE jobs SET position_id = (SELECT id FROM positions WHERE code = 'MKT_DIGI' LIMIT 1) WHERE id = 3 AND position_id IS NULL;
+              UPDATE jobs SET position_id = (SELECT id FROM positions WHERE code = 'TECH_DEVOPS' LIMIT 1) WHERE id = 4 AND position_id IS NULL;
+              UPDATE jobs SET position_id = (SELECT id FROM positions WHERE code = 'PROD_PO_BA' LIMIT 1) WHERE id = 5 AND position_id IS NULL;
+              UPDATE jobs SET position_id = (SELECT id FROM positions WHERE code = 'QA_ENG' LIMIT 1) WHERE id = 6 AND position_id IS NULL;
+              UPDATE jobs SET position_id = (SELECT id FROM positions WHERE code = 'RND_AI' LIMIT 1) WHERE id = 7 AND position_id IS NULL;
+              UPDATE jobs SET position_id = (SELECT id FROM positions WHERE code = 'HR_REC_SR' LIMIT 1) WHERE id = 8 AND position_id IS NULL;
+              UPDATE jobs SET position_id = (SELECT id FROM positions WHERE code = 'SALES_B2B' LIMIT 1) WHERE id = 9 AND position_id IS NULL;
+              UPDATE jobs SET position_id = (SELECT id FROM positions WHERE code = 'PROD_DESIGN' LIMIT 1) WHERE id = 10 AND position_id IS NULL;

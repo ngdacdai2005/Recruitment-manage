@@ -10,10 +10,10 @@ import {
   Eye,
   Edit3,
 } from 'lucide-react';
-import { Job, JobStatus, Department } from '@/types';
+import { Job, JobStatus, Department, Position } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useRealtimeEvent } from '@/context/RealtimeContext';
-import { jobApi, departmentApi } from '@/api';
+import { jobApi, departmentApi, positionApi } from '@/api';
 
 const formatDate = (val?: string) => {
   if (!val) return '-';
@@ -29,6 +29,7 @@ export const AdminJobsPage: React.FC = () => {
   const canDeleteJob = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER'].includes(currentRole || '');
   const [jobs, setJobs] = useState<Job[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [positions, setPositions] = useState<Position[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [keyword, setKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
@@ -46,8 +47,12 @@ export const AdminJobsPage: React.FC = () => {
         console.warn('Could not fetch departments:', err);
         return null;
       }),
+      positionApi.getAllPositions().catch((err) => {
+        console.warn('Could not fetch positions:', err);
+        return null;
+      }),
     ])
-      .then(([jobsRes, deptsRes]) => {
+      .then(([jobsRes, deptsRes, posRes]) => {
         if (jobsRes && jobsRes.content) {
           setJobs(jobsRes.content);
         } else if (showSpinner) {
@@ -60,6 +65,11 @@ export const AdminJobsPage: React.FC = () => {
           }
         } else if (showSpinner) {
           setDepartments([]);
+        }
+        if (posRes && Array.isArray(posRes)) {
+          setPositions(posRes);
+        } else if (showSpinner) {
+          setPositions([]);
         }
       })
       .finally(() => {
@@ -83,6 +93,7 @@ export const AdminJobsPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newDeptId, setNewDeptId] = useState<number>(1);
+  const [newPositionId, setNewPositionId] = useState<number | ''>('');
   const [newLevel, setNewLevel] = useState('Senior');
   const [newType, setNewType] = useState('Full-time');
   const [newLocation, setNewLocation] = useState('Hà Nội (Hybrid)');
@@ -129,7 +140,9 @@ export const AdminJobsPage: React.FC = () => {
     setEditingJob(null);
     setModalError(null);
     setNewTitle('');
-    setNewDeptId(departments[0]?.id || 1);
+    const defaultDept = departments[0]?.id || 1;
+    setNewDeptId(defaultDept);
+    setNewPositionId('');
     setNewLevel('Senior');
     setNewType('Full-time');
     setNewLocation('Hà Nội (Hybrid)');
@@ -148,6 +161,7 @@ export const AdminJobsPage: React.FC = () => {
     setModalError(null);
     setNewTitle(job.title);
     setNewDeptId(job.department?.id || departments[0]?.id || 1);
+    setNewPositionId(job.position?.id || '');
     setNewLevel(job.jobLevel || 'Senior');
     setNewType(job.employmentType || 'Full-time');
     setNewLocation(job.location || '');
@@ -193,11 +207,12 @@ export const AdminJobsPage: React.FC = () => {
     };
 
     try {
+      const posIdParam = typeof newPositionId === 'number' ? newPositionId : undefined;
       if (editingJob) {
-        const updated = await jobApi.updateJob(editingJob.id, jobData, newDeptId);
+        const updated = await jobApi.updateJob(editingJob.id, jobData, newDeptId, posIdParam);
         setJobs((prev) => prev.map((j) => (j.id === editingJob.id ? updated : j)));
       } else {
-        const created = await jobApi.createJob(jobData, newDeptId);
+        const created = await jobApi.createJob(jobData, newDeptId, posIdParam);
         setJobs((prev) => [created, ...prev]);
       }
       setIsModalOpen(false);
@@ -558,12 +573,15 @@ export const AdminJobsPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <label className="text-xs font-semibold text-slate-700">Phòng ban *</label>
                     <select
                       value={newDeptId}
-                      onChange={(e) => setNewDeptId(Number(e.target.value))}
+                      onChange={(e) => {
+                        setNewDeptId(Number(e.target.value));
+                        setNewPositionId('');
+                      }}
                       className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
                     >
                       {departments.map((d) => (
@@ -571,6 +589,31 @@ export const AdminJobsPage: React.FC = () => {
                           {d.name}
                         </option>
                       ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-slate-700">Chức vụ chuẩn (tùy chọn)</label>
+                    <select
+                      value={newPositionId}
+                      onChange={(e) => {
+                        const val = e.target.value ? Number(e.target.value) : '';
+                        setNewPositionId(val);
+                        if (val && !newTitle.trim()) {
+                          const matchedPos = positions.find((p) => p.id === val);
+                          if (matchedPos) setNewTitle(matchedPos.name);
+                        }
+                      }}
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none"
+                    >
+                      <option value="">-- Tự động đối chiếu theo tiêu đề --</option>
+                      {positions
+                        .filter((p) => p.isActive !== false && (!p.departmentId || p.departmentId === newDeptId))
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name}
+                          </option>
+                        ))}
                     </select>
                   </div>
 

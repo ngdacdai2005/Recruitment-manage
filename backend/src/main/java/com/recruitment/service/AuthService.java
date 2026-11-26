@@ -314,6 +314,8 @@ public class AuthService {
             empData.put("department", emp.getDepartment() != null ? emp.getDepartment().getName() : "");
             empData.put("departmentCode", emp.getDepartment() != null ? emp.getDepartment().getCode() : "");
             empData.put("position", emp.getPosition() != null ? emp.getPosition().getName() : "");
+            empData.put("jobLevel", emp.getJobLevel() != null ? emp.getJobLevel() : "");
+            empData.put("sourceApplicationId", emp.getSourceApplicationId());
             empData.put("contractType", emp.getContractType() != null ? emp.getContractType().name() : "");
             empData.put("joinDate", emp.getJoinDate() != null ? emp.getJoinDate().toString() : "");
             empData.put("bankAccount", emp.getBankAccount());

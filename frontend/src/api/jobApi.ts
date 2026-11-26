@@ -45,18 +45,21 @@ export const jobApi = {
     return request<Job>(`/jobs/admin/${jobId}`);
   },
 
-  createJob: async (job: Partial<Job>, departmentId: number): Promise<Job> => {
+  createJob: async (job: Partial<Job>, departmentId: number, positionId?: number): Promise<Job> => {
     return request<Job>('/jobs/admin', {
       method: 'POST',
-      params: { departmentId },
+      params: { departmentId, ...(positionId ? { positionId } : {}) },
       body: JSON.stringify(job),
     });
   },
 
-  updateJob: async (jobId: number, job: Partial<Job>, departmentId?: number): Promise<Job> => {
+  updateJob: async (jobId: number, job: Partial<Job>, departmentId?: number, positionId?: number): Promise<Job> => {
+    const params: Record<string, any> = {};
+    if (departmentId) params.departmentId = departmentId;
+    if (positionId) params.positionId = positionId;
     return request<Job>(`/jobs/admin/${jobId}`, {
       method: 'PUT',
-      params: departmentId ? { departmentId } : undefined,
+      params: Object.keys(params).length > 0 ? params : undefined,
       body: JSON.stringify(job),
     });
   },

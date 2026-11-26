@@ -380,6 +380,10 @@ export const UserProfilePage: React.FC = () => {
                     <span className="font-bold text-indigo-700">{employeeInfo.position || '-'}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-200/60">
+                    <span className="text-slate-500">Cấp bậc:</span>
+                    <span className="font-bold text-slate-800">{employeeInfo.jobLevel || '-'}</span>
+                  </div>
+                  <div className="flex justify-between py-1 border-b border-slate-200/60">
                     <span className="text-slate-500">Loại hợp đồng:</span>
                     <span className="font-semibold text-slate-800">{employeeInfo.contractType === 'OFFICIAL' ? 'Hợp đồng không xác định thời hạn' : employeeInfo.contractType || '-'}</span>
                   </div>

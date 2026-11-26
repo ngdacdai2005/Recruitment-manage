@@ -52,6 +52,8 @@ public class EmployeeMapper {
                 .departmentName(deptName)
                 .positionId(posId)
                 .positionName(posName)
+                .jobLevel(entity.getJobLevel())
+                .sourceApplicationId(entity.getSourceApplicationId())
                 .roleName(roleName)
                 .status(entity.getStatus())
                 .isDelete(entity.getIsDelete())

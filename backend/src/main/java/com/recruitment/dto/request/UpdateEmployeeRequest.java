@@ -49,5 +49,6 @@ public class UpdateEmployeeRequest {
 
     private Integer departmentId;
     private Long positionId;
+    private String jobLevel;
     private Integer status; // 1: ACTIVE, 0: INACTIVE
 }

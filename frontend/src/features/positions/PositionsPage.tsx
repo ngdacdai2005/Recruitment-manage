@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Search, X } from 'lucide-react';
+import { Edit3, Plus, Power, Search, X } from 'lucide-react';
 import { Department, Position } from '@/types';
 import { departmentApi, positionApi } from '@/api';
 import { Table, Column } from '@/components/ui/Table';
@@ -8,7 +8,7 @@ import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 export const PositionsPage: React.FC = () => {
   const { currentRole } = useAuth();
-  const canCreatePosition = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER'].includes(currentRole || '');
+  const canManagePosition = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER'].includes(currentRole || '');
   const [positions, setPositions] = useState<Position[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
@@ -16,9 +16,10 @@ export const PositionsPage: React.FC = () => {
   const [deptFilter, setDeptFilter] = useState<string>('ALL');
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingPosition, setEditingPosition] = useState<Position | null>(null);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
-  const [departmentId, setDepartmentId] = useState<number>(1);
+  const [departmentId, setDepartmentId] = useState<number>(0);
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -49,25 +50,59 @@ export const PositionsPage: React.FC = () => {
     () => loadPositions(false)
   );
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setEditingPosition(null);
+    setName('');
+    setCode('');
+    setDepartmentId(departments[0]?.id || 0);
+    setDescription('');
+    setModalOpen(true);
+  };
+
+  const openEditModal = (pos: Position) => {
+    setEditingPosition(pos);
+    setName(pos.name);
+    setCode(pos.code);
+    setDepartmentId(pos.departmentId || 0);
+    setDescription(pos.description || '');
+    setModalOpen(true);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      const created = await positionApi.createPosition({
+      const payload = {
         name: name.trim(),
         code: code.trim().toUpperCase(),
         description: description.trim() || undefined,
-        departmentId,
-      });
-      setPositions((prev) => [created, ...prev]);
+        departmentId: departmentId || undefined,
+      };
+      if (editingPosition) {
+        const updated = await positionApi.updatePosition(editingPosition.id, payload);
+        setPositions((prev) => prev.map((p) => (p.id === editingPosition.id ? updated : p)));
+      } else {
+        const created = await positionApi.createPosition(payload);
+        setPositions((prev) => [created, ...prev]);
+      }
       setModalOpen(false);
+      setEditingPosition(null);
       setName('');
       setCode('');
       setDescription('');
     } catch (err: any) {
-      alert(err?.message || 'Không thể tạo chức vụ');
+      alert(err?.message || 'Không thể lưu chức vụ');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleToggleActive = async (pos: Position) => {
+    try {
+      const updated = await positionApi.togglePositionActive(pos.id);
+      setPositions((prev) => prev.map((p) => (p.id === pos.id ? updated : p)));
+    } catch (err: any) {
+      alert(err?.message || 'Không thể đổi trạng thái chức vụ');
     }
   };
 
@@ -107,7 +142,7 @@ export const PositionsPage: React.FC = () => {
     {
       key: 'departmentName',
       header: 'Phòng ban',
-      render: (p) => <span className="font-medium text-slate-700">{p.departmentName || '-'}</span>,
+      render: (p) => <span className="font-medium text-slate-700">{p.departmentName || 'Dùng chung'}</span>,
     },
     {
       key: 'isActive',
@@ -125,6 +160,39 @@ export const PositionsPage: React.FC = () => {
         </span>
       ),
     },
+    ...(canManagePosition
+      ? [
+          {
+            key: 'id' as keyof Position,
+            header: 'Thao tác',
+            align: 'right' as const,
+            render: (p: Position) => (
+              <div className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => openEditModal(p)}
+                  title="Chỉnh sửa chức vụ"
+                  className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleToggleActive(p)}
+                  title={p.isActive !== false ? 'Tạm ngưng chức vụ' : 'Kích hoạt lại'}
+                  className={`p-1.5 rounded-lg transition-colors ${
+                    p.isActive !== false
+                      ? 'text-slate-400 hover:text-amber-600 hover:bg-amber-50'
+                      : 'text-emerald-600 hover:bg-emerald-50'
+                  }`}
+                >
+                  <Power className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -137,10 +205,10 @@ export const PositionsPage: React.FC = () => {
           </p>
         </div>
 
-        {canCreatePosition && (
+        {canManagePosition && (
           <button
             type="button"
-            onClick={() => setModalOpen(true)}
+            onClick={openCreateModal}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs self-start sm:self-auto"
           >
             <Plus className="w-4 h-4" />
@@ -189,12 +257,14 @@ export const PositionsPage: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-extrabold text-base text-slate-900">Thêm chức vụ mới</h3>
+              <h3 className="font-extrabold text-base text-slate-900">
+                {editingPosition ? `Chỉnh sửa chức vụ (${editingPosition.code})` : 'Thêm chức vụ mới'}
+              </h3>
               <button onClick={() => setModalOpen(false)} className="text-slate-400">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleCreate} className="space-y-3 text-xs">
+            <form onSubmit={handleSave} className="space-y-3 text-xs">
               <div className="space-y-1">
                 <label className="font-semibold text-slate-700">Tên chức vụ *</label>
                 <input
@@ -224,6 +294,7 @@ export const PositionsPage: React.FC = () => {
                   onChange={(e) => setDepartmentId(Number(e.target.value))}
                   className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none"
                 >
+                  <option value={0}>Dùng chung (tất cả phòng ban)</option>
                   {departments.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.name}

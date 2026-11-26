@@ -188,6 +188,10 @@ export const EmployeeDetailPage: React.FC = () => {
             <span className="font-bold text-slate-900">{employee.positionName || '-'}</span>
           </div>
           <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <span className="text-slate-400 block">Cấp bậc</span>
+            <span className="font-bold text-indigo-600">{employee.jobLevel || 'Chưa cập nhật'}</span>
+          </div>
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
             <span className="text-slate-400 block">Loại hợp đồng</span>
             <span className="font-bold text-indigo-600">{employee.contractType}</span>
           </div>
@@ -195,6 +199,17 @@ export const EmployeeDetailPage: React.FC = () => {
             <span className="text-slate-400 block">Ngày vào làm</span>
             <span className="font-bold text-slate-900">{employee.joinDate}</span>
           </div>
+          {employee.sourceApplicationId && (
+            <div className="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100">
+              <span className="text-slate-500 block">Nguồn tuyển dụng</span>
+              <Link
+                to={`/admin/candidates/${employee.sourceApplicationId}`}
+                className="font-bold text-indigo-600 hover:underline inline-block mt-0.5"
+              >
+                Xem hồ sơ trúng tuyển →
+              </Link>
+            </div>
+          )}
           <div className="sm:col-span-2 p-3.5 rounded-xl bg-slate-50 border border-slate-100">
             <span className="text-slate-400 block">Thời hạn hợp đồng</span>
             <span className="font-bold text-slate-900">

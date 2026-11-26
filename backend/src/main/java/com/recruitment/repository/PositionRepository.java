@@ -11,6 +11,10 @@ import java.util.Optional;
 public interface PositionRepository extends JpaRepository<Position, Long> {
     Optional<Position> findByCode(String code);
     boolean existsByCode(String code);
+    boolean existsByCodeAndIdNot(String code, Long id);
+    Optional<Position> findByNameIgnoreCase(String name);
+    Optional<Position> findFirstByDepartmentIdAndNameIgnoreCase(Integer departmentId, String name);
     List<Position> findByDepartmentId(Integer departmentId);
+    List<Position> findByDepartmentIdAndIsActiveTrue(Integer departmentId);
     List<Position> findByIsActiveTrue();
 }

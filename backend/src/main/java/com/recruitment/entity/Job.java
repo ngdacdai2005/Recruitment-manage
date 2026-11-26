@@ -32,6 +32,10 @@ public class Job {
     @JoinColumn(name = "department_id", nullable = false)
     private Department department;
 
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "position_id")
+    private Position position;
+
     @Column(unique = true, length = 50)
     private String requestCode;
 

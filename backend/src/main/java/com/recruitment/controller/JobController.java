@@ -82,10 +82,11 @@ public class JobController {
     public ResponseEntity<ApiResponse<Job>> createJob(
             @RequestBody Job job,
             @RequestParam Integer departmentId,
+            @RequestParam(required = false) Long positionId,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
         User user = userRepository.findById(userDetails.getId()).orElse(null);
-        Job created = jobService.createJob(job, departmentId, user);
+        Job created = jobService.createJob(job, departmentId, positionId, user);
         return ResponseEntity.ok(ApiResponse.ok("Tạo tin tuyển dụng thành công", created));
     }
 
@@ -95,9 +96,10 @@ public class JobController {
     public ResponseEntity<ApiResponse<Job>> updateJob(
             @PathVariable Long id,
             @RequestBody Job job,
-            @RequestParam(required = false) Integer departmentId
+            @RequestParam(required = false) Integer departmentId,
+            @RequestParam(required = false) Long positionId
     ) {
-        Job updated = jobService.updateJob(id, job, departmentId);
+        Job updated = jobService.updateJob(id, job, departmentId, positionId);
         return ResponseEntity.ok(ApiResponse.ok("Cập nhật yêu cầu tuyển dụng thành công", updated));
     }
 

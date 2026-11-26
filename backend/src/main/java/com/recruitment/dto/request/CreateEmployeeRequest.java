@@ -62,5 +62,6 @@ public class CreateEmployeeRequest {
 
     private Integer departmentId;
     private Long positionId;
+    private String jobLevel;
     private String roleName;
 }

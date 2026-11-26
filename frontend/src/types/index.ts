@@ -26,6 +26,7 @@ export interface Job {
   title: string;
   slug: string;
   department: Department;
+  position?: Position;
   jobLevel: string; // Intern, Fresher, Junior, Middle, Senior, Lead
   employmentType: string; // Full-time, Part-time, Remote, Hybrid
   location: string;
@@ -306,6 +307,8 @@ export interface Employee {
   departmentName?: string;
   positionId?: number;
   positionName?: string;
+  jobLevel?: string;
+  sourceApplicationId?: number;
   roleName?: string;
   status: number;
   isDelete: boolean;

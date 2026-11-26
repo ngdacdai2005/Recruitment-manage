@@ -103,6 +103,12 @@ public class Employee {
     @JoinColumn(name = "position_id")
     private Position position;
 
+    @Column(name = "job_level", length = 50)
+    private String jobLevel; // Intern, Fresher, Junior, Middle, Senior, Leader, Manager
+
+    @Column(name = "source_application_id")
+    private Long sourceApplicationId;
+
     @Builder.Default
     @Column(nullable = false)
     private Integer status = 1; // 1: ACTIVE, 0: INACTIVE

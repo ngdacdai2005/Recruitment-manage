@@ -41,8 +41,19 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
     Optional<Employee> findByUserIdIncludingDeleted(@Param("userId") Long userId);
 
     @Modifying
-    @Query(value = "UPDATE employees SET is_delete = false, status = 1, department_id = :deptId, position_id = :posId, join_date = :joinDate, updated_at = NOW() WHERE id = :id", nativeQuery = true)
-    void reactivateDeletedEmployee(@Param("id") Long id, @Param("deptId") Integer deptId, @Param("posId") Long posId, @Param("joinDate") LocalDate joinDate);
+    @Query(value = "UPDATE employees SET is_delete = false, status = 1, department_id = :deptId, position_id = :posId, job_level = :jobLevel, contract_type = :contractType, contract_start_date = :contractStartDate, contract_end_date = :contractEndDate, join_date = :joinDate, profile = :profile, source_application_id = :sourceAppId, updated_at = NOW() WHERE id = :id", nativeQuery = true)
+    void reactivateDeletedEmployee(
+            @Param("id") Long id,
+            @Param("deptId") Integer deptId,
+            @Param("posId") Long posId,
+            @Param("jobLevel") String jobLevel,
+            @Param("contractType") String contractType,
+            @Param("contractStartDate") LocalDate contractStartDate,
+            @Param("contractEndDate") LocalDate contractEndDate,
+            @Param("joinDate") LocalDate joinDate,
+            @Param("profile") String profile,
+            @Param("sourceAppId") Long sourceAppId
+    );
 
     @Query("SELECT e FROM Employee e WHERE " +
            "(:keyword IS NULL OR LOWER(e.employeeCode) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')) " +

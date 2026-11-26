@@ -8,6 +8,7 @@ import com.recruitment.entity.Application;
 import com.recruitment.entity.Candidate;
 import com.recruitment.entity.Department;
 import com.recruitment.entity.Employee;
+import com.recruitment.entity.Job;
 import com.recruitment.entity.Position;
 import com.recruitment.entity.Role;
 import com.recruitment.entity.User;
@@ -151,7 +152,7 @@ public class EmployeeService {
         Employee employee = Employee.builder()
                 .user(savedUser)
                 .employeeCode(employeeCode)
-                .shortName(request.getShortName())
+                .shortName(buildSafeShortName(request.getShortName(), savedUser.getFullName()))
                 .phone(request.getPhone().trim())
                 .gender(request.getGender())
                 .dob(request.getDob())
@@ -169,6 +170,7 @@ public class EmployeeService {
                 .contractEndDate(request.getContractEndDate())
                 .department(department)
                 .position(position)
+                .jobLevel(StringUtils.hasText(request.getJobLevel()) ? request.getJobLevel().trim() : null)
                 .status(1)
                 .isDelete(false)
                 .createdBy(currentUser)
@@ -219,7 +221,7 @@ public class EmployeeService {
         userRepository.save(user);
 
         // Cập nhật Employee Profile
-        employee.setShortName(request.getShortName());
+        employee.setShortName(buildSafeShortName(request.getShortName(), employee.getUser().getFullName()));
         employee.setPhone(request.getPhone().trim());
         employee.setGender(request.getGender());
         employee.setDob(request.getDob());
@@ -250,6 +252,10 @@ public class EmployeeService {
             Position position = positionRepository.findById(request.getPositionId())
                     .orElseThrow(() -> new AppException("Không tìm thấy vị trí với ID: " + request.getPositionId(), HttpStatus.NOT_FOUND));
             employee.setPosition(position);
+        }
+
+        if (request.getJobLevel() != null) {
+            employee.setJobLevel(StringUtils.hasText(request.getJobLevel()) ? request.getJobLevel().trim() : null);
         }
 
         if (request.getStatus() != null) {
@@ -296,17 +302,16 @@ public class EmployeeService {
     public Employee createEmployeeFromApplication(Application application, User currentUser) {
         Candidate candidate = application.getCandidate();
         User candidateUser = candidate.getUser();
+        Job job = application.getJob();
 
-        Department department = application.getJob().getDepartment();
-        Position position = null;
-        if (department != null) {
-            List<Position> deptPositions = positionRepository.findByDepartmentId(department.getId());
-            if (!deptPositions.isEmpty()) {
-                position = deptPositions.get(0);
-            }
-        }
+        Department department = job.getDepartment();
+        Position position = resolvePositionForJob(job, department);
+        String jobLevel = StringUtils.hasText(job.getJobLevel()) ? job.getJobLevel().trim() : null;
+        ContractType contractType = resolveContractTypeFromJob(job);
 
         LocalDate joinDate = application.getAvailableDate() != null ? application.getAvailableDate() : LocalDate.now();
+        LocalDate contractEndDate = resolveContractEndDate(contractType, joinDate);
+        String recruitmentProfile = buildRecruitmentProfileSummary(job);
 
         // Kiểm tra xem đã tồn tại hồ sơ nhân sự (kể cả đã xóa mềm) cho tài khoản này chưa
         Optional<Employee> existingOpt = employeeRepository.findByUserIdIncludingDeleted(candidateUser.getId());
@@ -317,7 +322,13 @@ public class EmployeeService {
                         existing.getId(),
                         department != null ? department.getId() : null,
                         position != null ? position.getId() : null,
-                        joinDate
+                        jobLevel,
+                        contractType.name(),
+                        joinDate,
+                        contractEndDate,
+                        joinDate,
+                        recruitmentProfile,
+                        application.getId()
                 );
                 log.info("Kích hoạt lại hồ sơ nhân sự cũ [{}] cho ứng viên trúng tuyển lại", existing.getEmployeeCode());
                 realtimePublisher.publishToStaff("EMPLOYEE_UPDATED", existing.getId(), "REACTIVATED", null, currentUser != null ? currentUser.getId() : null, null);
@@ -337,19 +348,21 @@ public class EmployeeService {
         Employee employee = Employee.builder()
                 .user(candidateUser)
                 .employeeCode(employeeCode)
-                .shortName(candidate.getFullName())
+                .shortName(buildSafeShortName(candidate.getFullName(), candidateUser.getFullName()))
                 .phone(phone)
                 .gender(Gender.OTHER)
                 .dob(candidate.getDateOfBirth())
                 .address(candidate.getAddress())
                 .avatar(candidateUser.getAvatarUrl())
-                .profile("Được tuyển dụng thành công từ vị trí: " + application.getJob().getTitle())
+                .profile(recruitmentProfile)
                 .joinDate(joinDate)
-                .contractType(ContractType.PROBATION)
+                .contractType(contractType)
                 .contractStartDate(joinDate)
-                .contractEndDate(joinDate.plusMonths(2))
+                .contractEndDate(contractEndDate)
                 .department(department)
                 .position(position)
+                .jobLevel(jobLevel)
+                .sourceApplicationId(application.getId())
                 .status(1)
                 .isDelete(false)
                 .createdBy(currentUser)
@@ -357,9 +370,109 @@ public class EmployeeService {
                 .build();
 
         Employee saved = employeeRepository.save(employee);
-        log.info("Tự động tạo mới hồ sơ nhân sự thành công cho ứng viên [{}] - Mã nhân viên [{}]", candidate.getFullName(), saved.getEmployeeCode());
+        log.info("Tự động tạo mới hồ sơ nhân sự thành công cho ứng viên [{}] - Mã nhân viên [{}] - Chức vụ [{}] - Cấp bậc [{}]",
+                candidate.getFullName(), saved.getEmployeeCode(),
+                position != null ? position.getName() : "N/A", jobLevel);
         realtimePublisher.publishToStaff("EMPLOYEE_UPDATED", saved.getId(), "CREATED", "Nhân viên mới từ tuyển dụng: " + candidate.getFullName(), currentUser != null ? currentUser.getId() : null, null);
         return saved;
+    }
+
+    private Position resolvePositionForJob(Job job, Department department) {
+        if (job == null) return null;
+        if (job.getPosition() != null) {
+            return job.getPosition();
+        }
+        String rawTitle = StringUtils.hasText(job.getTitle()) ? job.getTitle().trim() : null;
+        if (rawTitle == null) return null;
+
+        if (department != null) {
+            Optional<Position> exactInDept = positionRepository.findFirstByDepartmentIdAndNameIgnoreCase(department.getId(), rawTitle);
+            if (exactInDept.isPresent()) return exactInDept.get();
+        }
+        Optional<Position> exactGlobal = positionRepository.findByNameIgnoreCase(rawTitle);
+        if (exactGlobal.isPresent()) return exactGlobal.get();
+
+        // So khớp theo tên lõi (bỏ tiền tố cấp bậc & phần ghi chú trong ngoặc) trong cùng phòng ban
+        String strippedTitle = stripJobTitleDecorations(rawTitle).toLowerCase();
+        if (department != null && StringUtils.hasText(strippedTitle)) {
+            List<Position> deptPositions = positionRepository.findByDepartmentIdAndIsActiveTrue(department.getId());
+            for (Position pos : deptPositions) {
+                String posNameLower = pos.getName() != null ? pos.getName().toLowerCase() : "";
+                if (posNameLower.contains(strippedTitle) || strippedTitle.contains(stripParentheses(posNameLower))) {
+                    return pos;
+                }
+            }
+        }
+
+        // Tự tạo Position mới chuẩn tên công việc nếu chưa tồn tại trong danh mục
+        String cleanName = stripJobTitleDecorations(rawTitle);
+        if (!StringUtils.hasText(cleanName)) cleanName = rawTitle;
+        if (cleanName.length() > 100) cleanName = cleanName.substring(0, 100).trim();
+
+        String deptPrefix = (department != null && StringUtils.hasText(department.getCode()))
+                ? department.getCode().trim().toUpperCase()
+                : "GEN";
+        long seq = positionRepository.count() + 1;
+        String code;
+        do {
+            code = deptPrefix + "_POS_" + seq++;
+        } while (positionRepository.existsByCode(code));
+
+        Position created = positionRepository.save(Position.builder()
+                .name(cleanName)
+                .code(code)
+                .description("Tự động tạo từ vị trí tuyển dụng: " + rawTitle)
+                .department(department)
+                .isActive(true)
+                .build());
+        realtimePublisher.publishToAll("MASTER_DATA_UPDATED", created.getId(), "POSITION_CREATED", null, null);
+        return created;
+    }
+
+    private String stripJobTitleDecorations(String title) {
+        String noParens = stripParentheses(title);
+        return noParens
+                .replaceAll("(?i)^\\s*(intern|fresher|junior|middle|senior|lead|leader|manager|chuyên viên)\\s+", "")
+                .trim();
+    }
+
+    private String stripParentheses(String text) {
+        return text == null ? "" : text.replaceAll("\\([^)]*\\)", "").trim();
+    }
+
+    private ContractType resolveContractTypeFromJob(Job job) {
+        if (job == null) return ContractType.PROBATION;
+        if (StringUtils.hasText(job.getJobLevel()) && "intern".equalsIgnoreCase(job.getJobLevel().trim())) {
+            return ContractType.INTERN;
+        }
+        if (StringUtils.hasText(job.getEmploymentType()) && job.getEmploymentType().toLowerCase().contains("part")) {
+            return ContractType.PART_TIME;
+        }
+        return ContractType.PROBATION;
+    }
+
+    private LocalDate resolveContractEndDate(ContractType contractType, LocalDate joinDate) {
+        if (contractType == ContractType.INTERN) return joinDate.plusMonths(3);
+        if (contractType == ContractType.PROBATION) return joinDate.plusMonths(2);
+        return null;
+    }
+
+    private String buildRecruitmentProfileSummary(Job job) {
+        if (job == null) return null;
+        StringBuilder sb = new StringBuilder("Được tuyển dụng từ vị trí: ").append(job.getTitle());
+        if (StringUtils.hasText(job.getJobLevel())) {
+            sb.append(" | Cấp bậc: ").append(job.getJobLevel().trim());
+        }
+        if (StringUtils.hasText(job.getEmploymentType())) {
+            sb.append(" | Hình thức: ").append(job.getEmploymentType().trim());
+        }
+        return sb.toString();
+    }
+
+    private String buildSafeShortName(String preferred, String fallback) {
+        String raw = StringUtils.hasText(preferred) ? preferred.trim() : (StringUtils.hasText(fallback) ? fallback.trim() : null);
+        if (raw == null) return null;
+        return raw.length() > 50 ? raw.substring(0, 50).trim() : raw;
     }
 
     private String generateUniqueEmployeeCode() {

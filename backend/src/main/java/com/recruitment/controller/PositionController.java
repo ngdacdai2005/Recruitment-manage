@@ -50,4 +50,26 @@ public class PositionController {
         PositionResponse response = positionService.createPosition(name, code, description, departmentId);
         return ResponseEntity.ok(ApiResponse.ok("Tạo chức danh thành công", response));
     }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @Operation(summary = "Cập nhật vị trí chức danh")
+    public ResponseEntity<ApiResponse<PositionResponse>> updatePosition(
+            @PathVariable Long id,
+            @RequestParam String name,
+            @RequestParam String code,
+            @RequestParam(required = false) String description,
+            @RequestParam(required = false) Integer departmentId
+    ) {
+        PositionResponse response = positionService.updatePosition(id, name, code, description, departmentId);
+        return ResponseEntity.ok(ApiResponse.ok("Cập nhật chức danh thành công", response));
+    }
+
+    @PatchMapping("/{id}/toggle-active")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @Operation(summary = "Bật/tắt trạng thái áp dụng của chức danh")
+    public ResponseEntity<ApiResponse<PositionResponse>> togglePositionActive(@PathVariable Long id) {
+        PositionResponse response = positionService.togglePositionActive(id);
+        return ResponseEntity.ok(ApiResponse.ok("Cập nhật trạng thái chức danh thành công", response));
+    }
 }

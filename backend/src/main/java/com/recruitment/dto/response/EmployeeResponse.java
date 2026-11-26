@@ -47,6 +47,8 @@ public class EmployeeResponse {
     private String departmentName;
     private Long positionId;
     private String positionName;
+    private String jobLevel;
+    private Long sourceApplicationId;
     private String roleName;
 
     // Trạng thái & Kiểm toán

@@ -44,6 +44,7 @@ export interface CreateEmployeeRequest {
   contractEndDate?: string;
   departmentId?: number;
   positionId?: number;
+  jobLevel?: string;
   roleName?: string;
 }
 
@@ -67,6 +68,7 @@ export interface UpdateEmployeeRequest {
   contractEndDate?: string;
   departmentId?: number;
   positionId?: number;
+  jobLevel?: string;
   status?: number;
 }
 
@@ -123,6 +125,19 @@ export const positionApi = {
     return request<Position>('/positions', {
       method: 'POST',
       params: params as Record<string, any>,
+    });
+  },
+
+  updatePosition: async (id: number, params: { name: string; code: string; description?: string; departmentId?: number }): Promise<Position> => {
+    return request<Position>(`/positions/${id}`, {
+      method: 'PUT',
+      params: params as Record<string, any>,
+    });
+  },
+
+  togglePositionActive: async (id: number): Promise<Position> => {
+    return request<Position>(`/positions/${id}/toggle-active`, {
+      method: 'PATCH',
     });
   },
 };

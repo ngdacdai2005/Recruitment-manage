@@ -80,6 +80,7 @@ export const AdminEmployeesPage: React.FC = () => {
     contractEndDate: '',
     departmentId: 1,
     positionId: 1,
+    jobLevel: 'Middle',
     roleName: 'ROLE_HR',
     status: 1
   };
@@ -178,11 +179,17 @@ export const AdminEmployeesPage: React.FC = () => {
     }
     const nextCode = `EMP-${String(nextNum).padStart(3, '0')}`;
 
+    const defaultDeptId = departments[0]?.id || 1;
+    const matchingPos = positions.find(
+      p => p.isActive !== false && (!p.departmentId || p.departmentId === defaultDeptId)
+    ) || positions[0];
+
     setFormData({
       ...initialFormData,
       employeeCode: nextCode,
-      departmentId: departments[0]?.id || 1,
-      positionId: positions[0]?.id || 1
+      departmentId: defaultDeptId,
+      positionId: matchingPos?.id || 1,
+      jobLevel: 'Middle'
     });
     setModalError(null);
     setActiveFormTab('ACCOUNT_JOB');
@@ -215,6 +222,7 @@ export const AdminEmployeesPage: React.FC = () => {
       contractEndDate: emp.contractEndDate || '',
       departmentId: emp.departmentId || departments[0]?.id || 1,
       positionId: emp.positionId || positions[0]?.id || 1,
+      jobLevel: emp.jobLevel || '',
       roleName: emp.roleName || 'ROLE_HR',
       status: emp.status
     });
@@ -274,6 +282,7 @@ export const AdminEmployeesPage: React.FC = () => {
           contractEndDate: formData.contractEndDate || undefined,
           departmentId: Number(formData.departmentId),
           positionId: Number(formData.positionId),
+          jobLevel: formData.jobLevel?.trim() || undefined,
           roleName: formData.roleName
         });
         setEmployees([created, ...employees]);
@@ -318,6 +327,7 @@ export const AdminEmployeesPage: React.FC = () => {
       departmentName: dept?.name || 'Công nghệ thông tin',
       positionId: Number(formData.positionId),
       positionName: pos?.name || 'Chuyên viên',
+      jobLevel: formData.jobLevel || undefined,
       roleName: formData.roleName,
       status: formData.status,
       isDelete: false,
@@ -368,6 +378,7 @@ export const AdminEmployeesPage: React.FC = () => {
           contractEndDate: formData.contractEndDate || undefined,
           departmentId: Number(formData.departmentId),
           positionId: Number(formData.positionId),
+          jobLevel: formData.jobLevel?.trim() || undefined,
           status: formData.status
         });
         setEmployees(employees.map(e => e.id === selectedEmployee.id ? updated : e));
@@ -409,6 +420,7 @@ export const AdminEmployeesPage: React.FC = () => {
       departmentName: dept?.name || selectedEmployee.departmentName,
       positionId: Number(formData.positionId),
       positionName: pos?.name || selectedEmployee.positionName,
+      jobLevel: formData.jobLevel || undefined,
       status: Number(formData.status),
       updatedAt: new Date().toISOString()
     };
@@ -442,9 +454,9 @@ export const AdminEmployeesPage: React.FC = () => {
     setIsDeleteModalOpen(false);
   };
 
-  // Filter positions by selected department in the form
+  // Filter active positions by selected department in the form
   const availablePositionsInForm = positions.filter(
-    p => !p.departmentId || p.departmentId === Number(formData.departmentId)
+    p => p.isActive !== false && (!p.departmentId || p.departmentId === Number(formData.departmentId))
   );
 
   return (
@@ -635,7 +647,7 @@ export const AdminEmployeesPage: React.FC = () => {
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider">
                 <th className="py-3.5 px-4">Nhân viên</th>
                 <th className="py-3.5 px-4">Mã NV</th>
-                <th className="py-3.5 px-4">Phòng ban & Chức danh</th>
+                <th className="py-3.5 px-4">Phòng ban</th>
                 <th className="py-3.5 px-4">Hợp đồng & Ngày vào</th>
                 <th className="py-3.5 px-4">Liên hệ & CCCD</th>
                 <th className="py-3.5 px-4 text-center">Trạng thái</th>
@@ -687,11 +699,10 @@ export const AdminEmployeesPage: React.FC = () => {
                         </span>
                       </td>
 
-                      {/* Department & Position */}
+                      {/* Department */}
                       <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-800">{emp.positionName || 'Chuyên viên'}</div>
-                        <div className="text-[11px] text-slate-500 flex items-center gap-1">
-                          <Building2 className="w-3 h-3 text-slate-400" />
+                        <div className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                          <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                           <span>{emp.departmentName || 'Chưa phân bổ'}</span>
                         </div>
                       </td>
@@ -963,18 +974,28 @@ export const AdminEmployeesPage: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Phần B: Phòng ban, Chức danh & Hợp đồng */}
+                    {/* Phần B: Phòng ban, Chức danh, Cấp bậc & Hợp đồng */}
                     <div>
                       <h4 className="font-bold text-slate-900 text-xs flex items-center gap-1.5 uppercase tracking-wider text-indigo-600 border-b border-indigo-100 pb-1.5 mb-3">
                         <Briefcase className="w-3.5 h-3.5" />
-                        B. Phòng ban, Chức danh & Hợp đồng
+                        B. Phòng ban, Chức danh, Cấp bậc & Hợp đồng
                       </h4>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         <div>
                           <label className="block text-slate-600 font-medium mb-1">Phòng ban (*)</label>
                           <select
                             value={formData.departmentId}
-                            onChange={(e) => setFormData({ ...formData, departmentId: Number(e.target.value) })}
+                            onChange={(e) => {
+                              const nextDeptId = Number(e.target.value);
+                              const nextPositions = positions.filter(
+                                p => p.isActive !== false && (!p.departmentId || p.departmentId === nextDeptId)
+                              );
+                              setFormData({
+                                ...formData,
+                                departmentId: nextDeptId,
+                                positionId: nextPositions[0]?.id || formData.positionId
+                              });
+                            }}
                             className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
                           >
                             {departments.map(d => (
@@ -999,6 +1020,24 @@ export const AdminEmployeesPage: React.FC = () => {
                                 <option key={p.id} value={p.id}>{p.name}</option>
                               ))
                             )}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-slate-600 font-medium mb-1">Cấp bậc</label>
+                          <select
+                            value={formData.jobLevel}
+                            onChange={(e) => setFormData({ ...formData, jobLevel: e.target.value })}
+                            className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
+                          >
+                            <option value="">-- Chưa chọn --</option>
+                            <option value="Intern">Intern</option>
+                            <option value="Fresher">Fresher</option>
+                            <option value="Junior">Junior</option>
+                            <option value="Middle">Middle</option>
+                            <option value="Senior">Senior</option>
+                            <option value="Leader">Leader</option>
+                            <option value="Manager">Manager</option>
                           </select>
                         </div>
 
