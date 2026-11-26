@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Plus,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Job, JobStatus, Department } from '@/types';
 import { useAuth } from '@/context/AuthContext';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 import { jobApi, departmentApi } from '@/api';
 
 const formatDate = (val?: string) => {
@@ -34,8 +35,8 @@ export const AdminJobsPage: React.FC = () => {
   const [creatorFilter, setCreatorFilter] = useState<string>('ALL');
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const loadData = () => {
-    setLoading(true);
+  const loadData = useCallback((showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     Promise.all([
       jobApi.getAdminJobs({ size: 100 }).catch((err) => {
         console.warn('Could not fetch admin jobs:', err);
@@ -49,24 +50,31 @@ export const AdminJobsPage: React.FC = () => {
       .then(([jobsRes, deptsRes]) => {
         if (jobsRes && jobsRes.content) {
           setJobs(jobsRes.content);
-        } else {
+        } else if (showSpinner) {
           setJobs([]);
         }
         if (deptsRes && Array.isArray(deptsRes)) {
           setDepartments(deptsRes);
-          if (deptsRes.length > 0) {
+          if (deptsRes.length > 0 && showSpinner) {
             setNewDeptId(deptsRes[0].id);
           }
-        } else {
+        } else if (showSpinner) {
           setDepartments([]);
         }
       })
-      .finally(() => setLoading(false));
-  };
+      .finally(() => {
+        if (showSpinner) setLoading(false);
+      });
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    loadData(true);
+  }, [loadData]);
+
+  useRealtimeEvent(
+    ['JOB_UPDATED', 'MASTER_DATA_UPDATED', 'APPLICATION_UPDATED', 'VISIBILITY_SYNC'],
+    () => loadData(false)
+  );
 
   // Create / Edit Job Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -321,7 +329,7 @@ export const AdminJobsPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={loadData}
+            onClick={() => loadData(true)}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
           >
             <Search className="w-3.5 h-3.5" />

@@ -3,6 +3,7 @@ package com.recruitment.service;
 import com.recruitment.entity.Role;
 import com.recruitment.entity.User;
 import com.recruitment.exception.AppException;
+import com.recruitment.realtime.RealtimePublisher;
 import com.recruitment.repository.RoleRepository;
 import com.recruitment.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final RealtimePublisher realtimePublisher;
 
     public List<User> getAllUsers() {
         return userRepository.findAll();
@@ -39,7 +41,10 @@ public class UserService {
         int nextVersion = user.getTokenVersion() != null ? user.getTokenVersion() + 1 : 1;
         user.setTokenVersion(nextVersion);
         user.setRefreshTokenHash(null);
-        return userRepository.save(user);
+        User saved = userRepository.save(user);
+        realtimePublisher.publishToStaff("USER_UPDATED", saved.getId(), role.getName(), "Vai trò tài khoản đã được cập nhật", currentUserId, null);
+        realtimePublisher.forceLogoutUser(saved.getId(), "Vai trò tài khoản của bạn đã thay đổi. Vui lòng đăng nhập lại.");
+        return saved;
     }
 
     @Transactional
@@ -63,7 +68,12 @@ public class UserService {
             user.setTokenVersion(nextVersion);
             user.setRefreshTokenHash(null);
         }
-        return userRepository.save(user);
+        User saved = userRepository.save(user);
+        realtimePublisher.publishToStaff("USER_UPDATED", saved.getId(), nextActive ? "ACTIVE" : "LOCKED", null, currentUserId, null);
+        if (!nextActive) {
+            realtimePublisher.forceLogoutUser(saved.getId(), "Tài khoản của bạn đã bị khóa bởi quản trị viên.");
+        }
+        return saved;
     }
 }
 

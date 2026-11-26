@@ -15,6 +15,7 @@ import com.recruitment.entity.enums.ContractType;
 import com.recruitment.entity.enums.Gender;
 import com.recruitment.exception.AppException;
 import com.recruitment.mapper.EmployeeMapper;
+import com.recruitment.realtime.RealtimePublisher;
 import com.recruitment.repository.DepartmentRepository;
 import com.recruitment.repository.EmployeeRepository;
 import com.recruitment.repository.PositionRepository;
@@ -46,6 +47,7 @@ public class EmployeeService {
     private final PositionRepository positionRepository;
     private final PasswordEncoder passwordEncoder;
     private final EmployeeMapper employeeMapper;
+    private final RealtimePublisher realtimePublisher;
 
     public PageResponse<EmployeeResponse> getEmployees(
             String keyword,
@@ -175,6 +177,8 @@ public class EmployeeService {
 
         Employee savedEmployee = employeeRepository.save(employee);
         log.info("Tạo mới thành công nhân viên [{}] - Mã [{}]", savedUser.getFullName(), savedEmployee.getEmployeeCode());
+        realtimePublisher.publishToStaff("EMPLOYEE_UPDATED", savedEmployee.getId(), "CREATED", "Thêm nhân viên mới: " + savedUser.getFullName(), currentUser != null ? currentUser.getId() : null, null);
+        realtimePublisher.publishToStaff("USER_UPDATED", savedUser.getId(), "CREATED", null, currentUser != null ? currentUser.getId() : null, null);
         return employeeMapper.toResponse(savedEmployee);
     }
 
@@ -255,6 +259,14 @@ public class EmployeeService {
         employee.setUpdatedBy(currentUser);
         Employee updated = employeeRepository.save(employee);
         log.info("Cập nhật thành công hồ sơ nhân viên [{}]", employee.getEmployeeCode());
+        Long actorId = currentUser != null ? currentUser.getId() : null;
+        realtimePublisher.publishToStaff("EMPLOYEE_UPDATED", updated.getId(), "UPDATED", null, actorId, null);
+        if (request.getStatus() != null) {
+            realtimePublisher.publishToStaff("USER_UPDATED", user.getId(), request.getStatus() == 1 ? "ACTIVE" : "LOCKED", null, actorId, null);
+            if (request.getStatus() != 1) {
+                realtimePublisher.forceLogoutUser(user.getId(), "Tài khoản nhân sự của bạn đã ngừng hoạt động.");
+            }
+        }
         return employeeMapper.toResponse(updated);
     }
 
@@ -274,6 +286,10 @@ public class EmployeeService {
         // Xóa mềm hồ sơ nhân viên qua Hibernate @SQLDelete
         employeeRepository.delete(employee);
         log.info("Đã xóa mềm hồ sơ nhân viên [{}] và vô hiệu hóa tài khoản liên kết", employee.getEmployeeCode());
+        Long actorId = currentUser != null ? currentUser.getId() : null;
+        realtimePublisher.publishToStaff("EMPLOYEE_UPDATED", id, "DELETED", null, actorId, null);
+        realtimePublisher.publishToStaff("USER_UPDATED", user.getId(), "LOCKED", null, actorId, null);
+        realtimePublisher.forceLogoutUser(user.getId(), "Hồ sơ nhân sự của bạn đã bị khóa.");
     }
 
     @Transactional
@@ -304,6 +320,7 @@ public class EmployeeService {
                         joinDate
                 );
                 log.info("Kích hoạt lại hồ sơ nhân sự cũ [{}] cho ứng viên trúng tuyển lại", existing.getEmployeeCode());
+                realtimePublisher.publishToStaff("EMPLOYEE_UPDATED", existing.getId(), "REACTIVATED", null, currentUser != null ? currentUser.getId() : null, null);
             } else {
                 log.info("Hồ sơ nhân viên đã tồn tại cho tài khoản [{}]", candidateUser.getEmail());
             }
@@ -341,6 +358,7 @@ public class EmployeeService {
 
         Employee saved = employeeRepository.save(employee);
         log.info("Tự động tạo mới hồ sơ nhân sự thành công cho ứng viên [{}] - Mã nhân viên [{}]", candidate.getFullName(), saved.getEmployeeCode());
+        realtimePublisher.publishToStaff("EMPLOYEE_UPDATED", saved.getId(), "CREATED", "Nhân viên mới từ tuyển dụng: " + candidate.getFullName(), currentUser != null ? currentUser.getId() : null, null);
         return saved;
     }
 

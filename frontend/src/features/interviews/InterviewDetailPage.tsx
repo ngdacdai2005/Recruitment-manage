@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, User as UserIcon, FileCheck } from 'lucide-react';
 import { Interview } from '@/types';
 import { interviewApi } from '@/api';
 import { InterviewEvaluationModal } from './components/InterviewEvaluationModal';
 import { useAuth } from '@/context/AuthContext';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 const formatDate = (val?: string) => {
   if (!val) return '-';
@@ -44,9 +45,9 @@ export const InterviewDetailPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [evalModalOpen, setEvalModalOpen] = useState(false);
 
-  const loadDetail = () => {
+  const loadDetail = useCallback((showSpinner = true) => {
     if (!id) return;
-    setLoading(true);
+    if (showSpinner) setLoading(true);
     interviewApi
       .getInterviewById(Number(id))
       .then((res) => {
@@ -54,14 +55,21 @@ export const InterviewDetailPage: React.FC = () => {
       })
       .catch((err) => {
         console.warn('Could not load interview detail:', err);
-        setInterview(null);
+        if (showSpinner) setInterview(null);
       })
-      .finally(() => setLoading(false));
-  };
+      .finally(() => {
+        if (showSpinner) setLoading(false);
+      });
+  }, [id]);
 
   useEffect(() => {
-    loadDetail();
-  }, [id]);
+    loadDetail(true);
+  }, [loadDetail]);
+
+  useRealtimeEvent(
+    ['INTERVIEW_UPDATED', 'APPLICATION_UPDATED', 'VISIBILITY_SYNC'],
+    () => loadDetail(false)
+  );
 
   const handleCancelInterview = async () => {
     if (!interview) return;

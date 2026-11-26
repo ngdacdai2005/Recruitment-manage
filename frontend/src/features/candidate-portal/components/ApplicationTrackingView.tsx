@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Clock,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Application, ApplicationHistory, ApplicationStatus } from '@/types';
 import { applicationApi } from '@/api';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 import {
   formatViDate,
   formatViDateTime,
@@ -100,22 +101,29 @@ export const ApplicationTrackingPage: React.FC<ApplicationTrackingPageProps> = (
     setApplication(initialApplication);
   }, [initialApplication]);
 
-  const loadHistory = async (appId: number) => {
-    setLoadingHistory(true);
+  const loadHistory = useCallback(async (appId: number, showSpinner = true) => {
+    if (showSpinner) setLoadingHistory(true);
     try {
       const res = await applicationApi.getApplicationTracking(appId);
       setHistory(res || []);
     } catch (err) {
       console.warn('Could not load application tracking history:', err);
-      setHistory([]);
+      if (showSpinner) setHistory([]);
     } finally {
-      setLoadingHistory(false);
+      if (showSpinner) setLoadingHistory(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadHistory(application.id);
-  }, [application.id]);
+    void loadHistory(application.id, true);
+  }, [application.id, loadHistory]);
+
+  useRealtimeEvent(
+    ['APPLICATION_UPDATED', 'INTERVIEW_UPDATED', 'VISIBILITY_SYNC'],
+    () => {
+      void loadHistory(application.id, false);
+    }
+  );
 
   // Tìm trạng thái gần nhất trước khi kết thúc nếu hồ sơ bị REJECTED hoặc WITHDRAWN
   const stoppedAtStageId = useMemo(() => {

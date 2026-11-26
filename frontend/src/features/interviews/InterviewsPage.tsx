@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import './InterviewsPage.css';
 import { AdminInterviewsPage } from './components/AdminInterviewsPage';
 import { Interview, Application, InterviewEvaluation, User } from '@/types';
 import { interviewApi, applicationApi, userApi, ScheduleInterviewRequest } from '@/api';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 export const InterviewsPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -15,11 +16,11 @@ export const InterviewsPage: React.FC = () => {
   const [interviewers, setInterviewers] = useState<User[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
-  const loadAll = async () => {
+  const loadAll = useCallback(async () => {
     const [invRes, appRes, reviewerRes] = await Promise.all([
       interviewApi.getAdminInterviews().catch((err) => {
         console.warn('Could not load interviews:', err);
-        return [];
+        return null;
       }),
       applicationApi.getAdminApplications({ size: 200 }).catch((err) => {
         console.warn('Could not load applications for interview scheduling:', err);
@@ -54,12 +55,19 @@ export const InterviewsPage: React.FC = () => {
         })
       );
     }
-  };
+  }, []);
 
   useEffect(() => {
     setLoading(true);
-    loadAll().finally(() => setLoading(false));
-  }, []);
+    void loadAll().finally(() => setLoading(false));
+  }, [loadAll]);
+
+  useRealtimeEvent(
+    ['INTERVIEW_UPDATED', 'APPLICATION_UPDATED', 'SLOT_UPDATED', 'USER_UPDATED', 'VISIBILITY_SYNC'],
+    () => {
+      void loadAll();
+    }
+  );
 
   const handleAddInterview = async (req: ScheduleInterviewRequest) => {
     const created = await interviewApi.scheduleInterview(req);

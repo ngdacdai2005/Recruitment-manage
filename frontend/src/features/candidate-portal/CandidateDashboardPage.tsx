@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CandidateDashboard } from './components/CandidateDashboardView';
 import { ApplicationTrackingPage } from './components/ApplicationTrackingView';
 import { Application, Interview } from '@/types';
 import { applicationApi, interviewApi } from '@/api';
 import { ROUTES } from '@/constants/routes.constants';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 export const CandidateDashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -13,32 +14,36 @@ export const CandidateDashboardPage: React.FC = () => {
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [trackingApp, setTrackingApp] = useState<Application | null>(null);
 
-  useEffect(() => {
-    let isMounted = true;
+  const loadCandidateOverview = useCallback(() => {
     applicationApi
       .getMyApplications()
       .then((res) => {
-        if (isMounted) setApplications(res || []);
+        const list = res || [];
+        setApplications(list);
+        setTrackingApp((prev) => (prev ? list.find((a) => a.id === prev.id) || prev : null));
       })
       .catch((err) => {
         console.warn('Could not load my applications:', err);
-        if (isMounted) setApplications([]);
       });
 
     interviewApi
       .getCandidateInterviews()
       .then((res: Interview[]) => {
-        if (isMounted) setInterviews(res || []);
+        setInterviews(res || []);
       })
       .catch((err: any) => {
         console.warn('Could not load my interviews:', err);
-        if (isMounted) setInterviews([]);
       });
-
-    return () => {
-      isMounted = false;
-    };
   }, []);
+
+  useEffect(() => {
+    loadCandidateOverview();
+  }, [loadCandidateOverview]);
+
+  useRealtimeEvent(
+    ['APPLICATION_UPDATED', 'INTERVIEW_UPDATED', 'VISIBILITY_SYNC'],
+    loadCandidateOverview
+  );
 
   if (trackingApp) {
     return (

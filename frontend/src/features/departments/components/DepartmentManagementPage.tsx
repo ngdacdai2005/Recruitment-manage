@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Department } from '@/types';
 import { departmentApi } from '@/api';
 import { Plus, Search, X } from 'lucide-react';
 import { Table, Column } from '@/components/ui/Table';
 import { useAuth } from '@/context/AuthContext';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 export const DepartmentManagementPage: React.FC = () => {
   const { currentRole } = useAuth();
@@ -17,26 +18,29 @@ export const DepartmentManagementPage: React.FC = () => {
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    let isMounted = true;
-    setLoading(true);
+  const loadDepartments = useCallback((showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     departmentApi
       .getDepartments()
       .then((res) => {
-        if (!isMounted) return;
         setDepartments(res || []);
       })
       .catch(() => {
-        if (isMounted) setDepartments([]);
+        if (showSpinner) setDepartments([]);
       })
       .finally(() => {
-        if (isMounted) setLoading(false);
+        if (showSpinner) setLoading(false);
       });
-
-    return () => {
-      isMounted = false;
-    };
   }, []);
+
+  useEffect(() => {
+    loadDepartments(true);
+  }, [loadDepartments]);
+
+  useRealtimeEvent(
+    ['MASTER_DATA_UPDATED', 'VISIBILITY_SYNC'],
+    () => loadDepartments(false)
+  );
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();

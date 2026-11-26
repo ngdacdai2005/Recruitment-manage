@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Clock,
   CheckCircle2,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { LeaderInterviewSlot, LeaderSlotSummary } from '@/types';
 import { leaderSlotApi } from '@/api';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 const toIsoDate = (d: Date) => {
   const year = d.getFullYear();
@@ -48,8 +49,8 @@ export const LeaderSlotsPage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const fetchSlots = () => {
-    setLoading(true);
+  const fetchSlots = useCallback((showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     leaderSlotApi
       .getMySlots()
       .then((res) => {
@@ -58,12 +59,19 @@ export const LeaderSlotsPage: React.FC = () => {
       .catch((err) => {
         console.warn('Could not load leader slots:', err);
       })
-      .finally(() => setLoading(false));
-  };
+      .finally(() => {
+        if (showSpinner) setLoading(false);
+      });
+  }, []);
 
   useEffect(() => {
-    fetchSlots();
-  }, []);
+    fetchSlots(true);
+  }, [fetchSlots]);
+
+  useRealtimeEvent(
+    ['SLOT_UPDATED', 'INTERVIEW_UPDATED', 'VISIBILITY_SYNC'],
+    () => fetchSlots(false)
+  );
 
   const handleAddSlot = async (e: React.FormEvent) => {
     e.preventDefault();

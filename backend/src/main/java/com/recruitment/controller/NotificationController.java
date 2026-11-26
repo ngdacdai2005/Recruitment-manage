@@ -40,4 +40,13 @@ public class NotificationController {
         notificationService.markAsRead(id, userDetails.getId());
         return ResponseEntity.ok(ApiResponse.ok("Đã đánh dấu đã đọc", null));
     }
+
+    @PatchMapping("/read-all")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Đánh dấu tất cả thông báo là đã đọc")
+    public ResponseEntity<ApiResponse<Void>> markAllAsRead(
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        notificationService.markAllAsRead(userDetails.getId());
+        return ResponseEntity.ok(ApiResponse.ok("Đã đánh dấu tất cả thông báo là đã đọc", null));
+    }
 }

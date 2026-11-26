@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useRealtime } from '../context/RealtimeContext';
 import { Footer } from './Footer';
 import { getModulesByRole } from '../config/modules';
 import { ModuleIcon } from '../components/common/ModuleIcon';
@@ -22,6 +23,7 @@ interface PortalSidebarLayoutProps {
 
 export const PortalSidebarLayout: React.FC<PortalSidebarLayoutProps> = ({ portal }) => {
   const { currentUser, currentRole, logout } = useAuth();
+  const { unreadCount, isRealtimeConnected } = useRealtime();
   const navigate = useNavigate();
 
   const [collapsed, setCollapsed] = useState(false);
@@ -75,26 +77,47 @@ export const PortalSidebarLayout: React.FC<PortalSidebarLayoutProps> = ({ portal
   const renderNavItem = (
     mod: (typeof authorizedModules)[number],
     isMobile: boolean
-  ) => (
-    <NavLink
-      key={mod.key}
-      to={mod.path}
-      onClick={() => setMobileOpen(false)}
-      title={collapsed && !isMobile ? mod.label : undefined}
-      className={({ isActive }) =>
-        `flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all ${
-          collapsed && !isMobile ? 'justify-center px-2' : ''
-        } ${
-          isActive
-            ? 'bg-indigo-50 text-indigo-700 font-bold shadow-2xs'
-            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
-        }`
-      }
-    >
-      <ModuleIcon name={mod.icon} className="w-4 h-4 shrink-0" />
-      {(!collapsed || isMobile) && <span className="truncate">{mod.label}</span>}
-    </NavLink>
-  );
+  ) => {
+    const isNotificationItem = mod.key === 'notifications' || mod.key === 'candidate-notifications';
+    const badgeCount = isNotificationItem ? unreadCount : 0;
+
+    return (
+      <NavLink
+        key={mod.key}
+        to={mod.path}
+        onClick={() => setMobileOpen(false)}
+        title={collapsed && !isMobile ? mod.label : undefined}
+        className={({ isActive }) =>
+          `flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all ${
+            collapsed && !isMobile ? 'justify-center px-2' : ''
+          } ${
+            isActive
+              ? 'bg-indigo-50 text-indigo-700 font-bold shadow-2xs'
+              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
+          }`
+        }
+      >
+        <div className="relative shrink-0">
+          <ModuleIcon name={mod.icon} className="w-4 h-4 shrink-0" />
+          {collapsed && !isMobile && badgeCount > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center">
+              {badgeCount > 99 ? '99+' : badgeCount}
+            </span>
+          )}
+        </div>
+        {(!collapsed || isMobile) && (
+          <div className="flex-1 min-w-0 flex items-center justify-between gap-2">
+            <span className="truncate">{mod.label}</span>
+            {badgeCount > 0 && (
+              <span className="px-1.5 py-0.5 min-w-[20px] text-center rounded-full bg-rose-500 text-white text-[10px] font-extrabold leading-none shrink-0">
+                {badgeCount > 99 ? '99+' : badgeCount}
+              </span>
+            )}
+          </div>
+        )}
+      </NavLink>
+    );
+  };
 
   const renderSidebarContent = (isMobile = false) => (
     <div className="flex flex-col h-full bg-white border-r border-slate-200 select-none">
@@ -190,8 +213,12 @@ export const PortalSidebarLayout: React.FC<PortalSidebarLayoutProps> = ({ portal
         {(!collapsed || isMobile) && (
           <div className="flex items-center justify-between px-3 py-2 rounded-xl border border-slate-200 text-xs">
             <span className="flex items-center gap-2 font-semibold text-slate-500">
-              <Globe className="w-3.5 h-3.5" />
-              <span>NGÔN NGỮ</span>
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isRealtimeConnected ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300'
+                }`}
+              />
+              <span>{isRealtimeConnected ? 'REALTIME LIVE' : 'NGÔN NGỮ'}</span>
             </span>
             <span className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-bold text-[11px]">
               VN

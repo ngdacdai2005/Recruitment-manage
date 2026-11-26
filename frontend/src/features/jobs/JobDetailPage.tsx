@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ChevronLeft,
@@ -15,6 +15,7 @@ import { Application, Job, JobStatus } from '@/types';
 import { applicationApi, jobApi } from '@/api';
 import { resolveFileUrl } from '@/utils/applicationStatus';
 import { useAuth } from '@/context/AuthContext';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 const formatDate = (val?: string) => {
   if (!val) return '-';
@@ -46,23 +47,34 @@ export const JobDetailPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 10;
 
-  useEffect(() => {
+  const loadJobDetail = useCallback((showSpinner = true) => {
     if (!id) return;
-    setLoading(true);
+    if (showSpinner) setLoading(true);
     Promise.all([
       jobApi.getAdminJobById(Number(id)),
       applicationApi.getAdminApplications({ jobId: Number(id), size: 200 }).catch(() => null),
     ])
       .then(([jobRes, appRes]) => {
         setJob(jobRes);
-        setApplications(appRes?.content || []);
+        if (appRes?.content) setApplications(appRes.content);
       })
       .catch((err) => {
         console.warn('Could not load job detail:', err);
-        setJob(null);
+        if (showSpinner) setJob(null);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (showSpinner) setLoading(false);
+      });
   }, [id]);
+
+  useEffect(() => {
+    loadJobDetail(true);
+  }, [loadJobDetail]);
+
+  useRealtimeEvent(
+    ['JOB_UPDATED', 'APPLICATION_UPDATED', 'VISIBILITY_SYNC'],
+    () => loadJobDetail(false)
+  );
 
   const handleStatusChange = async (nextStatus: JobStatus) => {
     if (!job) return;

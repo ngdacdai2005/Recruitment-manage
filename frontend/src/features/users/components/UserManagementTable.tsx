@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { User, UserRole } from '@/types';
 import { userApi } from '@/api';
 import { Search, Mail, Lock, Unlock } from 'lucide-react';
 import { Table, Column } from '@/components/ui/Table';
 import { useAuth } from '@/context/AuthContext';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
   { value: 'ROLE_ADMIN', label: 'Admin' },
@@ -22,27 +23,30 @@ export const UserManagementTable: React.FC = () => {
   const isAdmin = currentRole === 'ROLE_ADMIN' || currentRole === 'ROLE_SUPER_ADMIN';
   const canToggleActive = isAdmin || currentRole === 'ROLE_HR' || currentRole === 'ROLE_HR_MANAGER';
 
-  useEffect(() => {
-    let isMounted = true;
-    setLoading(true);
+  const loadUsers = useCallback((showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     userApi
       .getAllUsers()
       .then((res) => {
-        if (!isMounted) return;
         setUsers(res || []);
       })
       .catch((err) => {
         console.warn('Could not load users:', err);
-        if (isMounted) setUsers([]);
+        if (showSpinner) setUsers([]);
       })
       .finally(() => {
-        if (isMounted) setLoading(false);
+        if (showSpinner) setLoading(false);
       });
-
-    return () => {
-      isMounted = false;
-    };
   }, []);
+
+  useEffect(() => {
+    loadUsers(true);
+  }, [loadUsers]);
+
+  useRealtimeEvent(
+    ['USER_UPDATED', 'EMPLOYEE_UPDATED', 'VISIBILITY_SYNC'],
+    () => loadUsers(false)
+  );
 
   const getRoleName = (u: User): string =>
     typeof (u as any).role === 'object' ? (u as any).role?.name : String(u.role || '');

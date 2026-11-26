@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { RouteObject, useNavigate, useParams, useSearchParams, useOutletContext } from 'react-router-dom';
 import { PublicLayout } from '../layouts/PublicLayout';
 import { HomePage } from '../features/public-portal/HomePage';
@@ -12,6 +12,7 @@ import { Job, Application } from '../types';
 import { jobApi } from '../api/jobApi';
 import { applicationApi } from '../api/applicationApi';
 import { useAuth } from '../context/AuthContext';
+import { useRealtimeEvent } from '../context/RealtimeContext';
 
 interface PublicOutletContext {
   onApplyClick: (job: Job) => void;
@@ -61,24 +62,30 @@ const JobDetailRouteWrapper: React.FC = () => {
   const [job, setJob] = useState<Job | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  useEffect(() => {
+  const loadJob = useCallback((showSpinner = true) => {
     if (!id) return;
-    let isMounted = true;
-    setLoading(true);
+    if (showSpinner) setLoading(true);
     jobApi.getJobBySlug(id)
       .then(res => {
-        if (isMounted) setJob(res);
+        setJob(res);
       })
       .catch(err => {
         console.warn('Could not load job by slug/id from API:', err);
-        if (isMounted) setJob(null);
+        setJob(null);
       })
       .finally(() => {
-        if (isMounted) setLoading(false);
+        if (showSpinner) setLoading(false);
       });
-
-    return () => { isMounted = false; };
   }, [id]);
+
+  useEffect(() => {
+    loadJob(true);
+  }, [loadJob]);
+
+  useRealtimeEvent(
+    ['JOB_UPDATED', 'VISIBILITY_SYNC'],
+    () => loadJob(false)
+  );
 
   if (loading) {
     return (
@@ -119,7 +126,7 @@ export const PublicLayoutContainer: React.FC = () => {
   const [selectedJobToApply, setSelectedJobToApply] = useState<Job | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
 
-  useEffect(() => {
+  const loadCandidateApplications = useCallback(() => {
     if (isBackendOnline && currentUser?.role === 'ROLE_CANDIDATE') {
       applicationApi.getMyApplications()
         .then(res => {
@@ -129,7 +136,16 @@ export const PublicLayoutContainer: React.FC = () => {
     } else {
       setApplications([]);
     }
-  }, [isBackendOnline, currentUser?.id, currentUser?.role]);
+  }, [isBackendOnline, currentUser?.role]);
+
+  useEffect(() => {
+    loadCandidateApplications();
+  }, [isBackendOnline, currentUser?.id, currentUser?.role, loadCandidateApplications]);
+
+  useRealtimeEvent(
+    ['APPLICATION_UPDATED', 'VISIBILITY_SYNC'],
+    loadCandidateApplications
+  );
 
   return (
     <>

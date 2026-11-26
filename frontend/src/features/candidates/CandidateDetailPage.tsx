@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ChevronLeft,
@@ -19,6 +19,7 @@ import { Application, ApplicationHistory, Interview } from '@/types';
 import { applicationApi, interviewApi } from '@/api';
 import { resolveFileUrl } from '@/utils/applicationStatus';
 import { useAuth } from '@/context/AuthContext';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 const formatDate = (val?: string) => {
   if (!val) return 'Chưa cập nhật';
@@ -64,9 +65,9 @@ export const CandidateDetailPage: React.FC = () => {
   const [leaderNote, setLeaderNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const loadDetail = async () => {
+  const loadDetail = useCallback(async (showSpinner = true) => {
     if (!id) return;
-    setLoading(true);
+    if (showSpinner) setLoading(true);
     try {
       const [appRes, invRes, histRes] = await Promise.all([
         applicationApi.getAdminApplicationById(Number(id)),
@@ -78,15 +79,22 @@ export const CandidateDetailPage: React.FC = () => {
       setHistory(histRes || []);
     } catch (err) {
       console.warn('Could not load candidate detail:', err);
-      setApplication(null);
+      if (showSpinner) setApplication(null);
     } finally {
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
-    loadDetail();
-  }, [id]);
+    void loadDetail(true);
+  }, [loadDetail]);
+
+  useRealtimeEvent(
+    ['APPLICATION_UPDATED', 'INTERVIEW_UPDATED', 'VISIBILITY_SYNC'],
+    () => {
+      void loadDetail(false);
+    }
+  );
 
   const handleDelete = async () => {
     if (!application) return;

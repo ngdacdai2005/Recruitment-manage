@@ -6,6 +6,7 @@ import com.recruitment.entity.Job;
 import com.recruitment.entity.User;
 import com.recruitment.entity.enums.JobStatus;
 import com.recruitment.exception.AppException;
+import com.recruitment.realtime.RealtimePublisher;
 import com.recruitment.repository.ApplicationRepository;
 import com.recruitment.repository.DepartmentRepository;
 import com.recruitment.repository.JobRepository;
@@ -30,6 +31,7 @@ public class JobService {
     private final JobRepository jobRepository;
     private final DepartmentRepository departmentRepository;
     private final ApplicationRepository applicationRepository;
+    private final RealtimePublisher realtimePublisher;
 
     private static final Pattern NONLATIN = Pattern.compile("[^\\w-]");
     private static final Pattern WHITESPACE = Pattern.compile("[\\s]");
@@ -102,6 +104,7 @@ public class JobService {
             saved.setRequestCode(String.format("RR-%s-%04d", datePart, saved.getId()));
             saved = jobRepository.save(saved);
         }
+        realtimePublisher.publishToAll("JOB_UPDATED", saved.getId(), saved.getStatus().name(), "Yêu cầu tuyển dụng mới: " + saved.getTitle(), currentUser != null ? currentUser.getId() : null);
         return saved;
     }
 
@@ -130,14 +133,18 @@ public class JobService {
         job.setBenefits(updatedJob.getBenefits());
         job.setDeadline(updatedJob.getDeadline());
 
-        return jobRepository.save(job);
+        Job saved = jobRepository.save(job);
+        realtimePublisher.publishToAll("JOB_UPDATED", saved.getId(), saved.getStatus().name(), "Cập nhật tin tuyển dụng: " + saved.getTitle(), null);
+        return saved;
     }
 
     @Transactional
     public Job updateJobStatus(Long id, JobStatus newStatus) {
         Job job = getJobById(id);
         job.setStatus(newStatus);
-        return jobRepository.save(job);
+        Job saved = jobRepository.save(job);
+        realtimePublisher.publishToAll("JOB_UPDATED", saved.getId(), saved.getStatus().name(), "Cập nhật trạng thái tin: " + saved.getTitle(), null);
+        return saved;
     }
 
     @Transactional
@@ -148,6 +155,7 @@ public class JobService {
             throw new AppException("Không thể xóa yêu cầu đã có " + appCount + " hồ sơ ứng viên. Hãy chuyển sang Đóng yêu cầu.", HttpStatus.BAD_REQUEST);
         }
         jobRepository.delete(job);
+        realtimePublisher.publishToAll("JOB_UPDATED", id, "DELETED", "Đã xóa tin tuyển dụng", null);
     }
 
     private void validateJobPayload(Job job) {

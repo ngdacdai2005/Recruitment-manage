@@ -2,6 +2,7 @@ package com.recruitment.service;
 
 import com.recruitment.entity.Notification;
 import com.recruitment.entity.User;
+import com.recruitment.realtime.RealtimePublisher;
 import com.recruitment.repository.NotificationRepository;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
@@ -12,6 +13,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
@@ -23,6 +25,7 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final JavaMailSender mailSender;
+    private final RealtimePublisher realtimePublisher;
 
     @Value("${app.mail.from:talent@company.com}")
     private String mailFrom;
@@ -36,20 +39,59 @@ public class NotificationService {
                 .linkUrl(linkUrl)
                 .isRead(false)
                 .build();
-        notificationRepository.save(notification);
+        Notification saved = notificationRepository.save(notification);
+        if (user != null && user.getId() != null) {
+            realtimePublisher.publishToUsers(
+                    "NOTIFICATION_CREATED",
+                    saved.getId(),
+                    "UNREAD",
+                    title,
+                    null,
+                    List.of(user.getId())
+            );
+        }
     }
 
     public List<Notification> getUserNotifications(Long userId) {
         return notificationRepository.findByUserIdOrderByCreatedAtDesc(userId);
     }
 
+    @Transactional
     public void markAsRead(Long notificationId, Long currentUserId) {
         notificationRepository.findById(notificationId).ifPresent(n -> {
             if (n.getUser() != null && n.getUser().getId().equals(currentUserId)) {
                 n.setIsRead(true);
                 notificationRepository.save(n);
+                realtimePublisher.publishToUsers(
+                        "NOTIFICATION_READ",
+                        notificationId,
+                        "READ",
+                        null,
+                        currentUserId,
+                        List.of(currentUserId)
+                );
             }
         });
+    }
+
+    @Transactional
+    public void markAllAsRead(Long currentUserId) {
+        List<Notification> notifications = notificationRepository.findByUserIdOrderByCreatedAtDesc(currentUserId);
+        List<Notification> unread = notifications.stream()
+                .filter(n -> !Boolean.TRUE.equals(n.getIsRead()))
+                .peek(n -> n.setIsRead(true))
+                .toList();
+        if (!unread.isEmpty()) {
+            notificationRepository.saveAll(unread);
+            realtimePublisher.publishToUsers(
+                    "NOTIFICATION_READ",
+                    null,
+                    "READ_ALL",
+                    null,
+                    currentUserId,
+                    List.of(currentUserId)
+            );
+        }
     }
 
     @Async

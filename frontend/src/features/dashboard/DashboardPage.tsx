@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './DashboardPage.css';
 import { AdminDashboardPage } from './components/AdminDashboardPage';
 import { DashboardStats, Application } from '@/types';
 import { reportApi } from '@/api';
 import { ROUTES } from '@/constants/routes.constants';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 const initialStats: DashboardStats = {
   totalJobs: 0,
@@ -31,27 +32,29 @@ export const DashboardPage: React.FC = () => {
   const [recentApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
-  useEffect(() => {
-    let isMounted = true;
-    setLoading(true);
-
+  const loadOverview = useCallback((showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     reportApi
       .getDashboardOverview()
       .then((statsRes) => {
-        if (!isMounted) return;
         if (statsRes) setStats(statsRes);
       })
       .catch((err) => {
         console.warn('Could not load dashboard stats:', err);
       })
       .finally(() => {
-        if (isMounted) setLoading(false);
+        if (showSpinner) setLoading(false);
       });
-
-    return () => {
-      isMounted = false;
-    };
   }, []);
+
+  useEffect(() => {
+    loadOverview(true);
+  }, [loadOverview]);
+
+  useRealtimeEvent(
+    ['APPLICATION_UPDATED', 'INTERVIEW_UPDATED', 'JOB_UPDATED', 'EMPLOYEE_UPDATED', 'VISIBILITY_SYNC'],
+    () => loadOverview(false)
+  );
 
   const handleNavigateTab = (tab: string) => {
     if (tab === 'admin-pipeline') navigate(ROUTES.ADMIN.PIPELINE);

@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import './CandidatesPage.css';
 import { AdminCandidatesPage } from './components/AdminCandidatesPage';
 import { Application, ApplicationStatus, Interview, Job } from '@/types';
 import { applicationApi, interviewApi, jobApi, ManualApplicationRequest } from '@/api';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 export const CandidatesPage: React.FC = () => {
   const [applications, setApplications] = useState<Application[]>([]);
@@ -10,7 +11,7 @@ export const CandidatesPage: React.FC = () => {
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
-  const fetchApplications = () => {
+  const fetchApplications = useCallback(() => {
     Promise.all([
       applicationApi.getAdminApplications({ size: 200 }).catch((err) => {
         console.warn('Could not load candidates:', err);
@@ -23,19 +24,24 @@ export const CandidatesPage: React.FC = () => {
       interviewApi.getAdminInterviews().catch(() => []),
     ])
       .then(([appRes, jobRes, invRes]) => {
-        setApplications(appRes?.content || []);
-        setJobs(jobRes?.content || []);
-        setInterviews(Array.isArray(invRes) ? invRes : []);
+        if (appRes?.content) setApplications(appRes.content);
+        if (jobRes?.content) setJobs(jobRes.content);
+        if (Array.isArray(invRes)) setInterviews(invRes);
       })
       .finally(() => {
         setLoading(false);
       });
-  };
+  }, []);
 
   useEffect(() => {
     setLoading(true);
     fetchApplications();
-  }, []);
+  }, [fetchApplications]);
+
+  useRealtimeEvent(
+    ['APPLICATION_UPDATED', 'INTERVIEW_UPDATED', 'JOB_UPDATED', 'VISIBILITY_SYNC'],
+    fetchApplications
+  );
 
   const handleUpdateStatus = async (
     appId: number,
@@ -58,17 +64,7 @@ export const CandidatesPage: React.FC = () => {
   const handleAssignLeader = async (appId: number, leaderId: number, note?: string) => {
     try {
       const updated = await applicationApi.assignLeader(appId, leaderId, note);
-      setApplications((prev) =>
-        prev.map((app) =>
-          app.id === appId
-            ? {
-                ...app,
-                currentStatus: 'SENT_TO_LEADER',
-                assignedLeader: updated.assignedLeader,
-              }
-            : app
-        )
-      );
+      setApplications((prev) => prev.map((app) => (app.id === appId ? updated : app)));
     } catch (err: any) {
       const msg =
         err.response?.data?.message || err.message || 'Không thể chỉ định Leader thẩm định';
@@ -79,18 +75,7 @@ export const CandidatesPage: React.FC = () => {
   const handleLeaderReview = async (appId: number, approved: boolean, note?: string) => {
     try {
       const updated = await applicationApi.leaderReview(appId, approved, note);
-      setApplications((prev) =>
-        prev.map((app) =>
-          app.id === appId
-            ? {
-                ...app,
-                currentStatus: updated.currentStatus,
-                leaderReviewNote: updated.leaderReviewNote,
-                rejectionReason: updated.rejectionReason,
-              }
-            : app
-        )
-      );
+      setApplications((prev) => prev.map((app) => (app.id === appId ? updated : app)));
     } catch (err: any) {
       const msg =
         err.response?.data?.message || err.message || 'Không thể gửi kết quả đánh giá của Leader';

@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import './ApplicationsPage.css';
 import { AdminKanbanPage } from './components/AdminKanbanPage';
 import { Application, ApplicationStatus, Interview, Job } from '@/types';
 import { applicationApi, interviewApi, jobApi } from '@/api';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 export const ApplicationsPage: React.FC = () => {
   const [applications, setApplications] = useState<Application[]>([]);
@@ -10,7 +11,7 @@ export const ApplicationsPage: React.FC = () => {
   const [interviews, setInterviews] = useState<Interview[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
-  const fetchApplications = () => {
+  const fetchApplications = useCallback(() => {
     Promise.all([
       applicationApi.getAdminApplications({ size: 200 }).catch((err) => {
         console.warn('Could not load applications:', err);
@@ -23,19 +24,24 @@ export const ApplicationsPage: React.FC = () => {
       interviewApi.getAdminInterviews().catch(() => []),
     ])
       .then(([appRes, jobRes, invRes]) => {
-        setApplications(appRes?.content || []);
-        setJobs(jobRes?.content || []);
-        setInterviews(Array.isArray(invRes) ? invRes : []);
+        if (appRes?.content) setApplications(appRes.content);
+        if (jobRes?.content) setJobs(jobRes.content);
+        if (Array.isArray(invRes)) setInterviews(invRes);
       })
       .finally(() => {
         setLoading(false);
       });
-  };
+  }, []);
 
   useEffect(() => {
     setLoading(true);
     fetchApplications();
-  }, []);
+  }, [fetchApplications]);
+
+  useRealtimeEvent(
+    ['APPLICATION_UPDATED', 'INTERVIEW_UPDATED', 'JOB_UPDATED', 'VISIBILITY_SYNC'],
+    fetchApplications
+  );
 
   const handleUpdateStatus = async (
     appId: number,

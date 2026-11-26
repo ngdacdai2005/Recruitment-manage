@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, Mail, Phone, CreditCard, Briefcase, User as UserIcon } from 'lucide-react';
 import { Employee } from '@/types';
 import { employeeApi } from '@/api';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 export const EmployeeDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -11,15 +12,28 @@ export const EmployeeDetailPage: React.FC = () => {
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const loadEmployee = useCallback((showSpinner = true) => {
     if (!id) return;
-    setLoading(true);
+    if (showSpinner) setLoading(true);
     employeeApi
       .getEmployeeById(Number(id))
       .then((res) => setEmployee(res))
-      .catch(() => setEmployee(null))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (showSpinner) setEmployee(null);
+      })
+      .finally(() => {
+        if (showSpinner) setLoading(false);
+      });
   }, [id]);
+
+  useEffect(() => {
+    loadEmployee(true);
+  }, [loadEmployee]);
+
+  useRealtimeEvent(
+    ['EMPLOYEE_UPDATED', 'USER_UPDATED', 'MASTER_DATA_UPDATED', 'VISIBILITY_SYNC'],
+    () => loadEmployee(false)
+  );
 
   if (loading) {
     return (

@@ -16,6 +16,7 @@ import com.recruitment.entity.User;
 import com.recruitment.entity.enums.ApplicationStatus;
 import com.recruitment.entity.enums.JobStatus;
 import com.recruitment.exception.AppException;
+import com.recruitment.realtime.RealtimePublisher;
 import com.recruitment.repository.ApplicationHistoryRepository;
 import com.recruitment.repository.ApplicationRepository;
 import com.recruitment.repository.CandidateRepository;
@@ -39,6 +40,7 @@ import org.springframework.web.util.HtmlUtils;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -58,6 +60,7 @@ public class ApplicationService {
     private final NotificationService notificationService;
     private final InterviewRepository interviewRepository;
     private final LeaderInterviewSlotRepository leaderSlotRepository;
+    private final RealtimePublisher realtimePublisher;
 
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
@@ -138,6 +141,7 @@ public class ApplicationService {
                 "APPLICATION",
                 "/admin/candidates/" + saved.getId()
         );
+        publishApplicationChange(saved, userId, "Hồ sơ ứng tuyển mới: " + candidate.getFullName());
 
         return saved;
     }
@@ -238,13 +242,16 @@ public class ApplicationService {
                 .changedBy(currentUser)
                 .build());
 
+        publishApplicationChange(saved, currentUser != null ? currentUser.getId() : null, "Thêm mới hồ sơ ứng viên: " + saved.getCandidate().getFullName());
         return saved;
     }
 
     @Transactional
     public void deleteApplication(Long id) {
         Application app = getApplicationById(id);
+        List<Long> relatedUsers = collectRelatedUserIds(app);
         applicationRepository.delete(app);
+        realtimePublisher.publishToStaff("APPLICATION_UPDATED", id, "DELETED", null, null, relatedUsers);
     }
 
     public List<ReviewerResponse> getReviewers() {
@@ -322,6 +329,7 @@ public class ApplicationService {
             );
         }
 
+        publishApplicationChange(updated, currentUser != null ? currentUser.getId() : null, "Đã chuyển hồ sơ tới Leader thẩm định");
         return updated;
     }
 
@@ -387,6 +395,8 @@ public class ApplicationService {
                 "/admin/candidates/" + updated.getId()
         );
 
+        publishApplicationChange(updated, leader != null ? leader.getId() : null,
+                approved ? "Leader đã duyệt ĐẠT CV" : "Leader đánh giá CV chưa đạt");
         return updated;
     }
 
@@ -481,6 +491,7 @@ public class ApplicationService {
         // Thông báo cho Candidate khi trạng thái cập nhật
         notifyCandidateOnStatusChange(updated, toStatus, request.getNote());
 
+        publishApplicationChange(updated, adminUser != null ? adminUser.getId() : null, "Cập nhật trạng thái hồ sơ: " + toStatus.name());
         return updated;
     }
 
@@ -530,6 +541,11 @@ public class ApplicationService {
                 "/admin/candidates/" + updated.getId()
         );
 
+        publishApplicationChange(updated, candidateUserId, "Ứng viên đã rút hồ sơ");
+        if (!interviews.isEmpty()) {
+            realtimePublisher.publishToStaff("INTERVIEW_UPDATED", null, "CANCELLED", null, candidateUserId, List.of(candidateUserId));
+            realtimePublisher.publishToStaff("SLOT_UPDATED", null, "RELEASED", null, candidateUserId, null);
+        }
         return updated;
     }
 
@@ -578,7 +594,32 @@ public class ApplicationService {
                 "/admin/candidates/" + updated.getId()
         );
 
+        publishApplicationChange(updated, candidateUserId, accept ? "Ứng viên đã chấp nhận Offer" : "Ứng viên đã từ chối Offer");
         return updated;
+    }
+
+    private void publishApplicationChange(Application app, Long actorUserId, String message) {
+        if (app == null) return;
+        String status = app.getCurrentStatus() != null ? app.getCurrentStatus().name() : null;
+        realtimePublisher.publishToStaff(
+                "APPLICATION_UPDATED",
+                app.getId(),
+                status,
+                message,
+                actorUserId,
+                collectRelatedUserIds(app)
+        );
+    }
+
+    private List<Long> collectRelatedUserIds(Application app) {
+        List<Long> ids = new ArrayList<>();
+        if (app.getCandidate() != null && app.getCandidate().getUser() != null && app.getCandidate().getUser().getId() != null) {
+            ids.add(app.getCandidate().getUser().getId());
+        }
+        if (app.getAssignedLeader() != null && app.getAssignedLeader().getId() != null) {
+            ids.add(app.getAssignedLeader().getId());
+        }
+        return ids;
     }
 
     private void notifyCandidateOnStatusChange(Application app, ApplicationStatus toStatus, String note) {

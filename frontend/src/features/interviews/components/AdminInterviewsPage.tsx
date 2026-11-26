@@ -23,6 +23,7 @@ import {
 import { leaderSlotApi, ScheduleInterviewRequest } from '@/api';
 import { InterviewEvaluationModal } from './InterviewEvaluationModal';
 import { useAuth } from '@/context/AuthContext';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 interface AdminInterviewsPageProps {
   interviews: Interview[];
@@ -119,7 +120,7 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
     }
   }, [selectedApplication?.id, reschedulingInterview]);
 
-  // Load Leader's available slots whenever interviewerId changes
+  // Load Leader's available slots whenever interviewerId changes or realtime slot update arrives
   useEffect(() => {
     if (!interviewerId) {
       setAvailableSlots([]);
@@ -133,6 +134,17 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
       .catch(() => setAvailableSlots([]))
       .finally(() => setLoadingSlots(false));
   }, [interviewerId]);
+
+  useRealtimeEvent(
+    ['SLOT_UPDATED', 'INTERVIEW_UPDATED', 'VISIBILITY_SYNC'],
+    () => {
+      if (!interviewerId) return;
+      leaderSlotApi
+        .getAvailableSlots(interviewerId)
+        .then((res) => setAvailableSlots(res || []))
+        .catch(() => {});
+    }
+  );
 
   const handleSelectSlotChip = (slot: LeaderInterviewSlot) => {
     setSelectedSlotId(slot.id);

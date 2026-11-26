@@ -13,6 +13,7 @@ import {
 import { Job } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useMasterData } from '@/context/MasterDataContext';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 import { jobApi } from '@/api/jobApi';
 import { formatSalaryRange } from '@/utils/applicationStatus';
 
@@ -40,25 +41,29 @@ export const JobListingPage: React.FC<JobListingPageProps> = ({
   const [selectedLocation, setSelectedLocation] = useState<string>('ALL');
   const [sortBy, setSortBy] = useState<'NEWEST' | 'SALARY_DESC'>('NEWEST');
 
-  useEffect(() => {
-    let isMounted = true;
-    setLoading(true);
+  const loadPublicJobs = (showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     jobApi.getPublicJobs({ size: 100, sortBy: 'createdAt', direction: 'desc' })
       .then(res => {
-        if (isMounted) {
-          setJobs(res?.content || []);
-        }
+        setJobs(res?.content || []);
       })
       .catch(err => {
         console.warn('Failed to load public jobs from API:', err);
-        if (isMounted) setJobs([]);
+        if (showSpinner) setJobs([]);
       })
       .finally(() => {
-        if (isMounted) setLoading(false);
+        if (showSpinner) setLoading(false);
       });
+  };
 
-    return () => { isMounted = false; };
+  useEffect(() => {
+    loadPublicJobs(true);
   }, []);
+
+  useRealtimeEvent(
+    ['JOB_UPDATED', 'MASTER_DATA_UPDATED', 'VISIBILITY_SYNC'],
+    () => loadPublicJobs(false)
+  );
 
   const deptList = departments;
 

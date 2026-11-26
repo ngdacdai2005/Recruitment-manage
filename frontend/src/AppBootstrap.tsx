@@ -3,6 +3,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { MasterDataProvider } from './context/MasterDataContext';
+import { RealtimeProvider } from './context/RealtimeContext';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 
 interface AppBootstrapProps {
@@ -14,11 +15,13 @@ export const AppBootstrap: React.FC<AppBootstrapProps> = ({ children }) => {
     <ErrorBoundary>
       <ThemeProvider>
         <AuthProvider>
-          <MasterDataProvider>
-            <BrowserRouter>
-              {children}
-            </BrowserRouter>
-          </MasterDataProvider>
+          <RealtimeProvider>
+            <MasterDataProvider>
+              <BrowserRouter>
+                {children}
+              </BrowserRouter>
+            </MasterDataProvider>
+          </RealtimeProvider>
         </AuthProvider>
       </ThemeProvider>
     </ErrorBoundary>

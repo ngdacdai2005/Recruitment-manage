@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   FileText,
   CheckCircle2,
@@ -12,6 +12,7 @@ import { Job, RecruitmentReport } from '@/types';
 import { jobApi, reportApi } from '@/api';
 import { getToken } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 export const ReportsPage: React.FC = () => {
   const { currentRole } = useAuth();
@@ -25,17 +26,24 @@ export const ReportsPage: React.FC = () => {
   const [toDate, setToDate] = useState('');
   const [jobId, setJobId] = useState<string>('');
 
-  const fetchReport = (params?: { fromDate?: string; toDate?: string; jobId?: number }) => {
-    setLoading(true);
-    reportApi
-      .getRecruitmentReport(params)
-      .then((res) => setReport(res))
-      .catch((err) => {
-        console.warn('Could not load recruitment report:', err);
-        setReport(null);
-      })
-      .finally(() => setLoading(false));
-  };
+  const fetchReport = useCallback(
+    (params?: { fromDate?: string; toDate?: string; jobId?: number }, showSpinner = true) => {
+      if (showSpinner) setLoading(true);
+      reportApi
+        .getRecruitmentReport(params)
+        .then((res) => {
+          if (res) setReport(res);
+        })
+        .catch((err) => {
+          console.warn('Could not load recruitment report:', err);
+          if (showSpinner) setReport(null);
+        })
+        .finally(() => {
+          if (showSpinner) setLoading(false);
+        });
+    },
+    []
+  );
 
   useEffect(() => {
     fetchReport();
@@ -43,7 +51,27 @@ export const ReportsPage: React.FC = () => {
       .getAdminJobs({ size: 100 })
       .then((res) => setJobs(res?.content || []))
       .catch(() => setJobs([]));
-  }, []);
+  }, [fetchReport]);
+
+  useRealtimeEvent(
+    ['APPLICATION_UPDATED', 'INTERVIEW_UPDATED', 'JOB_UPDATED', 'VISIBILITY_SYNC'],
+    () => {
+      fetchReport(
+        {
+          fromDate: fromDate || undefined,
+          toDate: toDate || undefined,
+          jobId: jobId ? Number(jobId) : undefined,
+        },
+        false
+      );
+      jobApi
+        .getAdminJobs({ size: 100 })
+        .then((res) => {
+          if (res?.content) setJobs(res.content);
+        })
+        .catch(() => {});
+    }
+  );
 
   const handleApplyFilter = (e: React.FormEvent) => {
     e.preventDefault();

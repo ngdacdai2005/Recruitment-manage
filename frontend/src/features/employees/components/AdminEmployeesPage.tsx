@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { Employee, Position, Department, Gender, ContractType } from '@/types';
 import { useAuth } from '@/context/AuthContext';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 import { employeeApi, positionApi, departmentApi } from '@/api';
 
 export const AdminEmployeesPage: React.FC = () => {
@@ -85,9 +86,9 @@ export const AdminEmployeesPage: React.FC = () => {
   const [formData, setFormData] = useState(initialFormData);
 
   // Load backend data if available
-  const fetchEmployeesData = async () => {
+  const fetchEmployeesData = async (showSpinner = true) => {
     if (!isBackendOnline) return;
-    setLoading(true);
+    if (showSpinner) setLoading(true);
     try {
       const [empRes, posRes, deptRes] = await Promise.all([
         employeeApi.getEmployees({ size: 100 }).catch(err => {
@@ -106,27 +107,34 @@ export const AdminEmployeesPage: React.FC = () => {
 
       if (empRes && empRes.content) {
         setEmployees(empRes.content);
-      } else {
+      } else if (showSpinner) {
         setEmployees([]);
       }
       if (posRes && Array.isArray(posRes)) {
         setPositions(posRes);
-      } else {
+      } else if (showSpinner) {
         setPositions([]);
       }
       if (deptRes && Array.isArray(deptRes)) {
         setDepartments(deptRes);
-      } else {
+      } else if (showSpinner) {
         setDepartments([]);
       }
     } finally {
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchEmployeesData();
+    void fetchEmployeesData(true);
   }, [isBackendOnline]);
+
+  useRealtimeEvent(
+    ['EMPLOYEE_UPDATED', 'APPLICATION_UPDATED', 'MASTER_DATA_UPDATED', 'USER_UPDATED', 'VISIBILITY_SYNC'],
+    () => {
+      void fetchEmployeesData(false);
+    }
+  );
 
   const showNotification = (type: 'success' | 'error', text: string) => {
     setFeedbackMsg({ type, text });
@@ -480,7 +488,7 @@ export const AdminEmployeesPage: React.FC = () => {
 
         <div className="flex items-center gap-3">
           <button
-            onClick={fetchEmployeesData}
+            onClick={() => void fetchEmployeesData(true)}
             title="Làm mới dữ liệu từ máy chủ"
             className="p-2 border border-slate-200 rounded-xl hover:bg-slate-50 text-slate-600 transition-colors"
           >

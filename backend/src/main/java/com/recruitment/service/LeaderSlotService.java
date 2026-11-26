@@ -5,6 +5,7 @@ import com.recruitment.dto.response.LeaderSlotSummaryResponse;
 import com.recruitment.entity.LeaderInterviewSlot;
 import com.recruitment.entity.User;
 import com.recruitment.exception.AppException;
+import com.recruitment.realtime.RealtimePublisher;
 import com.recruitment.repository.LeaderInterviewSlotRepository;
 import com.recruitment.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,7 @@ public class LeaderSlotService {
 
     private final LeaderInterviewSlotRepository slotRepository;
     private final UserRepository userRepository;
+    private final RealtimePublisher realtimePublisher;
 
     public LeaderSlotSummaryResponse getMySlots(Long leaderId) {
         LocalDate today = LocalDate.now();
@@ -84,7 +86,9 @@ public class LeaderSlotService {
                 .note(req.getNote())
                 .build();
 
-        return slotRepository.save(slot);
+        LeaderInterviewSlot saved = slotRepository.save(slot);
+        realtimePublisher.publishToStaff("SLOT_UPDATED", saved.getId(), "CREATED", "Đã thêm khung giờ phỏng vấn mới", leaderId, List.of(leaderId));
+        return saved;
     }
 
     @Transactional
@@ -99,6 +103,8 @@ public class LeaderSlotService {
             throw new AppException("Khung giờ này đã được HR đặt lịch phỏng vấn, không thể xóa", HttpStatus.BAD_REQUEST);
         }
 
+        Long leaderId = slot.getLeader() != null ? slot.getLeader().getId() : currentUserId;
         slotRepository.delete(slot);
+        realtimePublisher.publishToStaff("SLOT_UPDATED", slotId, "DELETED", null, currentUserId, leaderId != null ? List.of(leaderId) : null);
     }
 }

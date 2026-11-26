@@ -20,5 +20,11 @@ export const notificationApi = {
       method: 'PATCH',
     });
   },
+
+  markAllAsRead: async (): Promise<void> => {
+    return request<void>('/notifications/read-all', {
+      method: 'PATCH',
+    });
+  },
 };
 

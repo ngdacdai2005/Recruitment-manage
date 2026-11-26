@@ -30,6 +30,13 @@ public class CustomUserDetails implements UserDetails {
         this.tokenVersion = user.getTokenVersion() != null ? user.getTokenVersion() : 0;
     }
 
+    public String getRoleName() {
+        return authorities.stream()
+                .map(GrantedAuthority::getAuthority)
+                .findFirst()
+                .orElse(null);
+    }
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return authorities;

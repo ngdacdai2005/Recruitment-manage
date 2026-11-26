@@ -3,6 +3,7 @@ package com.recruitment.controller;
 import com.recruitment.dto.response.ApiResponse;
 import com.recruitment.entity.Department;
 import com.recruitment.exception.AppException;
+import com.recruitment.realtime.RealtimePublisher;
 import com.recruitment.repository.DepartmentRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,6 +23,7 @@ import java.util.List;
 public class DepartmentController {
 
     private final DepartmentRepository departmentRepository;
+    private final RealtimePublisher realtimePublisher;
 
     @GetMapping
     @Operation(summary = "Lấy danh sách các phòng ban đang hoạt động (Public)")
@@ -46,6 +48,7 @@ public class DepartmentController {
             department.setIsActive(true);
         }
         Department saved = departmentRepository.save(department);
+        realtimePublisher.publishToAll("MASTER_DATA_UPDATED", saved.getId() != null ? saved.getId().longValue() : null, "DEPARTMENT_CREATED", null, null);
         return ResponseEntity.ok(ApiResponse.ok("Tạo phòng ban thành công", saved));
     }
 }

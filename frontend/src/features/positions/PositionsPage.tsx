@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Search, X } from 'lucide-react';
 import { Department, Position } from '@/types';
 import { departmentApi, positionApi } from '@/api';
 import { Table, Column } from '@/components/ui/Table';
 import { useAuth } from '@/context/AuthContext';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 export const PositionsPage: React.FC = () => {
   const { currentRole } = useAuth();
@@ -21,19 +22,32 @@ export const PositionsPage: React.FC = () => {
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    setLoading(true);
+  const loadPositions = useCallback((showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     Promise.all([
-      positionApi.getAllPositions().catch(() => []),
-      departmentApi.getDepartments().catch(() => []),
+      positionApi.getAllPositions().catch(() => null),
+      departmentApi.getDepartments().catch(() => null),
     ])
       .then(([posRes, deptRes]) => {
-        setPositions(posRes || []);
-        setDepartments(deptRes || []);
-        if (deptRes && deptRes.length > 0) setDepartmentId(deptRes[0].id);
+        if (posRes) setPositions(posRes);
+        if (deptRes) {
+          setDepartments(deptRes);
+          if (deptRes.length > 0 && showSpinner) setDepartmentId(deptRes[0].id);
+        }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (showSpinner) setLoading(false);
+      });
   }, []);
+
+  useEffect(() => {
+    loadPositions(true);
+  }, [loadPositions]);
+
+  useRealtimeEvent(
+    ['MASTER_DATA_UPDATED', 'VISIBILITY_SYNC'],
+    () => loadPositions(false)
+  );
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();

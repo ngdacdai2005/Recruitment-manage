@@ -536,11 +536,10 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
             setStatusFilter('ALL');
             setPage(1);
           }}
-          className={`bg-white p-4 rounded-2xl border text-left flex items-center justify-between transition-all ${
-            statusFilter === 'ALL'
+          className={`bg-white p-4 rounded-2xl border text-left flex items-center justify-between transition-all ${statusFilter === 'ALL'
               ? 'border-indigo-400 ring-1 ring-indigo-200'
               : 'border-slate-200 hover:border-slate-300'
-          }`}
+            }`}
         >
           <div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -559,11 +558,10 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
             setStatusFilter('APPLIED');
             setPage(1);
           }}
-          className={`bg-white p-4 rounded-2xl border text-left flex items-center justify-between transition-all ${
-            statusFilter === 'APPLIED'
+          className={`bg-white p-4 rounded-2xl border text-left flex items-center justify-between transition-all ${statusFilter === 'APPLIED'
               ? 'border-slate-400 ring-1 ring-slate-200'
               : 'border-slate-200 hover:border-slate-300'
-          }`}
+            }`}
         >
           <div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -582,11 +580,10 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
             setStatusFilter('SENT_TO_LEADER');
             setPage(1);
           }}
-          className={`bg-white p-4 rounded-2xl border text-left flex items-center justify-between transition-all ${
-            statusFilter === 'SENT_TO_LEADER'
+          className={`bg-white p-4 rounded-2xl border text-left flex items-center justify-between transition-all ${statusFilter === 'SENT_TO_LEADER'
               ? 'border-amber-400 ring-1 ring-amber-200'
               : 'border-slate-200 hover:border-slate-300'
-          }`}
+            }`}
         >
           <div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -605,11 +602,10 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
             setStatusFilter('WAIT_INTERVIEW');
             setPage(1);
           }}
-          className={`bg-white p-4 rounded-2xl border text-left flex items-center justify-between transition-all ${
-            statusFilter === 'WAIT_INTERVIEW'
+          className={`bg-white p-4 rounded-2xl border text-left flex items-center justify-between transition-all ${statusFilter === 'WAIT_INTERVIEW'
               ? 'border-blue-400 ring-1 ring-blue-200'
               : 'border-slate-200 hover:border-slate-300'
-          }`}
+            }`}
         >
           <div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -628,11 +624,10 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
             setStatusFilter('HIRED');
             setPage(1);
           }}
-          className={`col-span-2 sm:col-span-1 bg-white p-4 rounded-2xl border text-left flex items-center justify-between transition-all ${
-            statusFilter === 'HIRED'
+          className={`col-span-2 sm:col-span-1 bg-white p-4 rounded-2xl border text-left flex items-center justify-between transition-all ${statusFilter === 'HIRED'
               ? 'border-emerald-400 ring-1 ring-emerald-200'
               : 'border-slate-200 hover:border-slate-300'
-          }`}
+            }`}
         >
           <div>
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
@@ -847,29 +842,29 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
 
                         {(app.currentStatus === 'SENT_TO_LEADER' ||
                           app.currentStatus === 'SCREENING') && (
-                          <div className="flex items-center gap-1.5">
-                            {canLeaderReview ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setReviewingApp(app);
-                                  setLeaderReviewNote(app.leaderReviewNote || '');
-                                }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px]"
-                                title="Nhấn để duyệt CV"
-                              >
-                                <Check className="w-3 h-3" />
-                                <span>
-                                  Đã gửi Leader ({app.assignedLeader?.fullName?.split(' ').pop() || 'Leader'})
+                            <div className="flex items-center gap-1.5">
+                              {canLeaderReview ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setReviewingApp(app);
+                                    setLeaderReviewNote(app.leaderReviewNote || '');
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-bold text-[11px]"
+                                  title="Nhấn để duyệt CV"
+                                >
+                                  <Check className="w-3 h-3" />
+                                  <span>
+                                    Đã gửi Leader ({app.assignedLeader?.fullName?.split(' ').pop() || 'Leader'})
+                                  </span>
+                                </button>
+                              ) : (
+                                <span className="text-[11px] text-amber-700 font-medium">
+                                  Đang chờ {app.assignedLeader?.fullName || 'Leader'} duyệt
                                 </span>
-                              </button>
-                            ) : (
-                              <span className="text-[11px] text-amber-700 font-medium">
-                                Đang chờ {app.assignedLeader?.fullName || 'Leader'} duyệt
-                              </span>
-                            )}
-                          </div>
-                        )}
+                              )}
+                            </div>
+                          )}
 
                         {app.currentStatus === 'PENDING_SCHEDULE' && (
                           canCreateOrTransition ? (
@@ -887,45 +882,45 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
 
                         {(app.currentStatus === 'INTERVIEW_SCHEDULED' ||
                           app.currentStatus === 'INTERVIEW') && (
-                          <div className="flex items-center gap-1.5">
-                            {interviewerName && (
-                              <Link
-                                to={
-                                  scheduledInv
-                                    ? `/admin/interviews/${scheduledInv.id}`
-                                    : `/admin/interviews?search=${encodeURIComponent(
+                            <div className="flex items-center gap-1.5">
+                              {interviewerName && (
+                                <Link
+                                  to={
+                                    scheduledInv
+                                      ? `/admin/interviews/${scheduledInv.id}`
+                                      : `/admin/interviews?search=${encodeURIComponent(
                                         app.candidate?.fullName || ''
                                       )}`
-                                }
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold text-[11px]"
-                              >
-                                <UserIcon className="w-3 h-3" />
-                                <span>{interviewerName}</span>
-                              </Link>
-                            )}
-                            {scheduledInv ? (
-                              <button
-                                type="button"
-                                onClick={() => navigate(`/admin/interviews/${scheduledInv.id}`)}
-                                className="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10.5px]"
-                              >
-                                Chấm điểm PV
-                              </button>
-                            ) : canCreateOrTransition ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEvaluatingApp(app);
-                                  setEvalResult('PASS');
-                                  setEvalNote('');
-                                }}
-                                className="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10.5px]"
-                              >
-                                Đánh giá
-                              </button>
-                            ) : null}
-                          </div>
-                        )}
+                                  }
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold text-[11px]"
+                                >
+                                  <UserIcon className="w-3 h-3" />
+                                  <span>{interviewerName}</span>
+                                </Link>
+                              )}
+                              {scheduledInv ? (
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(`/admin/interviews/${scheduledInv.id}`)}
+                                  className="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10.5px]"
+                                >
+                                  Chấm điểm PV
+                                </button>
+                              ) : canCreateOrTransition ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEvaluatingApp(app);
+                                    setEvalResult('PASS');
+                                    setEvalNote('');
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10.5px]"
+                                >
+                                  Đánh giá
+                                </button>
+                              ) : null}
+                            </div>
+                          )}
 
                         {app.currentStatus === 'INTERVIEW_PASSED' && (
                           canCreateOrTransition ? (
@@ -1047,11 +1042,10 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                 key={p}
                 type="button"
                 onClick={() => setPage(p)}
-                className={`w-7 h-7 rounded-full text-xs font-bold transition-colors ${
-                  p === safePage
+                className={`w-7 h-7 rounded-full text-xs font-bold transition-colors ${p === safePage
                     ? 'bg-rose-500 text-white'
                     : 'text-slate-600 hover:bg-slate-100'
-                }`}
+                  }`}
               >
                 {p}
               </button>
@@ -1110,11 +1104,10 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                     return (
                       <label
                         key={r.id}
-                        className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
-                          selected
+                        className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${selected
                             ? 'bg-amber-50/70 border-amber-400'
                             : 'bg-white border-slate-200 hover:bg-slate-50'
-                        }`}
+                          }`}
                       >
                         <input
                           type="radio"

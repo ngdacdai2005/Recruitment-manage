@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bookmark,
@@ -13,6 +13,7 @@ import {
 import { Application, Job } from '@/types';
 import { applicationApi, savedJobApi, SavedJobItem } from '@/api';
 import { useAuth } from '@/context/AuthContext';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 import { ApplyModal } from '@/components/candidate/ApplyModal';
 import { ROUTES } from '@/constants/routes.constants';
 import { formatSalaryRange } from '@/utils/applicationStatus';
@@ -24,25 +25,32 @@ export const SavedJobsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedJobToApply, setSelectedJobToApply] = useState<Job | null>(null);
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = useCallback(async (showSpinner = true) => {
+    if (showSpinner) setLoading(true);
     try {
       const [savedRes, appRes] = await Promise.all([
-        savedJobApi.getSavedJobs().catch(() => []),
+        savedJobApi.getSavedJobs().catch(() => null),
         currentUser?.role === 'ROLE_CANDIDATE'
-          ? applicationApi.getMyApplications().catch(() => [])
+          ? applicationApi.getMyApplications().catch(() => null)
           : Promise.resolve([]),
       ]);
-      setSavedJobs(Array.isArray(savedRes) ? savedRes : []);
-      setApplications(Array.isArray(appRes) ? appRes : []);
+      if (Array.isArray(savedRes)) setSavedJobs(savedRes);
+      if (Array.isArray(appRes)) setApplications(appRes);
     } finally {
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     }
-  };
+  }, [currentUser?.role]);
 
   useEffect(() => {
-    loadData();
-  }, [currentUser?.id]);
+    void loadData(true);
+  }, [currentUser?.id, loadData]);
+
+  useRealtimeEvent(
+    ['JOB_UPDATED', 'APPLICATION_UPDATED', 'VISIBILITY_SYNC'],
+    () => {
+      void loadData(false);
+    }
+  );
 
   const handleUnsave = async (jobId: number) => {
     await toggleSaveJob(jobId);

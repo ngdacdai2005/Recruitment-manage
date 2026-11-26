@@ -1,8 +1,9 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { Department, Position } from '../types';
 import { departmentApi } from '../api/departmentApi';
 import { positionApi } from '../api/employeeApi';
 import { useAuth } from './AuthContext';
+import { useRealtimeEvent } from './RealtimeContext';
 
 interface MasterDataContextType {
   departments: Department[];
@@ -19,7 +20,7 @@ export const MasterDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [positions, setPositions] = useState<Position[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
-  const fetchMasterData = async () => {
+  const fetchMasterData = useCallback(async () => {
     setIsLoading(true);
     try {
       const [deptRes, posRes] = await Promise.all([
@@ -34,12 +35,19 @@ export const MasterDataProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   // Prefetch ngay khi backend online hoặc user thay đổi
   useEffect(() => {
-    fetchMasterData();
-  }, [isBackendOnline, currentUser?.id]);
+    void fetchMasterData();
+  }, [isBackendOnline, currentUser?.id, fetchMasterData]);
+
+  useRealtimeEvent(
+    ['MASTER_DATA_UPDATED', 'VISIBILITY_SYNC'],
+    () => {
+      void fetchMasterData();
+    }
+  );
 
   return (
     <MasterDataContext.Provider

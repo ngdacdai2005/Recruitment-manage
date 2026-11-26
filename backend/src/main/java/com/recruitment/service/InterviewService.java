@@ -10,6 +10,7 @@ import com.recruitment.entity.LeaderInterviewSlot;
 import com.recruitment.entity.User;
 import com.recruitment.entity.enums.ApplicationStatus;
 import com.recruitment.exception.AppException;
+import com.recruitment.realtime.RealtimePublisher;
 import com.recruitment.repository.ApplicationHistoryRepository;
 import com.recruitment.repository.ApplicationRepository;
 import com.recruitment.repository.InterviewEvaluationRepository;
@@ -26,6 +27,7 @@ import org.springframework.web.util.HtmlUtils;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -41,6 +43,7 @@ public class InterviewService {
     private final LeaderInterviewSlotRepository leaderSlotRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final RealtimePublisher realtimePublisher;
 
     @Value("${app.frontend.url:http://localhost:5173}")
     private String frontendUrl;
@@ -152,6 +155,13 @@ public class InterviewService {
                 "/admin/interviews/" + saved.getId()
         );
 
+        Long actorId = currentUser != null ? currentUser.getId() : null;
+        publishInterviewChange(saved, actorId, "Đã lên lịch phỏng vấn mới");
+        publishApplicationSync(app, actorId);
+        if (bookedSlot != null) {
+            realtimePublisher.publishToStaff("SLOT_UPDATED", bookedSlot.getId(), "BOOKED", null, actorId, List.of(interviewer.getId()));
+        }
+
         return saved;
     }
 
@@ -217,6 +227,12 @@ public class InterviewService {
                     "/admin/interviews/" + interview.getId()
             );
         }
+
+        Long actorId = currentUser != null ? currentUser.getId() : null;
+        publishInterviewChange(saved, actorId, "Lịch phỏng vấn đã bị hủy");
+        publishApplicationSync(app, actorId);
+        realtimePublisher.publishToStaff("SLOT_UPDATED", null, "RELEASED", null, actorId,
+                interview.getInterviewer() != null ? List.of(interview.getInterviewer().getId()) : null);
 
         return saved;
     }
@@ -312,6 +328,10 @@ public class InterviewService {
                 "/admin/interviews/" + saved.getId()
         );
 
+        Long actorId = currentUser != null ? currentUser.getId() : null;
+        publishInterviewChange(saved, actorId, "Đã cập nhật thời gian phỏng vấn");
+        realtimePublisher.publishToStaff("SLOT_UPDATED", req.getSlotId(), "UPDATED", null, actorId, List.of(interviewer.getId()));
+
         return saved;
     }
 
@@ -349,6 +369,8 @@ public class InterviewService {
                 "/admin/interviews/" + saved.getId()
         );
 
+        publishInterviewChange(saved, candidateUserId, "Ứng viên đã xác nhận tham gia phỏng vấn");
+
         return saved;
     }
 
@@ -384,6 +406,8 @@ public class InterviewService {
                     "/admin/interviews/" + saved.getId()
             );
         }
+
+        publishInterviewChange(saved, candidateUserId, "Ứng viên vừa gửi yêu cầu đổi lịch phỏng vấn");
 
         return saved;
     }
@@ -513,6 +537,12 @@ public class InterviewService {
             }
         }
 
+        Long actorId = evaluator != null ? evaluator.getId() : null;
+        publishInterviewChange(interview, actorId, "Đã cập nhật kết quả đánh giá phỏng vấn");
+        if (interview.getApplication() != null) {
+            publishApplicationSync(interview.getApplication(), actorId);
+        }
+
         return saved;
     }
 
@@ -556,6 +586,38 @@ public class InterviewService {
                 || endDateTime.toLocalTime().isAfter(slot.getEndTime())) {
             throw new AppException("Khung giờ phỏng vấn phải nằm trong khoảng " + slot.getStartTime() + " - " + slot.getEndTime() + " của slot đã chọn", HttpStatus.BAD_REQUEST);
         }
+    }
+
+    private void publishInterviewChange(Interview inv, Long actorUserId, String message) {
+        if (inv == null) return;
+        List<Long> extraUsers = new ArrayList<>();
+        if (inv.getInterviewer() != null && inv.getInterviewer().getId() != null) {
+            extraUsers.add(inv.getInterviewer().getId());
+        }
+        Application app = inv.getApplication();
+        if (app != null && app.getCandidate() != null && app.getCandidate().getUser() != null && app.getCandidate().getUser().getId() != null) {
+            extraUsers.add(app.getCandidate().getUser().getId());
+        }
+        realtimePublisher.publishToStaff("INTERVIEW_UPDATED", inv.getId(), inv.getStatus(), message, actorUserId, extraUsers);
+    }
+
+    private void publishApplicationSync(Application app, Long actorUserId) {
+        if (app == null) return;
+        List<Long> extraUsers = new ArrayList<>();
+        if (app.getCandidate() != null && app.getCandidate().getUser() != null && app.getCandidate().getUser().getId() != null) {
+            extraUsers.add(app.getCandidate().getUser().getId());
+        }
+        if (app.getAssignedLeader() != null && app.getAssignedLeader().getId() != null) {
+            extraUsers.add(app.getAssignedLeader().getId());
+        }
+        realtimePublisher.publishToStaff(
+                "APPLICATION_UPDATED",
+                app.getId(),
+                app.getCurrentStatus() != null ? app.getCurrentStatus().name() : null,
+                null,
+                actorUserId,
+                extraUsers
+        );
     }
 
     private void notifyHrTeam(String title, String content, String linkUrl) {

@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Application } from '@/types';
 import { useAuth } from '@/context/AuthContext';
+import { useRealtimeEvent } from '@/context/RealtimeContext';
 import { applicationApi } from '@/api';
 import { ApplicationTrackingPage } from './components/ApplicationTrackingView';
 import { FileText, Clock, ExternalLink, Building2 } from 'lucide-react';
@@ -13,22 +14,27 @@ export const MyApplicationsPage: React.FC = () => {
   const [applications, setApplications] = useState<Application[]>([]);
   const [selectedApp, setSelectedApp] = useState<Application | null>(null);
 
-  useEffect(() => {
-    let isMounted = true;
+  const loadApplications = useCallback(() => {
     applicationApi
       .getMyApplications()
       .then((res) => {
-        if (isMounted) setApplications(res || []);
+        const list = res || [];
+        setApplications(list);
+        setSelectedApp((prev) => (prev ? list.find((a) => a.id === prev.id) || prev : null));
       })
       .catch((err) => {
         console.warn('Could not fetch applications:', err);
-        if (isMounted) setApplications([]);
       });
-
-    return () => {
-      isMounted = false;
-    };
   }, []);
+
+  useEffect(() => {
+    loadApplications();
+  }, [loadApplications]);
+
+  useRealtimeEvent(
+    ['APPLICATION_UPDATED', 'INTERVIEW_UPDATED', 'VISIBILITY_SYNC'],
+    loadApplications
+  );
 
   const myApps = applications.filter(
     (app) =>

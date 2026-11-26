@@ -5,6 +5,7 @@ import com.recruitment.entity.Department;
 import com.recruitment.entity.Position;
 import com.recruitment.exception.AppException;
 import com.recruitment.mapper.EmployeeMapper;
+import com.recruitment.realtime.RealtimePublisher;
 import com.recruitment.repository.DepartmentRepository;
 import com.recruitment.repository.PositionRepository;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ public class PositionService {
     private final PositionRepository positionRepository;
     private final DepartmentRepository departmentRepository;
     private final EmployeeMapper employeeMapper;
+    private final RealtimePublisher realtimePublisher;
 
     public List<PositionResponse> getAllPositions() {
         return positionRepository.findAll().stream()
@@ -60,6 +62,8 @@ public class PositionService {
                 .isActive(true)
                 .build();
 
-        return employeeMapper.toPositionResponse(positionRepository.save(position));
+        Position saved = positionRepository.save(position);
+        realtimePublisher.publishToAll("MASTER_DATA_UPDATED", saved.getId(), "POSITION_CREATED", null, null);
+        return employeeMapper.toPositionResponse(saved);
     }
 }
