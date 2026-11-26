@@ -32,7 +32,7 @@ interface AdminCandidatesPageProps {
   applications: Application[];
   jobs?: Job[];
   interviews?: Interview[];
-  onUpdateStatus?: (appId: number, toStatus: ApplicationStatus, reason?: string, note?: string) => Promise<void> | void;
+  onUpdateStatus?: (appId: number, toStatus: ApplicationStatus, reason?: string, note?: string) => Promise<Application | void> | void;
   onAssignLeader?: (appId: number, leaderId: number, note?: string) => Promise<void> | void;
   onLeaderReview?: (appId: number, approved: boolean, note?: string) => Promise<void> | void;
   onManualCreate?: (payload: ManualApplicationRequest) => Promise<void>;
@@ -104,7 +104,7 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
   const [hiringApp, setHiringApp] = useState<Application | null>(null);
   const [offeringApp, setOfferingApp] = useState<Application | null>(null);
   const [offerNote, setOfferNote] = useState('');
-  const [hiredSuccessToast, setHiredSuccessToast] = useState<{ candidateName: string } | null>(null);
+  const [hiredSuccessToast, setHiredSuccessToast] = useState<{ candidateName: string; jobClosed?: boolean; jobTitle?: string } | null>(null);
   const [businessError, setBusinessError] = useState<string | null>(null);
 
   // Manual Add Candidate modal
@@ -455,16 +455,21 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
     if (!hiringApp || !onUpdateStatus) return;
     const candidateName = hiringApp.candidate?.fullName || 'Ứng viên';
     try {
-      await onUpdateStatus(
+      const updated = await onUpdateStatus(
         hiringApp.id,
         'HIRED',
         undefined,
         'Ứng viên nhận việc. Tự động khởi tạo hồ sơ nhân sự.'
       );
       setHiringApp(null);
-      setHiredSuccessToast({ candidateName });
+      setHiredSuccessToast({
+        candidateName,
+        jobClosed: updated?.job?.status === 'CLOSED',
+        jobTitle: updated?.job?.title || hiringApp.job?.title,
+      });
       setTimeout(() => setHiredSuccessToast(null), 8000);
     } catch (err: any) {
+      setHiringApp(null);
       setBusinessError(err?.message || 'Không thể hoàn tất tuyển dụng');
     }
   };
@@ -508,6 +513,11 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
             <span>
               Tuyển dụng thành công <strong>{hiredSuccessToast.candidateName}</strong>! Hệ thống đã
               tự động khởi tạo Hồ sơ nhân sự.
+              {hiredSuccessToast.jobClosed && (
+                <>
+                  {' '}Yêu cầu <strong>{hiredSuccessToast.jobTitle || 'tuyển dụng'}</strong> đã đủ chỉ tiêu và <strong>tự động đóng</strong>.
+                </>
+              )}
             </span>
           </div>
           <Link to="/admin/employees" className="font-bold text-emerald-700 hover:underline">

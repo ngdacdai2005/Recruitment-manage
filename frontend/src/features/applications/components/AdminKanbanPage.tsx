@@ -51,7 +51,7 @@ interface AdminKanbanPageProps {
     toStatus: ApplicationStatus,
     reason?: string,
     note?: string
-  ) => Promise<void> | void;
+  ) => Promise<Application | void> | void;
   onAssignLeader?: (appId: number, leaderId: number, note?: string) => Promise<void> | void;
   onLeaderReview?: (appId: number, approved: boolean, note?: string) => Promise<void> | void;
 }
@@ -96,7 +96,7 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
 
   // Hire Confirmation modal state
   const [hiringApp, setHiringApp] = useState<Application | null>(null);
-  const [hiredSuccessToast, setHiredSuccessToast] = useState<{ candidateName: string } | null>(null);
+  const [hiredSuccessToast, setHiredSuccessToast] = useState<{ candidateName: string; jobClosed?: boolean; jobTitle?: string } | null>(null);
 
   // Send Offer modal state
   const [offeringApp, setOfferingApp] = useState<Application | null>(null);
@@ -441,18 +441,23 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
     if (!hiringApp) return;
     const candidateName = hiringApp.candidate?.fullName || 'Ứng viên';
     try {
-      await onUpdateStatus(
+      const updated = await onUpdateStatus(
         hiringApp.id,
         'HIRED',
         undefined,
         'Ứng viên nhận việc ngày đầu tiên. Tự động khởi tạo hồ sơ nhân sự.'
       );
       setHiringApp(null);
-      setHiredSuccessToast({ candidateName });
+      setHiredSuccessToast({
+        candidateName,
+        jobClosed: updated?.job?.status === 'CLOSED',
+        jobTitle: updated?.job?.title || hiringApp.job?.title,
+      });
       setTimeout(() => {
         setHiredSuccessToast(null);
       }, 8000);
     } catch (err: any) {
+      setHiringApp(null);
       setBusinessError(err?.message || 'Không thể hoàn tất tuyển dụng.');
     }
   };
@@ -569,6 +574,11 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
               <p className="text-xs text-emerald-700">
                 Hệ thống đã <strong>tự động tạo mới 1 Hồ sơ nhân sự</strong> tương ứng trong danh
                 sách nhân viên công ty.
+                {hiredSuccessToast.jobClosed && (
+                  <>
+                    {' '}Yêu cầu <strong>{hiredSuccessToast.jobTitle || 'tuyển dụng'}</strong> đã đủ chỉ tiêu và <strong>tự động đóng</strong>.
+                  </>
+                )}
               </p>
             </div>
           </div>

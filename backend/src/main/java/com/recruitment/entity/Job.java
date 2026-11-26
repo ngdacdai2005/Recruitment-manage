@@ -89,5 +89,8 @@ public class Job {
 
     @LastModifiedDate
     private LocalDateTime updatedAt;
+
+    @Transient
+    private Long hiredCount;
 }
 

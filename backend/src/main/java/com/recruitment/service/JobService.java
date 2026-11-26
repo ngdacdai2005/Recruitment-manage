@@ -4,6 +4,7 @@ import com.recruitment.dto.response.PageResponse;
 import com.recruitment.entity.Department;
 import com.recruitment.entity.Job;
 import com.recruitment.entity.User;
+import com.recruitment.entity.enums.ApplicationStatus;
 import com.recruitment.entity.enums.JobStatus;
 import com.recruitment.exception.AppException;
 import com.recruitment.realtime.RealtimePublisher;
@@ -21,7 +22,10 @@ import org.springframework.util.StringUtils;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 @Service
@@ -45,6 +49,7 @@ public class JobService {
 
     public PageResponse<Job> getPublicJobs(String keyword, Integer departmentId, String location, String jobLevel, String employmentType, Pageable pageable) {
         Page<Job> page = jobRepository.searchPublicJobs(keyword, departmentId, location, jobLevel, employmentType, pageable);
+        enrichHiredCounts(page.getContent());
         return PageResponse.from(page);
     }
 
@@ -52,6 +57,9 @@ public class JobService {
         Job job = getJobBySlug(slug);
         if (job.getStatus() != JobStatus.PUBLISHED) {
             throw new AppException("Tin tuyển dụng không tồn tại hoặc đã ngừng nhận hồ sơ", HttpStatus.NOT_FOUND);
+        }
+        if (job.getQuantity() != null && job.getQuantity() > 0 && job.getHiredCount() != null && job.getHiredCount() >= job.getQuantity()) {
+            throw new AppException("Tin tuyển dụng đã tuyển đủ số lượng nhân sự", HttpStatus.NOT_FOUND);
         }
         return job;
     }
@@ -63,17 +71,22 @@ public class JobService {
             } catch (AppException ignored) {
             }
         }
-        return jobRepository.findBySlug(slug)
+        Job job = jobRepository.findBySlug(slug)
                 .orElseThrow(() -> new AppException("Không tìm thấy tin tuyển dụng", HttpStatus.NOT_FOUND));
+        enrichHiredCount(job);
+        return job;
     }
 
     public Job getJobById(Long id) {
-        return jobRepository.findById(id)
+        Job job = jobRepository.findById(id)
                 .orElseThrow(() -> new AppException("Không tìm thấy tin tuyển dụng với ID: " + id, HttpStatus.NOT_FOUND));
+        enrichHiredCount(job);
+        return job;
     }
 
     public PageResponse<Job> getAdminJobs(String keyword, JobStatus status, Integer departmentId, Long createdById, Pageable pageable) {
         Page<Job> page = jobRepository.searchAdminJobs(keyword, status, departmentId, createdById, pageable);
+        enrichHiredCounts(page.getContent());
         return PageResponse.from(page);
     }
 
@@ -104,6 +117,7 @@ public class JobService {
             saved.setRequestCode(String.format("RR-%s-%04d", datePart, saved.getId()));
             saved = jobRepository.save(saved);
         }
+        saved.setHiredCount(0L);
         realtimePublisher.publishToAll("JOB_UPDATED", saved.getId(), saved.getStatus().name(), "Yêu cầu tuyển dụng mới: " + saved.getTitle(), currentUser != null ? currentUser.getId() : null);
         return saved;
     }
@@ -111,7 +125,13 @@ public class JobService {
     @Transactional
     public Job updateJob(Long id, Job updatedJob, Integer departmentId) {
         validateJobPayload(updatedJob);
-        Job job = getJobById(id);
+        Job job = jobRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new AppException("Không tìm thấy tin tuyển dụng với ID: " + id, HttpStatus.NOT_FOUND));
+
+        long hiredCount = applicationRepository.countByJobIdAndCurrentStatus(job.getId(), ApplicationStatus.HIRED);
+        if (updatedJob.getQuantity() < hiredCount) {
+            throw new AppException("Số lượng cần tuyển (" + updatedJob.getQuantity() + ") không thể nhỏ hơn số nhân sự đã trúng tuyển (" + hiredCount + ")", HttpStatus.BAD_REQUEST);
+        }
 
         if (departmentId != null) {
             Department department = departmentRepository.findById(departmentId)
@@ -133,18 +153,56 @@ public class JobService {
         job.setBenefits(updatedJob.getBenefits());
         job.setDeadline(updatedJob.getDeadline());
 
+        boolean autoClosedByQuantity = false;
+        if (job.getStatus() == JobStatus.PUBLISHED && updatedJob.getQuantity() <= hiredCount) {
+            job.setStatus(JobStatus.CLOSED);
+            autoClosedByQuantity = true;
+        }
+
         Job saved = jobRepository.save(job);
-        realtimePublisher.publishToAll("JOB_UPDATED", saved.getId(), saved.getStatus().name(), "Cập nhật tin tuyển dụng: " + saved.getTitle(), null);
+        saved.setHiredCount(hiredCount);
+        String msg = autoClosedByQuantity
+                ? "Yêu cầu \"" + saved.getTitle() + "\" đã đủ chỉ tiêu (" + hiredCount + "/" + saved.getQuantity() + ") và tự động đóng"
+                : "Cập nhật tin tuyển dụng: " + saved.getTitle();
+        realtimePublisher.publishToAll("JOB_UPDATED", saved.getId(), saved.getStatus().name(), msg, null);
         return saved;
     }
 
     @Transactional
     public Job updateJobStatus(Long id, JobStatus newStatus) {
-        Job job = getJobById(id);
+        Job job = jobRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new AppException("Không tìm thấy tin tuyển dụng với ID: " + id, HttpStatus.NOT_FOUND));
+        long hiredCount = applicationRepository.countByJobIdAndCurrentStatus(job.getId(), ApplicationStatus.HIRED);
+        int qty = job.getQuantity() != null ? job.getQuantity() : 1;
+
+        if (newStatus == JobStatus.PUBLISHED && qty > 0 && hiredCount >= qty) {
+            throw new AppException("Yêu cầu đã tuyển đủ " + hiredCount + "/" + qty + " nhân sự. Vui lòng tăng chỉ tiêu trước khi mở lại tuyển dụng.", HttpStatus.BAD_REQUEST);
+        }
+
         job.setStatus(newStatus);
         Job saved = jobRepository.save(job);
+        saved.setHiredCount(hiredCount);
         realtimePublisher.publishToAll("JOB_UPDATED", saved.getId(), saved.getStatus().name(), "Cập nhật trạng thái tin: " + saved.getTitle(), null);
         return saved;
+    }
+
+    private void enrichHiredCount(Job job) {
+        if (job == null || job.getId() == null) return;
+        job.setHiredCount(applicationRepository.countByJobIdAndCurrentStatus(job.getId(), ApplicationStatus.HIRED));
+    }
+
+    private void enrichHiredCounts(List<Job> jobs) {
+        if (jobs == null || jobs.isEmpty()) return;
+        List<Long> jobIds = jobs.stream().map(Job::getId).toList();
+        Map<Long, Long> counts = new HashMap<>();
+        for (Object[] row : applicationRepository.countByJobIdInAndCurrentStatus(jobIds, ApplicationStatus.HIRED)) {
+            if (row != null && row.length >= 2 && row[0] instanceof Long jId && row[1] instanceof Number cnt) {
+                counts.put(jId, cnt.longValue());
+            }
+        }
+        for (Job job : jobs) {
+            job.setHiredCount(counts.getOrDefault(job.getId(), 0L));
+        }
     }
 
     @Transactional

@@ -274,15 +274,26 @@ export const JobDetailPage: React.FC = () => {
         </div>
 
         {canApproveOrCloseJob && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {job.quantity > 0 && hiredCount >= job.quantity && (
+              <span className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
+                Đã tuyển đủ {hiredCount}/{job.quantity} chỉ tiêu
+              </span>
+            )}
             {job.status !== 'PUBLISHED' && (
               <button
                 type="button"
+                disabled={job.quantity > 0 && hiredCount >= job.quantity}
                 onClick={() => handleStatusChange('PUBLISHED')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                title={
+                  job.quantity > 0 && hiredCount >= job.quantity
+                    ? 'Đã tuyển đủ chỉ tiêu. Hãy tăng số lượng cần tuyển ở trang Quản lý tuyển dụng trước khi mở lại.'
+                    : undefined
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Duyệt & Đăng tuyển</span>
+                <span>{job.status === 'CLOSED' ? 'Mở lại tuyển dụng' : 'Duyệt & Đăng tuyển'}</span>
               </button>
             )}
             {job.status === 'PENDING_APPROVAL' && (

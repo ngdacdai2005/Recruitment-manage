@@ -422,8 +422,29 @@ export const AdminJobsPage: React.FC = () => {
                         {job.jobLevel}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-center font-bold text-slate-800">
-                      {job.quantity}
+                    <td className="py-3.5 px-4 text-center">
+                      {(() => {
+                        const hired = job.hiredCount ?? 0;
+                        const isFilled = job.quantity > 0 && hired >= job.quantity;
+                        return (
+                          <div className="inline-flex flex-col items-center gap-0.5">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
+                                isFilled
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : 'text-slate-800'
+                              }`}
+                            >
+                              {hired}/{job.quantity}
+                            </span>
+                            {isFilled && (
+                              <span className="text-[10px] font-semibold text-emerald-600">
+                                Đủ chỉ tiêu
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-2">

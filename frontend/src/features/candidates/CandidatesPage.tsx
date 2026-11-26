@@ -48,12 +48,26 @@ export const CandidatesPage: React.FC = () => {
     toStatus: ApplicationStatus,
     reason?: string,
     note?: string
-  ) => {
+  ): Promise<Application> => {
     try {
       const updated = await applicationApi.updateStatus(appId, { toStatus, rejectionReason: reason, note });
       setApplications((prev) =>
         prev.map((app) => (app.id === appId ? updated : app))
       );
+      if (updated?.job?.id) {
+        setJobs((prev) =>
+          prev.map((j) =>
+            j.id === updated.job.id
+              ? {
+                  ...j,
+                  ...updated.job,
+                  department: { ...j.department, ...updated.job.department },
+                }
+              : j
+          )
+        );
+      }
+      return updated;
     } catch (err: any) {
       const msg =
         err.response?.data?.message || err.message || 'Không thể cập nhật trạng thái hồ sơ';

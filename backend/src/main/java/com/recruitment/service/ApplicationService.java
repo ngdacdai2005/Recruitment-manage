@@ -41,7 +41,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -70,22 +72,15 @@ public class ApplicationService {
         Candidate candidate = candidateRepository.findByUserId(userId)
                 .orElseThrow(() -> new AppException("Hồ sơ ứng viên không tồn tại", HttpStatus.NOT_FOUND));
 
-        Job job = jobRepository.findById(request.getJobId())
-                .orElseThrow(() -> new AppException("Tin tuyển dụng không tồn tại", HttpStatus.NOT_FOUND));
-
-        if (job.getStatus() != JobStatus.PUBLISHED) {
-            throw new AppException("Vị trí này hiện đang không nhận hồ sơ ứng tuyển", HttpStatus.BAD_REQUEST);
-        }
+        Job job = ensureJobHasQuota(
+                request.getJobId(),
+                true,
+                "Vị trí này hiện đang không nhận hồ sơ ứng tuyển",
+                "Vị trí này đã tuyển đủ số lượng nhân sự"
+        );
 
         if (job.getDeadline() != null && job.getDeadline().isBefore(LocalDate.now())) {
             throw new AppException("Vị trí này đã hết hạn nộp hồ sơ", HttpStatus.BAD_REQUEST);
-        }
-
-        if (job.getQuantity() != null && job.getQuantity() > 0) {
-            long hiredForJob = applicationRepository.countByJobIdAndCurrentStatus(job.getId(), ApplicationStatus.HIRED);
-            if (hiredForJob >= job.getQuantity()) {
-                throw new AppException("Vị trí này đã tuyển đủ số lượng nhân sự", HttpStatus.BAD_REQUEST);
-            }
         }
 
         validateSafeCvUrl(request.getResumeUrl());
@@ -175,12 +170,12 @@ public class ApplicationService {
 
     @Transactional
     public Application createManualApplication(ManualApplicationRequest req, User currentUser) {
-        Job job = jobRepository.findById(req.getJobId())
-                .orElseThrow(() -> new AppException("Yêu cầu tuyển dụng không tồn tại", HttpStatus.NOT_FOUND));
-
-        if (job.getStatus() == JobStatus.CLOSED || job.getStatus() == JobStatus.REJECTED) {
-            throw new AppException("Không thể thêm ứng viên vào yêu cầu tuyển dụng đã đóng hoặc bị từ chối", HttpStatus.BAD_REQUEST);
-        }
+        Job job = ensureJobHasQuota(
+                req.getJobId(),
+                false,
+                "Không thể thêm ứng viên vào yêu cầu tuyển dụng đã đóng hoặc bị từ chối",
+                "Yêu cầu tuyển dụng này đã tuyển đủ số lượng chỉ tiêu"
+        );
 
         validateSafeCvUrl(req.getResumeUrl());
 
@@ -464,6 +459,17 @@ public class ApplicationService {
             throw new AppException("Ứng viên phải đạt phỏng vấn (INTERVIEW_PASSED) hoặc nhận Offer (OFFER) trước khi chuyển sang Tuyển thành công (HIRED)", HttpStatus.BAD_REQUEST);
         }
 
+        Job lockedJobForHire = null;
+        if (toStatus == ApplicationStatus.HIRED && application.getJob() != null) {
+            lockedJobForHire = ensureJobHasQuota(
+                    application.getJob().getId(),
+                    false,
+                    "Không thể chốt tuyển dụng khi yêu cầu tuyển dụng đã đóng hoặc bị từ chối",
+                    "Yêu cầu tuyển dụng này đã tuyển đủ chỉ tiêu"
+            );
+            application.setJob(lockedJobForHire);
+        }
+
         // Cập nhật trạng thái
         application.setCurrentStatus(toStatus);
         if (toStatus == ApplicationStatus.REJECTED) {
@@ -476,6 +482,10 @@ public class ApplicationService {
         }
 
         Application updated = applicationRepository.save(application);
+        if (toStatus == ApplicationStatus.HIRED && lockedJobForHire != null) {
+            handleJobQuotaReachedIfNeeded(lockedJobForHire, adminUser != null ? adminUser.getId() : null);
+            updated.setJob(lockedJobForHire);
+        }
 
         // Ghi nhận Audit History
         ApplicationHistory history = ApplicationHistory.builder()
@@ -567,6 +577,17 @@ public class ApplicationService {
                 ? "Ứng viên đã CHẤP NHẬN thư mời nhận việc (Offer)" + (StringUtils.hasText(note) ? " - " + note.trim() : "")
                 : "Ứng viên đã TỪ CHỐI thư mời nhận việc (Offer)" + (StringUtils.hasText(note) ? " - " + note.trim() : "");
 
+        Job lockedJobForHire = null;
+        if (accept && application.getJob() != null) {
+            lockedJobForHire = ensureJobHasQuota(
+                    application.getJob().getId(),
+                    false,
+                    "Rất tiếc, vị trí tuyển dụng này đã đóng hoặc không còn hiệu lực.",
+                    "Rất tiếc, vị trí này đã tuyển đủ số lượng nhân sự."
+            );
+            application.setJob(lockedJobForHire);
+        }
+
         application.setCurrentStatus(toStatus);
         if (!accept) {
             application.setRejectionReason(StringUtils.hasText(note) ? note.trim() : "Ứng viên từ chối thư mời nhận việc (Offer)");
@@ -575,6 +596,10 @@ public class ApplicationService {
         }
 
         Application updated = applicationRepository.save(application);
+        if (accept && lockedJobForHire != null) {
+            handleJobQuotaReachedIfNeeded(lockedJobForHire, candidateUserId);
+            updated.setJob(lockedJobForHire);
+        }
 
         historyRepository.save(ApplicationHistory.builder()
                 .application(updated)
@@ -596,6 +621,73 @@ public class ApplicationService {
 
         publishApplicationChange(updated, candidateUserId, accept ? "Ứng viên đã chấp nhận Offer" : "Ứng viên đã từ chối Offer");
         return updated;
+    }
+
+    private Job ensureJobHasQuota(Long jobId, boolean requirePublished, String invalidStatusMsg, String quotaReachedMsg) {
+        Job lockedJob = jobRepository.findByIdForUpdate(jobId)
+                .orElseThrow(() -> new AppException("Yêu cầu tuyển dụng không tồn tại", HttpStatus.NOT_FOUND));
+
+        if (requirePublished) {
+            if (lockedJob.getStatus() != JobStatus.PUBLISHED) {
+                throw new AppException(invalidStatusMsg, HttpStatus.BAD_REQUEST);
+            }
+        } else if (lockedJob.getStatus() == JobStatus.CLOSED || lockedJob.getStatus() == JobStatus.REJECTED) {
+            throw new AppException(invalidStatusMsg, HttpStatus.BAD_REQUEST);
+        }
+
+        if (lockedJob.getQuantity() != null && lockedJob.getQuantity() > 0) {
+            long hiredForJob = applicationRepository.countByJobIdAndCurrentStatus(lockedJob.getId(), ApplicationStatus.HIRED);
+            if (hiredForJob >= lockedJob.getQuantity()) {
+                throw new AppException(quotaReachedMsg + " (" + hiredForJob + "/" + lockedJob.getQuantity() + ")", HttpStatus.BAD_REQUEST);
+            }
+        }
+        return lockedJob;
+    }
+
+    private void handleJobQuotaReachedIfNeeded(Job lockedJob, Long actorUserId) {
+        if (lockedJob == null || lockedJob.getId() == null) return;
+        long hiredAfter = applicationRepository.countByJobIdAndCurrentStatus(lockedJob.getId(), ApplicationStatus.HIRED);
+        lockedJob.setHiredCount(hiredAfter);
+
+        Integer qty = lockedJob.getQuantity();
+        if (qty != null && qty > 0 && hiredAfter >= qty && lockedJob.getStatus() == JobStatus.PUBLISHED) {
+            lockedJob.setStatus(JobStatus.CLOSED);
+            jobRepository.save(lockedJob);
+
+            long remainingActive = applicationRepository.countByJobIdAndCurrentStatusNotIn(
+                    lockedJob.getId(),
+                    List.of(ApplicationStatus.HIRED, ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN)
+            );
+
+            String reqCode = StringUtils.hasText(lockedJob.getRequestCode())
+                    ? lockedJob.getRequestCode()
+                    : "RR-" + lockedJob.getId();
+            String title = "Yêu cầu tuyển dụng đã đủ chỉ tiêu & tự động đóng";
+            String content = "Yêu cầu \"" + lockedJob.getTitle() + "\" (" + reqCode + ") đã tuyển đủ "
+                    + hiredAfter + "/" + qty + " nhân sự và đã tự động chuyển sang Đóng yêu cầu."
+                    + (remainingActive > 0
+                    ? " Hiện còn " + remainingActive + " hồ sơ đang xử lý trên quy trình để HR rà soát."
+                    : "");
+
+            Set<Long> notifiedIds = new LinkedHashSet<>();
+            for (User u : userRepository.findByRoleNameIn(List.of("ROLE_HR", "ROLE_ADMIN"))) {
+                if (u.getId() != null && notifiedIds.add(u.getId())) {
+                    notificationService.createNotification(u, title, content, "JOB", "/admin/jobs/" + lockedJob.getId());
+                }
+            }
+            if (lockedJob.getCreatedBy() != null && lockedJob.getCreatedBy().getId() != null
+                    && notifiedIds.add(lockedJob.getCreatedBy().getId())) {
+                notificationService.createNotification(lockedJob.getCreatedBy(), title, content, "JOB", "/admin/jobs/" + lockedJob.getId());
+            }
+
+            realtimePublisher.publishToAll(
+                    "JOB_UPDATED",
+                    lockedJob.getId(),
+                    JobStatus.CLOSED.name(),
+                    "Yêu cầu \"" + lockedJob.getTitle() + "\" (" + reqCode + ") đã tuyển đủ " + hiredAfter + "/" + qty + " và tự động đóng",
+                    actorUserId
+            );
+        }
     }
 
     private void publishApplicationChange(Application app, Long actorUserId, String message) {

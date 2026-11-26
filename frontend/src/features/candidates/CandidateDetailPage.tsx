@@ -132,6 +132,10 @@ export const CandidateDetailPage: React.FC = () => {
         note: 'Hoàn tất tuyển dụng và tự động khởi tạo hồ sơ nhân sự.',
       });
       setApplication(updated);
+      await loadDetail(false);
+      if (updated?.job?.status === 'CLOSED') {
+        alert(`Tuyển dụng thành công ${application.candidate?.fullName}! Yêu cầu tuyển dụng "${updated.job.title}" đã đủ chỉ tiêu và được tự động đóng.`);
+      }
     } catch (err: any) {
       alert(err?.message || 'Không thể hoàn tất tuyển dụng');
     } finally {

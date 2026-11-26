@@ -34,6 +34,7 @@ export interface Job {
   isSalaryNegotiable?: boolean;
   experienceYears?: string;
   quantity: number;
+  hiredCount?: number;
   description: string;
   requirements: string;
   benefits: string;
@@ -114,9 +115,14 @@ export interface Application {
     id: number;
     requestCode?: string;
     title: string;
+    status?: JobStatus;
+    quantity?: number;
+    hiredCount?: number;
     department: {
+      id?: number;
       name: string;
       code: string;
+      description?: string;
     };
     location: string;
   };

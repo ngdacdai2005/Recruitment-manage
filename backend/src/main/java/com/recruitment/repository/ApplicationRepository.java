@@ -41,5 +41,11 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     long countByJobId(Long jobId);
 
     long countByJobIdAndCurrentStatus(Long jobId, ApplicationStatus status);
+
+    @Query("SELECT a.job.id, COUNT(a) FROM Application a WHERE a.job.id IN :jobIds AND a.currentStatus = :status GROUP BY a.job.id")
+    List<Object[]> countByJobIdInAndCurrentStatus(@Param("jobIds") List<Long> jobIds, @Param("status") ApplicationStatus status);
+
+    @Query("SELECT COUNT(a) FROM Application a WHERE a.job.id = :jobId AND a.currentStatus NOT IN :terminalStatuses")
+    long countByJobIdAndCurrentStatusNotIn(@Param("jobId") Long jobId, @Param("terminalStatuses") List<ApplicationStatus> terminalStatuses);
 }
 

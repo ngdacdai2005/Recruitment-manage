@@ -48,7 +48,7 @@ export const ApplicationsPage: React.FC = () => {
     toStatus: ApplicationStatus,
     reason?: string,
     note?: string
-  ) => {
+  ): Promise<Application> => {
     const updated = await applicationApi.updateStatus(appId, {
       toStatus,
       rejectionReason: reason,
@@ -57,6 +57,20 @@ export const ApplicationsPage: React.FC = () => {
     setApplications((prev) =>
       prev.map((app) => (app.id === appId ? updated : app))
     );
+    if (updated?.job?.id) {
+      setJobs((prev) =>
+        prev.map((j) =>
+          j.id === updated.job.id
+            ? {
+                ...j,
+                ...updated.job,
+                department: { ...j.department, ...updated.job.department },
+              }
+            : j
+        )
+      );
+    }
+    return updated;
   };
 
   const handleAssignLeader = async (appId: number, leaderId: number, note?: string) => {
