@@ -17,7 +17,9 @@ import {
   Briefcase,
   CreditCard,
   FileBadge,
-  UserCheck
+  UserCheck,
+  Edit3,
+  X
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { authApi } from '@/api';
@@ -30,9 +32,15 @@ export const UserProfilePage: React.FC = () => {
   const [employeeInfo, setEmployeeInfo] = useState<any>(null);
 
   // Form profile state
+  const [isEditingInfo, setIsEditingInfo] = useState(false);
   const [fullName, setFullName] = useState(currentUser?.fullName || '');
   const [phone, setPhone] = useState(currentUser?.phone || '');
   const [avatarUrl, setAvatarUrl] = useState(currentUser?.avatarUrl || '');
+  const [infoSnapshot, setInfoSnapshot] = useState({
+    fullName: currentUser?.fullName || '',
+    phone: currentUser?.phone || '',
+    avatarUrl: currentUser?.avatarUrl || '',
+  });
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -48,21 +56,54 @@ export const UserProfilePage: React.FC = () => {
 
   useEffect(() => {
     if (currentUser) {
-      setFullName(currentUser.fullName || '');
-      setPhone(currentUser.phone || '');
-      setAvatarUrl(currentUser.avatarUrl || '');
+      const nextFullName = currentUser.fullName || '';
+      const nextPhone = currentUser.phone || '';
+      const nextAvatarUrl = currentUser.avatarUrl || '';
+      setFullName(nextFullName);
+      setPhone(nextPhone);
+      setAvatarUrl(nextAvatarUrl);
+      setInfoSnapshot({
+        fullName: nextFullName,
+        phone: nextPhone,
+        avatarUrl: nextAvatarUrl,
+      });
     }
-  }, [currentUser]);
+  }, [currentUser?.id]);
 
   useEffect(() => {
     authApi.getProfile()
       .then(res => {
-        if (res && res.employeeInfo) {
-          setEmployeeInfo(res.employeeInfo);
+        if (res) {
+          if (res.employeeInfo) {
+            setEmployeeInfo(res.employeeInfo);
+          }
+          const synced = {
+            fullName: res.fullName ?? currentUser?.fullName ?? '',
+            phone: res.phone ?? currentUser?.phone ?? '',
+            avatarUrl: res.avatarUrl ?? currentUser?.avatarUrl ?? '',
+          };
+          setFullName(synced.fullName);
+          setPhone(synced.phone);
+          setAvatarUrl(synced.avatarUrl);
+          setInfoSnapshot(synced);
         }
       })
       .catch(() => {});
-  }, []);
+  }, [currentUser?.id]);
+
+  const handleStartEditInfo = () => {
+    setProfileError(null);
+    setProfileSuccess(null);
+    setIsEditingInfo(true);
+  };
+
+  const handleCancelEditInfo = () => {
+    setFullName(infoSnapshot.fullName);
+    setPhone(infoSnapshot.phone);
+    setAvatarUrl(infoSnapshot.avatarUrl);
+    setProfileError(null);
+    setIsEditingInfo(false);
+  };
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,6 +123,13 @@ export const UserProfilePage: React.FC = () => {
         if (updated.employeeInfo) {
           setEmployeeInfo(updated.employeeInfo);
         }
+        const savedInfo = {
+          fullName: updated.fullName ?? fullName,
+          phone: updated.phone ?? phone,
+          avatarUrl: updated.avatarUrl ?? avatarUrl,
+        };
+        setInfoSnapshot(savedInfo);
+        setIsEditingInfo(false);
         setProfileSuccess('Cập nhật hồ sơ thông tin thành công!');
         setTimeout(() => setProfileSuccess(null), 4000);
       }
@@ -240,9 +288,37 @@ export const UserProfilePage: React.FC = () => {
       {/* TAB 1: THÔNG TIN CÁ NHÂN */}
       {activeTab === 'INFO' && (
         <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">Chi tiết tài khoản & Liên hệ</h2>
-            <p className="text-xs text-slate-500">Cập nhật thông tin đại diện hiển thị trên toàn hệ thống tuyển dụng</p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Chi tiết tài khoản & Liên hệ</h2>
+              <p className="text-xs text-slate-500">Cập nhật thông tin đại diện hiển thị trên toàn hệ thống tuyển dụng</p>
+            </div>
+
+            {!isEditingInfo ? (
+              <button
+                type="button"
+                onClick={handleStartEditInfo}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition-colors self-start sm:self-auto"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Chỉnh sửa</span>
+              </button>
+            ) : (
+              <div className="inline-flex items-center gap-2 self-start sm:self-auto">
+                <span className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-bold">
+                  Đang chỉnh sửa
+                </span>
+                <button
+                  type="button"
+                  onClick={handleCancelEditInfo}
+                  disabled={profileLoading}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold transition-colors"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Hủy bỏ</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {profileSuccess && (
@@ -268,9 +344,14 @@ export const UserProfilePage: React.FC = () => {
                   <input
                     type="text"
                     required
+                    disabled={!isEditingInfo}
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="w-full text-xs pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-600"
+                    className={`w-full text-xs pl-9 pr-3 py-2.5 border rounded-xl focus:outline-none ${
+                      isEditingInfo
+                        ? 'bg-white border-slate-300 text-slate-900 focus:ring-1 focus:ring-indigo-600'
+                        : 'bg-slate-50 border-slate-200 text-slate-600 cursor-default'
+                    }`}
                     placeholder="Nguyễn Văn A"
                   />
                 </div>
@@ -295,9 +376,14 @@ export const UserProfilePage: React.FC = () => {
                   <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
                   <input
                     type="text"
+                    disabled={!isEditingInfo}
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full text-xs pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-600"
+                    className={`w-full text-xs pl-9 pr-3 py-2.5 border rounded-xl focus:outline-none ${
+                      isEditingInfo
+                        ? 'bg-white border-slate-300 text-slate-900 focus:ring-1 focus:ring-indigo-600'
+                        : 'bg-slate-50 border-slate-200 text-slate-600 cursor-default'
+                    }`}
                     placeholder="0912345678"
                   />
                 </div>
@@ -307,24 +393,39 @@ export const UserProfilePage: React.FC = () => {
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">URL Ảnh đại diện</label>
                 <input
                   type="url"
+                  disabled={!isEditingInfo}
                   value={avatarUrl}
                   onChange={(e) => setAvatarUrl(e.target.value)}
-                  className="w-full text-xs px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-600"
+                  className={`w-full text-xs px-3 py-2.5 border rounded-xl focus:outline-none ${
+                    isEditingInfo
+                      ? 'bg-white border-slate-300 text-slate-900 focus:ring-1 focus:ring-indigo-600'
+                      : 'bg-slate-50 border-slate-200 text-slate-600 cursor-default'
+                  }`}
                   placeholder="https://example.com/avatar.jpg"
                 />
               </div>
             </div>
 
-            <div className="flex justify-end pt-3 border-t border-slate-100">
-              <button
-                type="submit"
-                disabled={profileLoading}
-                className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-sm shadow-indigo-200 transition-colors flex items-center gap-1.5"
-              >
-                <Save className="w-4 h-4" />
-                <span>{profileLoading ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
-              </button>
-            </div>
+            {isEditingInfo && (
+              <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={handleCancelEditInfo}
+                  disabled={profileLoading}
+                  className="px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-xl text-xs font-semibold transition-colors"
+                >
+                  Hủy bỏ
+                </button>
+                <button
+                  type="submit"
+                  disabled={profileLoading}
+                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold shadow-sm shadow-indigo-200 transition-colors flex items-center gap-1.5"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{profileLoading ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
+                </button>
+              </div>
+            )}
           </form>
         </div>
       )}
