@@ -41,7 +41,7 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
   onSubmitSuccess,
   existingApplications,
 }) => {
-  const { currentUser, isBackendOnline } = useAuth();
+  const { currentUser, isBackendOnline, setCurrentUser } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -55,6 +55,13 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
   const [fileName, setFileName] = useState<string>('');
   const [profileCvUrl, setProfileCvUrl] = useState<string>('');
   const [useProfileCv, setUseProfileCv] = useState<boolean>(false);
+  const [profileSnapshot, setProfileSnapshot] = useState<{
+    fullName: string;
+    phone: string;
+    currentCvUrl: string;
+  } | null>(null);
+  const [saveAsDefault, setSaveAsDefault] = useState<boolean>(false);
+  const [userToggledDefault, setUserToggledDefault] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
@@ -66,6 +73,16 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
     setFullName(currentUser?.fullName || '');
     setEmail(currentUser?.email || '');
     setPhone(currentUser?.phone || '');
+    setExpectedSalary('');
+    setAvailableDate('');
+    setCoverLetter('');
+    setCvFile(null);
+    setFileName('');
+    setProfileCvUrl('');
+    setUseProfileCv(false);
+    setProfileSnapshot(null);
+    setSaveAsDefault(false);
+    setUserToggledDefault(false);
     setErrorMsg(null);
     setSuccess(false);
     setSubmittedApp(null);
@@ -76,20 +93,49 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
         .getMyProfile()
         .then((profile) => {
           if (!profile) return;
-          if (profile.fullName) setFullName(profile.fullName);
+          const snapFullName = profile.fullName || currentUser.fullName || '';
+          const snapPhone = profile.phone || currentUser.phone || '';
+          const snapCvUrl = profile.currentCvUrl || '';
+          setProfileSnapshot({
+            fullName: snapFullName,
+            phone: snapPhone,
+            currentCvUrl: snapCvUrl,
+          });
+          if (snapFullName) setFullName(snapFullName);
           if (profile.email) setEmail(profile.email);
-          if (profile.phone) setPhone(profile.phone);
-          if (profile.currentCvUrl) {
-            setProfileCvUrl(profile.currentCvUrl);
-            const raw = profile.currentCvUrl.split('/').pop() || 'CV_MacDinh.pdf';
+          if (snapPhone) setPhone(snapPhone);
+          if (snapCvUrl) {
+            setProfileCvUrl(snapCvUrl);
+            const raw = snapCvUrl.split('/').pop() || 'CV_MacDinh.pdf';
             const cleaned = raw.includes('_') ? raw.split('_').slice(1).join('_') : raw;
             setFileName(cleaned || raw);
             setUseProfileCv(true);
           }
+          // Tự động tick sẵn nếu hồ sơ chưa có SĐT hoặc chưa có CV mặc định
+          if (!snapPhone.trim() || !snapCvUrl) {
+            setSaveAsDefault(true);
+          }
         })
         .catch(() => {});
     }
-  }, [isOpen, currentUser?.id, currentUser?.role, isBackendOnline]);
+  }, [isOpen, job.id, currentUser?.id, currentUser?.role, isBackendOnline]);
+
+  const hasChangedDefaultFields = Boolean(
+    profileSnapshot &&
+      (fullName.trim() !== profileSnapshot.fullName.trim() ||
+        phone.trim() !== profileSnapshot.phone.trim() ||
+        Boolean(cvFile))
+  );
+
+  const isMissingDefaults = Boolean(
+    profileSnapshot && (!profileSnapshot.phone.trim() || !profileSnapshot.currentCvUrl)
+  );
+
+  useEffect(() => {
+    if (!userToggledDefault && (hasChangedDefaultFields || isMissingDefaults)) {
+      setSaveAsDefault(true);
+    }
+  }, [hasChangedDefaultFields, isMissingDefaults, userToggledDefault]);
 
   if (!isOpen) return null;
 
@@ -148,6 +194,9 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
         uploadedFilename = uploadRes.fileName;
       }
 
+      const shouldSaveDefault =
+        Boolean(saveAsDefault) && (isMissingDefaults || hasChangedDefaultFields);
+
       const backendApp = await applicationApi.applyJob({
         jobId: job.id,
         fullName,
@@ -158,7 +207,20 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
         resumeUrl: uploadedUrl,
         resumeFilename: uploadedFilename,
         coverLetter: coverLetter || undefined,
+        saveAsDefault: shouldSaveDefault,
       });
+
+      if (shouldSaveDefault) {
+        setCurrentUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                fullName: fullName.trim() || prev.fullName,
+                phone: phone.trim() || prev.phone,
+              }
+            : prev
+        );
+      }
 
       setSubmittedApp(backendApp);
       setSubmittedEmail(email || backendApp?.candidate?.email || currentUser.email);
@@ -363,9 +425,9 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
                 <input
                   type="email"
                   required
+                  disabled
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs border border-slate-300 rounded-xl focus:ring-1 focus:ring-indigo-500 focus:outline-none"
+                  className="w-full px-3.5 py-2 text-xs border border-slate-200 bg-slate-100 text-slate-500 rounded-xl cursor-not-allowed"
                   placeholder="email@example.com"
                 />
               </div>
@@ -450,6 +512,36 @@ export const ApplyModal: React.FC<ApplyModalProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* Save as default profile checkbox / indicator */}
+            {currentUser?.role === 'ROLE_CANDIDATE' && (
+              isMissingDefaults || hasChangedDefaultFields ? (
+                <label className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer hover:bg-indigo-50/40 hover:border-indigo-200 transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={saveAsDefault}
+                    onChange={(e) => {
+                      setSaveAsDefault(e.target.checked);
+                      setUserToggledDefault(true);
+                    }}
+                    className="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <div className="text-xs leading-relaxed">
+                    <span className="font-semibold text-slate-800">
+                      Lưu Họ tên, Số điện thoại và CV này làm dữ liệu mặc định trong hồ sơ
+                    </span>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Cập nhật vào Hồ sơ & CV cá nhân để tự động điền cho các lần ứng tuyển sau.
+                    </p>
+                  </div>
+                </label>
+              ) : profileSnapshot ? (
+                <div className="px-3.5 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-[11px] text-emerald-700 font-medium flex items-center gap-2">
+                  <Check className="w-3.5 h-3.5 shrink-0" />
+                  <span>Đang sử dụng Họ tên, Số điện thoại và CV mặc định từ hồ sơ cá nhân của bạn.</span>
+                </div>
+              ) : null
+            )}
 
             {/* Cover letter */}
             <div className="space-y-1">

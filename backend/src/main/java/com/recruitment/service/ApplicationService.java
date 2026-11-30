@@ -89,6 +89,28 @@ public class ApplicationService {
             throw new AppException("Bạn đã nộp hồ sơ vào vị trí này rồi. Vui lòng theo dõi trạng thái tại mục Hồ sơ của tôi.", HttpStatus.CONFLICT);
         }
 
+        if (Boolean.TRUE.equals(request.getSaveAsDefault())) {
+            if (StringUtils.hasText(request.getFullName())) {
+                candidate.setFullName(request.getFullName().trim());
+            }
+            if (StringUtils.hasText(request.getPhone())) {
+                candidate.setPhone(request.getPhone().trim());
+            }
+            candidate.setCurrentCvUrl(request.getResumeUrl().trim());
+            candidate = candidateRepository.save(candidate);
+
+            User candidateUser = candidate.getUser();
+            if (candidateUser != null) {
+                if (StringUtils.hasText(request.getFullName())) {
+                    candidateUser.setFullName(request.getFullName().trim());
+                }
+                if (StringUtils.hasText(request.getPhone())) {
+                    candidateUser.setPhone(request.getPhone().trim());
+                }
+                userRepository.save(candidateUser);
+            }
+        }
+
         Application application = Application.builder()
                 .candidate(candidate)
                 .job(job)

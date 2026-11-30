@@ -13,6 +13,7 @@ export interface ApplyJobRequest {
   resumeFilename?: string;
   coverLetter?: string;
   source?: string;
+  saveAsDefault?: boolean;
 }
 
 export interface ManualApplicationRequest {

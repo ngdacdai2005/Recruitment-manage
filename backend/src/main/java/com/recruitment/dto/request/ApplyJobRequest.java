@@ -29,5 +29,6 @@ public class ApplyJobRequest {
     private BigDecimal expectedSalary;
     private LocalDate availableDate;
     private String source;
+    private Boolean saveAsDefault;
 }
 
