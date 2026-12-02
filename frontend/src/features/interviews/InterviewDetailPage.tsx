@@ -37,9 +37,11 @@ const formatTimeRange = (scheduledAt?: string, durationMinutes?: number) => {
 export const InterviewDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { hasPermission } = useAuth();
-  const canCancelInterview = hasPermission('interview:cancel');
-  const canEvaluate = hasPermission('interview:evaluate');
+  const { currentUser, hasAnyPermission, hasPermission } = useAuth();
+  const canCancelInterview = hasAnyPermission(['interview:cancel', 'interview:cancel:any']);
+  const canCancelAny = hasPermission('interview:cancel:any');
+  const canEvaluate = hasAnyPermission(['interview:evaluate', 'interview:evaluate:any']);
+  const canEvaluateAny = hasPermission('interview:evaluate:any');
 
   const [interview, setInterview] = useState<Interview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -186,7 +188,9 @@ export const InterviewDetailPage: React.FC = () => {
                 : 'Đang chờ phỏng vấn'}
             </span>
 
-            {canCancelInterview && (interview.status === 'SCHEDULED' || interview.status === 'RESCHEDULED') && (
+            {canCancelInterview &&
+              (canCancelAny || interview.interviewer?.id === currentUser?.id) &&
+              (interview.status === 'SCHEDULED' || interview.status === 'RESCHEDULED') && (
               <button
                 type="button"
                 onClick={handleCancelInterview}
@@ -196,7 +200,9 @@ export const InterviewDetailPage: React.FC = () => {
               </button>
             )}
 
-            {canEvaluate && interview.status !== 'CANCELLED' && (
+            {canEvaluate &&
+              (canEvaluateAny || interview.interviewer?.id === currentUser?.id) &&
+              interview.status !== 'CANCELLED' && (
               <button
                 type="button"
                 onClick={() => setEvalModalOpen(true)}

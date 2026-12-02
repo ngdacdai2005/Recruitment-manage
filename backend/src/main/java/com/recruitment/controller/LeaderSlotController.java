@@ -59,17 +59,14 @@ public class LeaderSlotController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('leader_slot:delete')")
+    @PreAuthorize("hasAnyAuthority('leader_slot:delete', 'leader_slot:delete:any')")
     @Operation(summary = "Xóa khung giờ phỏng vấn chưa đặt lịch")
     public ResponseEntity<ApiResponse<Void>> deleteSlot(
             @PathVariable Long id,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-        boolean isAdminOrHr = userDetails.hasPermission("interview:create")
-                || userDetails.hasPermission("role_group:update")
-                || "ROLE_ADMIN".equals(userDetails.getRoleName())
-                || "ROLE_HR".equals(userDetails.getRoleName());
-        leaderSlotService.deleteSlot(id, userDetails.getId(), isAdminOrHr);
+        boolean canDeleteAny = userDetails != null && userDetails.hasPermission("leader_slot:delete:any");
+        leaderSlotService.deleteSlot(id, userDetails.getId(), canDeleteAny);
         return ResponseEntity.ok(ApiResponse.ok("Đã xóa khung giờ phỏng vấn", null));
     }
 }

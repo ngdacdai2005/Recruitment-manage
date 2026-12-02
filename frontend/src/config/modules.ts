@@ -53,7 +53,7 @@ export const APP_MODULES: AppModule[] = [
     group: 'ATS',
     groupLabel: 'Tuyển dụng',
     allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER'],
-    requiredPermissions: ['application:read', 'candidate:read'],
+    requiredPermissions: ['application:read', 'application:read:all', 'candidate:read'],
     matchAnyPermission: true,
   },
   {
@@ -66,7 +66,8 @@ export const APP_MODULES: AppModule[] = [
     group: 'ATS',
     groupLabel: 'Tuyển dụng',
     allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER'],
-    requiredPermissions: ['application:read'],
+    requiredPermissions: ['application:read', 'application:read:all'],
+    matchAnyPermission: true,
   },
   {
     key: 'leader-slots',
@@ -77,9 +78,8 @@ export const APP_MODULES: AppModule[] = [
     icon: 'CalendarClock',
     group: 'ATS',
     groupLabel: 'Tuyển dụng',
-    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER'],
-    requiredPermissions: ['leader_slot:read:my', 'leader_slot:read:available'],
-    matchAnyPermission: true,
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_LEADER'],
+    requiredPermissions: ['leader_slot:read:my'],
   },
   {
     key: 'interviews',
@@ -91,7 +91,8 @@ export const APP_MODULES: AppModule[] = [
     group: 'ATS',
     groupLabel: 'Tuyển dụng',
     allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER'],
-    requiredPermissions: ['interview:read'],
+    requiredPermissions: ['interview:read', 'interview:read:all'],
+    matchAnyPermission: true,
   },
   {
     key: 'reports',

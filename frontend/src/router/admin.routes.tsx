@@ -49,7 +49,11 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'pipeline',
         element: (
-          <ProtectedRoute requiredPermissions={['application:read']} moduleName="Kanban Pipeline">
+          <ProtectedRoute
+            requiredPermissions={['application:read', 'application:read:all']}
+            matchAnyPermission
+            moduleName="Kanban Pipeline"
+          >
             <ApplicationsPage />
           </ProtectedRoute>
         ),
@@ -74,7 +78,7 @@ export const adminRoutes: RouteObject[] = [
         path: 'candidates',
         element: (
           <ProtectedRoute
-            requiredPermissions={['application:read', 'candidate:read']}
+            requiredPermissions={['application:read', 'application:read:all', 'candidate:read']}
             matchAnyPermission
             moduleName="Ứng viên"
           >
@@ -86,7 +90,7 @@ export const adminRoutes: RouteObject[] = [
         path: 'candidates/:id',
         element: (
           <ProtectedRoute
-            requiredPermissions={['application:read', 'candidate:read:detail']}
+            requiredPermissions={['application:read', 'application:read:all', 'candidate:read:detail']}
             matchAnyPermission
             moduleName="Chi tiết ứng viên"
           >
@@ -98,8 +102,7 @@ export const adminRoutes: RouteObject[] = [
         path: 'leader-slots',
         element: (
           <ProtectedRoute
-            requiredPermissions={['leader_slot:read:my', 'leader_slot:read:available']}
-            matchAnyPermission
+            requiredPermissions={['leader_slot:read:my']}
             moduleName="Thời gian phỏng vấn"
           >
             <LeaderSlotsPage />
@@ -109,7 +112,11 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'interviews',
         element: (
-          <ProtectedRoute requiredPermissions={['interview:read']} moduleName="Lịch phỏng vấn">
+          <ProtectedRoute
+            requiredPermissions={['interview:read', 'interview:read:all']}
+            matchAnyPermission
+            moduleName="Lịch phỏng vấn"
+          >
             <InterviewsPage />
           </ProtectedRoute>
         ),
@@ -117,7 +124,11 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'interviews/:id',
         element: (
-          <ProtectedRoute requiredPermissions={['interview:read']} moduleName="Chi tiết lịch phỏng vấn">
+          <ProtectedRoute
+            requiredPermissions={['interview:read', 'interview:read:all']}
+            matchAnyPermission
+            moduleName="Chi tiết lịch phỏng vấn"
+          >
             <InterviewDetailPage />
           </ProtectedRoute>
         ),

@@ -65,10 +65,12 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
   onSaveEvaluation,
 }) => {
   const navigate = useNavigate();
-  const { hasAnyPermission, hasPermission } = useAuth();
+  const { currentUser, hasAnyPermission, hasPermission } = useAuth();
   const canManageSchedule = hasAnyPermission(['interview:create', 'interview:update']);
-  const canCancelInterview = hasPermission('interview:cancel');
-  const canEvaluate = hasPermission('interview:evaluate');
+  const canCancelInterview = hasAnyPermission(['interview:cancel', 'interview:cancel:any']);
+  const canCancelAny = hasPermission('interview:cancel:any');
+  const canEvaluate = hasAnyPermission(['interview:evaluate', 'interview:evaluate:any']);
+  const canEvaluateAny = hasPermission('interview:evaluate:any');
 
   const [searchKeyword, setSearchKeyword] = useState(initialSearch);
   const [scheduleModalOpen, setScheduleModalOpen] = useState(Boolean(initialScheduleAppId));
@@ -443,7 +445,10 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
                     </button>
                   )}
 
-                  {canCancelInterview && (inv.status === 'SCHEDULED' || inv.status === 'RESCHEDULED') && onCancelInterview && (
+                  {canCancelInterview &&
+                    (canCancelAny || inv.interviewer?.id === currentUser?.id) &&
+                    (inv.status === 'SCHEDULED' || inv.status === 'RESCHEDULED') &&
+                    onCancelInterview && (
                     <button
                       type="button"
                       onClick={() => {
@@ -456,7 +461,9 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
                     </button>
                   )}
 
-                  {canEvaluate && inv.status !== 'CANCELLED' && (
+                  {canEvaluate &&
+                    (canEvaluateAny || inv.interviewer?.id === currentUser?.id) &&
+                    inv.status !== 'CANCELLED' && (
                     <button
                       onClick={() => handleOpenEvaluation(inv)}
                       className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-slate-800 hover:bg-slate-900 transition-colors flex items-center gap-1.5"

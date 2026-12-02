@@ -22,6 +22,8 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
            "(:jobId IS NULL OR a.job.id = :jobId) " +
            "AND (:status IS NULL OR a.currentStatus = :status) " +
            "AND (:leaderId IS NULL OR a.assignedLeader.id = :leaderId) " +
+           "AND (:scopeUserId IS NULL OR a.assignedLeader.id = :scopeUserId " +
+           "OR EXISTS (SELECT 1 FROM Interview i WHERE i.application.id = a.id AND i.interviewer.id = :scopeUserId)) " +
            "AND (:source IS NULL OR a.source = :source) " +
            "AND (:keyword IS NULL OR LOWER(a.candidate.fullName) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')) " +
            "OR LOWER(a.candidate.email) LIKE LOWER(CONCAT('%', CAST(:keyword AS string), '%')) " +
@@ -31,6 +33,7 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
             @Param("jobId") Long jobId,
             @Param("status") ApplicationStatus status,
             @Param("leaderId") Long leaderId,
+            @Param("scopeUserId") Long scopeUserId,
             @Param("source") String source,
             @Param("keyword") String keyword,
             Pageable pageable

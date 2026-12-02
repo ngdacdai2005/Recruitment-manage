@@ -26,7 +26,13 @@ interface ApplicationDetailDrawerProps {
   scheduledInterview?: Interview;
   isOpen: boolean;
   canManageHr?: boolean;
+  canAssignLeader?: boolean;
   canLeaderReview?: boolean;
+  canScheduleInterview?: boolean;
+  canEvaluateInterview?: boolean;
+  canSendOffer?: boolean;
+  canHire?: boolean;
+  canReject?: boolean;
   onClose: () => void;
   onMoveCandidate: (app: Application, targetStatus: ApplicationStatus) => void;
   onAssignLeaderClick?: (app: Application) => void;
@@ -39,8 +45,14 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
   application,
   scheduledInterview,
   isOpen,
-  canManageHr = true,
-  canLeaderReview = true,
+  canManageHr = false,
+  canAssignLeader = false,
+  canLeaderReview = false,
+  canScheduleInterview = false,
+  canEvaluateInterview = false,
+  canSendOffer = false,
+  canHire = false,
+  canReject = false,
   onClose,
   onMoveCandidate,
   onAssignLeaderClick,
@@ -245,7 +257,7 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
                       <span className="text-slate-500 italic">
                         Chưa chỉ định Leader chuyên môn thẩm định CV.
                       </span>
-                      {canManageHr && onAssignLeaderClick && application.currentStatus === 'APPLIED' && (
+                      {canAssignLeader && onAssignLeaderClick && application.currentStatus === 'APPLIED' && (
                         <button
                           onClick={() => onAssignLeaderClick(application)}
                           className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg transition-colors text-[11px]"
@@ -458,7 +470,7 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
             )}
 
             <div className="flex items-center gap-2 ml-auto">
-              {canManageHr && !isTerminal && (
+              {canReject && !isTerminal && (
                 <button
                   onClick={() => {
                     onRejectClick(application);
@@ -481,7 +493,7 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
                 </Link>
               )}
 
-              {canManageHr && application.currentStatus === 'APPLIED' && onAssignLeaderClick && (
+              {canAssignLeader && application.currentStatus === 'APPLIED' && onAssignLeaderClick && (
                 <button
                   onClick={() => {
                     onAssignLeaderClick(application);
@@ -494,7 +506,7 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
                 </button>
               )}
 
-              {canManageHr && application.currentStatus === 'PENDING_SCHEDULE' && (
+              {canScheduleInterview && application.currentStatus === 'PENDING_SCHEDULE' && (
                 <button
                   onClick={() => {
                     onClose();
@@ -507,8 +519,9 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
                 </button>
               )}
 
-              {(application.currentStatus === 'INTERVIEW_SCHEDULED' ||
-                application.currentStatus === 'INTERVIEW') && (
+              {canEvaluateInterview &&
+                (application.currentStatus === 'INTERVIEW_SCHEDULED' ||
+                  application.currentStatus === 'INTERVIEW') && (
                 <button
                   onClick={() => {
                     onClose();
@@ -529,7 +542,7 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
                 </button>
               )}
 
-              {canManageHr && application.currentStatus === 'INTERVIEW_PASSED' && (
+              {canSendOffer && application.currentStatus === 'INTERVIEW_PASSED' && (
                 <button
                   onClick={() => {
                     onMoveCandidate(application, 'OFFER');
@@ -542,7 +555,7 @@ export const ApplicationDetailDrawer: React.FC<ApplicationDetailDrawerProps> = (
                 </button>
               )}
 
-              {canManageHr && application.currentStatus === 'OFFER' && (
+              {canHire && application.currentStatus === 'OFFER' && (
                 <button
                   onClick={() => {
                     onMoveCandidate(application, 'HIRED');

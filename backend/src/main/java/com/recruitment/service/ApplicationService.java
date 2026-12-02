@@ -26,6 +26,7 @@ import com.recruitment.repository.JobRepository;
 import com.recruitment.repository.LeaderInterviewSlotRepository;
 import com.recruitment.repository.RoleRepository;
 import com.recruitment.repository.UserRepository;
+import com.recruitment.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -180,9 +181,34 @@ public class ApplicationService {
         return historyRepository.findByApplicationIdOrderByCreatedAtAsc(applicationId);
     }
 
-    public PageResponse<Application> getAdminApplications(Long jobId, ApplicationStatus status, Long leaderId, String source, String keyword, Pageable pageable) {
-        Page<Application> page = applicationRepository.searchAdminApplications(jobId, status, leaderId, source, keyword, pageable);
+    public PageResponse<Application> getAdminApplications(
+            Long jobId,
+            ApplicationStatus status,
+            Long leaderId,
+            String source,
+            String keyword,
+            Pageable pageable,
+            CustomUserDetails userDetails
+    ) {
+        boolean canReadAll = userDetails != null && userDetails.hasPermission("application:read:all");
+        Long scopeUserId = (!canReadAll && userDetails != null) ? userDetails.getId() : null;
+        Page<Application> page = applicationRepository.searchAdminApplications(jobId, status, leaderId, scopeUserId, source, keyword, pageable);
         return PageResponse.from(page);
+    }
+
+    public Application getApplicationByIdScoped(Long id, CustomUserDetails userDetails) {
+        Application app = getApplicationById(id);
+        boolean canReadAll = userDetails != null && userDetails.hasPermission("application:read:all");
+        if (!canReadAll && userDetails != null) {
+            Long uid = userDetails.getId();
+            boolean isAssignedLeader = app.getAssignedLeader() != null && app.getAssignedLeader().getId().equals(uid);
+            boolean isInterviewer = interviewRepository.findByApplicationIdOrderByScheduledAtDesc(id).stream()
+                    .anyMatch(i -> i.getInterviewer() != null && i.getInterviewer().getId().equals(uid));
+            if (!isAssignedLeader && !isInterviewer) {
+                throw new AppException("Bạn không có quyền xem hồ sơ ứng viên chưa được phân công cho mình", HttpStatus.FORBIDDEN);
+            }
+        }
+        return app;
     }
 
     public Application getApplicationById(Long id) {
@@ -273,7 +299,7 @@ public class ApplicationService {
 
     public List<ReviewerResponse> getReviewers() {
         List<User> reviewers = userRepository.findActiveUsersByPermissionCodes(
-                List.of("application:leader_review", "interview:evaluate")
+                List.of("application:leader_review")
         );
         return reviewers.stream()
                 .filter(u -> Boolean.TRUE.equals(u.getIsActive()))
@@ -353,7 +379,7 @@ public class ApplicationService {
     }
 
     @Transactional
-    public Application leaderReview(Long applicationId, boolean approved, String note, User leader) {
+    public Application leaderReview(Long applicationId, boolean approved, String note, User leader, boolean canReviewAny) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new AppException("Không tìm thấy đơn ứng tuyển", HttpStatus.NOT_FOUND));
 
@@ -362,13 +388,11 @@ public class ApplicationService {
             throw new AppException("Hồ sơ không ở trạng thái chờ Leader duyệt CV (" + fromStatus + ")", HttpStatus.BAD_REQUEST);
         }
 
-        if (leader != null && application.getAssignedLeader() != null
-                && !application.getAssignedLeader().getId().equals(leader.getId())) {
-            String roleName = leader.getRole() != null ? leader.getRole().getName() : "";
-            boolean isAdminOrHr = List.of("ROLE_ADMIN", "ROLE_SUPER_ADMIN", "ROLE_HR", "ROLE_HR_MANAGER").contains(roleName)
-                    || (leader.getRole() != null && leader.getRole().getPermissions() != null
-                    && leader.getRole().getPermissions().stream().anyMatch(p -> "application:assign_leader".equals(p.getCode())));
-            if (!isAdminOrHr) {
+        if (!canReviewAny && leader != null) {
+            if (application.getAssignedLeader() == null) {
+                throw new AppException("Hồ sơ này chưa được phân công cho Leader thẩm định", HttpStatus.FORBIDDEN);
+            }
+            if (!application.getAssignedLeader().getId().equals(leader.getId())) {
                 throw new AppException("Hồ sơ này đã được phân công cho Leader khác (" + application.getAssignedLeader().getFullName() + ")", HttpStatus.FORBIDDEN);
             }
         }
@@ -422,12 +446,30 @@ public class ApplicationService {
     }
 
     @Transactional
-    public Application transitionStatus(Long applicationId, ChangeStatusRequest request, User adminUser) {
+    public Application transitionStatus(Long applicationId, ChangeStatusRequest request, User adminUser, CustomUserDetails userDetails) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new AppException("Không tìm thấy đơn ứng tuyển", HttpStatus.NOT_FOUND));
 
         ApplicationStatus fromStatus = application.getCurrentStatus();
         ApplicationStatus toStatus = request.getToStatus();
+
+        if (userDetails != null && fromStatus != toStatus) {
+            if (toStatus == ApplicationStatus.OFFER && !userDetails.hasPermission("application:send_offer")) {
+                throw new AppException("Bạn không có quyền gửi thư mời nhận việc (application:send_offer)", HttpStatus.FORBIDDEN);
+            }
+            if (toStatus == ApplicationStatus.HIRED && !userDetails.hasPermission("application:hire")) {
+                throw new AppException("Bạn không có quyền chốt tuyển dụng (application:hire)", HttpStatus.FORBIDDEN);
+            }
+            if (toStatus == ApplicationStatus.REJECTED && !userDetails.hasPermission("application:reject")) {
+                throw new AppException("Bạn không có quyền từ chối hồ sơ (application:reject)", HttpStatus.FORBIDDEN);
+            }
+            if (toStatus != ApplicationStatus.OFFER
+                    && toStatus != ApplicationStatus.HIRED
+                    && toStatus != ApplicationStatus.REJECTED
+                    && !userDetails.hasPermission("application:update_status")) {
+                throw new AppException("Bạn không có quyền chuyển trạng thái hồ sơ (application:update_status)", HttpStatus.FORBIDDEN);
+            }
+        }
 
         // 1. Chỉ định Leader nếu có
         if (request.getAssignedLeaderId() != null) {

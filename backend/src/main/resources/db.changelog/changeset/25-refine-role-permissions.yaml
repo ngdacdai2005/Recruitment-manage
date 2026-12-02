@@ -1,0 +1,112 @@
+databaseChangeLog:
+  - changeSet:
+      id: 25-refine-role-permissions
+      author: recruitment-team
+      validCheckSum:
+        - "1:any"
+      changes:
+        - sql:
+            splitStatements: true
+            endDelimiter: ";"
+            sql: |
+              -- 1. Làm rõ nhãn của quyền phạm vi cá nhân / được giao
+              UPDATE permissions
+              SET name_vi = 'Xem hồ sơ được phân công',
+                  name_en = 'Read assigned applications',
+                  description = 'Xem danh sách hồ sơ được giao thẩm định hoặc phỏng vấn'
+              WHERE code = 'application:read';
+
+              UPDATE permissions
+              SET name_vi = 'Xem lịch phỏng vấn của tôi',
+                  name_en = 'Read my interviews',
+                  description = 'Xem danh sách và chi tiết các buổi phỏng vấn được phân công cho mình'
+              WHERE code = 'interview:read';
+
+              UPDATE permissions
+              SET name_vi = 'Hủy lịch phỏng vấn của tôi',
+                  name_en = 'Cancel my interview',
+                  description = 'Hủy buổi phỏng vấn do mình phụ trách'
+              WHERE code = 'interview:cancel';
+
+              UPDATE permissions
+              SET name_vi = 'Chấm điểm phỏng vấn của tôi',
+                  name_en = 'Evaluate my interview',
+                  description = 'Đánh giá và chấm điểm ứng viên trong buổi phỏng vấn được phân công'
+              WHERE code = 'interview:evaluate';
+
+              UPDATE permissions
+              SET name_vi = 'Xóa khung giờ của tôi',
+                  name_en = 'Delete my slot',
+                  description = 'Hủy bỏ khung giờ rảnh do chính mình đăng ký'
+              WHERE code = 'leader_slot:delete';
+
+              -- 2. Bổ sung các quyền chi tiết còn thiếu để tách bạch hoàn toàn ADMIN / HR / LEADER
+              INSERT INTO permissions (module_id, code, name_vi, name_en, description, is_system) VALUES
+              ((SELECT id FROM permission_modules WHERE code = 'application'), 'application:read:all', 'Xem tất cả hồ sơ ứng tuyển', 'Read all applications', 'Xem toàn bộ danh sách hồ sơ và Kanban pipeline của công ty', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'application'), 'application:leader_review:any', 'Thẩm định CV thay bất kỳ Leader nào', 'Leader review any CV', 'Duyệt hoặc từ chối CV kể cả khi hồ sơ đã giao cho Leader khác', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'application'), 'application:send_offer', 'Gửi thư mời nhận việc (Offer)', 'Send offer', 'Chuyển hồ sơ đạt phỏng vấn sang trạng thái gửi Offer', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'application'), 'application:hire', 'Chốt tuyển dụng (Hired)', 'Hire candidate', 'Xác nhận ứng viên trúng tuyển và tự động tạo hồ sơ nhân sự', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'application'), 'application:reject', 'Từ chối hồ sơ ứng tuyển', 'Reject application', 'Đánh rớt hồ sơ ứng tuyển ở các vòng xử lý', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'interview'), 'interview:read:all', 'Xem tất cả lịch phỏng vấn', 'Read all interviews', 'Xem toàn bộ lịch phỏng vấn của mọi Leader trong hệ thống', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'interview'), 'interview:evaluate:any', 'Chấm điểm thay người phỏng vấn khác', 'Evaluate any interview', 'Chấm điểm buổi phỏng vấn kể cả khi không phải người phỏng vấn được giao', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'interview'), 'interview:cancel:any', 'Hủy bất kỳ lịch phỏng vấn nào', 'Cancel any interview', 'Hủy buổi phỏng vấn của bất kỳ Leader nào', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'leader_slot'), 'leader_slot:delete:any', 'Xóa khung giờ của Leader khác', 'Delete any leader slot', 'Xóa khung giờ rảnh chưa đặt lịch của Leader khác', TRUE)
+              ON CONFLICT (code) DO NOTHING;
+
+              -- 3. ROLE_ADMIN: Gán toàn bộ quyền khối ADMIN (bao gồm các quyền mới)
+              INSERT INTO role_permissions (role_id, permission_id)
+              SELECT r.id, p.id
+              FROM roles r
+              JOIN permissions p ON p.code NOT LIKE 'candidate_portal:%'
+              WHERE r.name = 'ROLE_ADMIN'
+              ON CONFLICT DO NOTHING;
+
+              -- 4. ROLE_HR: Gỡ hoàn toàn các quyền độc quyền của Leader & cấp đúng các quyền HR mới
+              DELETE FROM role_permissions
+              WHERE role_id = (SELECT id FROM roles WHERE name = 'ROLE_HR' LIMIT 1)
+                AND permission_id IN (
+                    SELECT id FROM permissions WHERE code IN (
+                        'application:leader_review',
+                        'application:leader_review:any',
+                        'leader_slot:read:my',
+                        'leader_slot:create',
+                        'leader_slot:delete',
+                        'leader_slot:delete:any',
+                        'interview:evaluate',
+                        'interview:evaluate:any'
+                    )
+                );
+
+              INSERT INTO role_permissions (role_id, permission_id)
+              SELECT r.id, p.id
+              FROM roles r
+              JOIN permissions p ON p.code IN (
+                  'application:read:all',
+                  'application:send_offer',
+                  'application:hire',
+                  'application:reject',
+                  'interview:read:all',
+                  'interview:cancel:any'
+              )
+              WHERE r.name = 'ROLE_HR'
+              ON CONFLICT DO NOTHING;
+
+              -- 5. ROLE_LEADER: Làm sạch quyền, chỉ giữ quyền chuyên môn của Leader
+              DELETE FROM role_permissions
+              WHERE role_id = (SELECT id FROM roles WHERE name = 'ROLE_LEADER' LIMIT 1)
+                AND permission_id IN (
+                    SELECT id FROM permissions WHERE code IN (
+                        'application:read:all',
+                        'application:leader_review:any',
+                        'application:send_offer',
+                        'application:hire',
+                        'application:reject',
+                        'interview:read:all',
+                        'interview:evaluate:any',
+                        'interview:cancel:any',
+                        'leader_slot:read:available',
+                        'leader_slot:delete:any'
+                    )
+                );
+
+              SELECT setval('permissions_id_seq', (SELECT COALESCE(MAX(id), 1) FROM permissions));

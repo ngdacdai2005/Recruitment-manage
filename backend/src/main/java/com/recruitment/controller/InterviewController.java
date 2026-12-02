@@ -42,7 +42,7 @@ public class InterviewController {
     }
 
     @PatchMapping("/admin/interviews/{id}/cancel")
-    @PreAuthorize("hasAuthority('interview:cancel')")
+    @PreAuthorize("hasAnyAuthority('interview:cancel', 'interview:cancel:any')")
     @Operation(summary = "Hủy lịch phỏng vấn và giải phóng khung giờ của Leader")
     public ResponseEntity<ApiResponse<Interview>> cancelInterview(
             @PathVariable Long id,
@@ -50,8 +50,9 @@ public class InterviewController {
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
         User currentUser = userDetails != null ? userRepository.findById(userDetails.getId()).orElse(null) : null;
+        boolean canCancelAny = userDetails != null && userDetails.hasPermission("interview:cancel:any");
         String reason = body != null ? body.get("reason") : null;
-        Interview saved = interviewService.cancelInterview(id, reason, currentUser);
+        Interview saved = interviewService.cancelInterview(id, reason, currentUser, canCancelAny);
         return ResponseEntity.ok(ApiResponse.ok("Đã hủy lịch phỏng vấn thành công", saved));
     }
 
@@ -69,31 +70,35 @@ public class InterviewController {
     }
 
     @GetMapping("/admin/interviews")
-    @PreAuthorize("hasAuthority('interview:read')")
+    @PreAuthorize("hasAnyAuthority('interview:read', 'interview:read:all')")
     @Operation(summary = "Xem danh sách lịch phỏng vấn (Admin/HR/Interviewer)")
     public ResponseEntity<ApiResponse<List<Interview>>> getAdminInterviews(
             @RequestParam(required = false) Long interviewerId,
-            @RequestParam(required = false) String search
+            @RequestParam(required = false) String search,
+            @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-        return ResponseEntity.ok(ApiResponse.ok(interviewService.getAdminInterviews(interviewerId, search)));
+        return ResponseEntity.ok(ApiResponse.ok(interviewService.getAdminInterviews(interviewerId, search, userDetails)));
     }
 
     @GetMapping("/admin/interviews/{id}")
-    @PreAuthorize("hasAuthority('interview:read')")
+    @PreAuthorize("hasAnyAuthority('interview:read', 'interview:read:all')")
     @Operation(summary = "Xem chi tiết một buổi phỏng vấn theo ID")
-    public ResponseEntity<ApiResponse<Interview>> getInterviewById(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.ok(interviewService.getInterviewById(id)));
+    public ResponseEntity<ApiResponse<Interview>> getInterviewById(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(interviewService.getInterviewByIdScoped(id, userDetails)));
     }
 
     @GetMapping("/admin/interviews/application/{applicationId}")
-    @PreAuthorize("hasAuthority('interview:read')")
+    @PreAuthorize("hasAnyAuthority('interview:read', 'interview:read:all', 'application:read', 'application:read:all')")
     @Operation(summary = "Lấy lịch sử phỏng vấn theo hồ sơ ứng tuyển")
     public ResponseEntity<ApiResponse<List<Interview>>> getInterviewsByApplication(@PathVariable Long applicationId) {
         return ResponseEntity.ok(ApiResponse.ok(interviewService.getInterviewsByApplication(applicationId)));
     }
 
     @GetMapping("/candidate/interviews")
-    @PreAuthorize("hasAnyAuthority('candidate_portal:interview', 'interview:read')")
+    @PreAuthorize("hasAnyAuthority('candidate_portal:interview', 'interview:read', 'interview:read:all')")
     @Operation(summary = "Ứng viên xem lịch phỏng vấn của mình")
     public ResponseEntity<ApiResponse<List<Interview>>> getCandidateInterviews(@AuthenticationPrincipal CustomUserDetails userDetails) {
         return ResponseEntity.ok(ApiResponse.ok(interviewService.getCandidateInterviews(userDetails.getId())));
@@ -124,7 +129,7 @@ public class InterviewController {
     }
 
     @PostMapping("/admin/interviews/{id}/evaluate")
-    @PreAuthorize("hasAuthority('interview:evaluate')")
+    @PreAuthorize("hasAnyAuthority('interview:evaluate', 'interview:evaluate:any')")
     @Operation(summary = "Chấm điểm và đánh giá phỏng vấn ứng viên")
     public ResponseEntity<ApiResponse<InterviewEvaluation>> evaluateInterview(
             @PathVariable Long id,
@@ -132,7 +137,8 @@ public class InterviewController {
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
         User evaluator = userRepository.findById(userDetails.getId()).orElse(null);
-        InterviewEvaluation saved = interviewService.evaluateInterview(id, req, evaluator);
+        boolean canEvaluateAny = userDetails != null && userDetails.hasPermission("interview:evaluate:any");
+        InterviewEvaluation saved = interviewService.evaluateInterview(id, req, evaluator, canEvaluateAny);
         return ResponseEntity.ok(ApiResponse.ok("Đã lưu kết quả đánh giá phỏng vấn", saved));
     }
 }

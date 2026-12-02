@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { LeaderInterviewSlot, LeaderSlotSummary } from '@/types';
 import { leaderSlotApi } from '@/api';
+import { useAuth } from '@/context/AuthContext';
 import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 const toIsoDate = (d: Date) => {
@@ -29,6 +30,9 @@ const formatDateVi = (isoDate: string) => {
 const formatTime = (t: string) => (t ? t.slice(0, 5) : '');
 
 export const LeaderSlotsPage: React.FC = () => {
+  const { hasPermission, hasAnyPermission } = useAuth();
+  const canCreateSlot = hasPermission('leader_slot:create');
+  const canDeleteSlot = hasAnyPermission(['leader_slot:delete', 'leader_slot:delete:any']);
   const today = new Date();
   const twoWeeksLater = new Date();
   twoWeeksLater.setDate(today.getDate() + 14);
@@ -171,6 +175,7 @@ export const LeaderSlotsPage: React.FC = () => {
       {/* Main 2-Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Form Card */}
+        {canCreateSlot && (
         <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs space-y-4">
           <h2 className="text-base font-extrabold text-slate-900">Thêm khung giờ mới</h2>
 
@@ -236,9 +241,10 @@ export const LeaderSlotsPage: React.FC = () => {
             </p>
           </div>
         </div>
+        )}
 
         {/* Right Slots List Card */}
-        <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs min-h-[300px]">
+        <div className={`${canCreateSlot ? 'lg:col-span-8' : 'lg:col-span-12'} bg-white rounded-2xl border border-slate-200 p-6 shadow-2xs min-h-[300px]`}>
           {loading ? (
             <div className="py-16 text-center text-xs text-slate-400">
               Đang tải khung giờ phỏng vấn...
@@ -282,7 +288,7 @@ export const LeaderSlotsPage: React.FC = () => {
                       )}
                     </div>
 
-                    {!slot.isBooked && (
+                    {canDeleteSlot && !slot.isBooked && (
                       <button
                         type="button"
                         onClick={() => handleDeleteSlot(slot)}

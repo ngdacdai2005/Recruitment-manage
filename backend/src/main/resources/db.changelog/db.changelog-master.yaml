@@ -47,4 +47,6 @@ databaseChangeLog:
       file: db.changelog/changeset/23-sync-positions-and-employee-job-fields.yaml
   - include:
       file: db.changelog/changeset/24-create-soft-rbac-tables.yaml
+  - include:
+      file: db.changelog/changeset/25-refine-role-permissions.yaml
 

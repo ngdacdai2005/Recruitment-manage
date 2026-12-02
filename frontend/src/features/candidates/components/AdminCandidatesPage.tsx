@@ -61,11 +61,24 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
   onDeleteApplication,
 }) => {
   const navigate = useNavigate();
-  const { hasPermission } = useAuth();
+  const { currentUser, hasPermission, hasAnyPermission } = useAuth();
 
-  const canManageHr = hasPermission('application:assign_leader');
-  const canCreateOrTransition = hasPermission('application:update_status') || hasPermission('application:create');
-  const canLeaderReview = hasPermission('application:leader_review');
+  const canAssignLeader = hasPermission('application:assign_leader');
+  const canCreateApplication = hasPermission('application:create');
+  const canDeleteApplication = hasPermission('application:delete');
+  const canScheduleInterview = hasPermission('interview:create');
+  const canEvaluateInterview = hasAnyPermission(['interview:evaluate', 'interview:evaluate:any']);
+  const canEvaluateAny = hasPermission('interview:evaluate:any');
+  const canSendOffer = hasPermission('application:send_offer');
+  const canHire = hasPermission('application:hire');
+  const canLeaderReview = hasAnyPermission(['application:leader_review', 'application:leader_review:any']);
+  const canReviewAny = hasPermission('application:leader_review:any');
+
+  const canReviewApp = (app: Application) =>
+    canLeaderReview && (canReviewAny || app.assignedLeader?.id === currentUser?.id);
+
+  const canEvaluateAppInterview = (inv?: Interview) =>
+    canEvaluateInterview && (canEvaluateAny || !inv?.interviewer?.id || inv.interviewer.id === currentUser?.id);
 
   // Filters & sorting
   const [keyword, setKeyword] = useState('');
@@ -484,7 +497,7 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
           <p className="text-xs text-slate-500 mt-1">Quản trị toàn bộ ứng viên</p>
         </div>
 
-        {canCreateOrTransition && (
+        {canCreateApplication && (
           <button
             type="button"
             onClick={() => setAddModalOpen(true)}
@@ -823,7 +836,7 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                       {/* Interview / Leader Column (Interactive) */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         {app.currentStatus === 'APPLIED' && (
-                          canManageHr ? (
+                          canAssignLeader ? (
                             <button
                               type="button"
                               onClick={() => {
@@ -844,7 +857,7 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                         {(app.currentStatus === 'SENT_TO_LEADER' ||
                           app.currentStatus === 'SCREENING') && (
                             <div className="flex items-center gap-1.5">
-                              {canLeaderReview ? (
+                              {canReviewApp(app) ? (
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -868,7 +881,7 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                           )}
 
                         {app.currentStatus === 'PENDING_SCHEDULE' && (
-                          canCreateOrTransition ? (
+                          canScheduleInterview ? (
                             <button
                               type="button"
                               onClick={() => navigate(`/admin/interviews?scheduleAppId=${app.id}`)}
@@ -899,7 +912,7 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                                   <span>{interviewerName}</span>
                                 </Link>
                               )}
-                              {scheduledInv ? (
+                              {scheduledInv && canEvaluateAppInterview(scheduledInv) ? (
                                 <button
                                   type="button"
                                   onClick={() => navigate(`/admin/interviews/${scheduledInv.id}`)}
@@ -907,7 +920,7 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                                 >
                                   Chấm điểm PV
                                 </button>
-                              ) : canCreateOrTransition ? (
+                              ) : !scheduledInv && canEvaluateInterview ? (
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -924,27 +937,31 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                           )}
 
                         {app.currentStatus === 'INTERVIEW_PASSED' && (
-                          canCreateOrTransition ? (
+                          canSendOffer || canHire ? (
                             <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOfferingApp(app);
-                                  setOfferNote('');
-                                }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold text-[11px]"
-                              >
-                                <Send className="w-3 h-3" />
-                                <span>Gửi Offer</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setHiringApp(app)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]"
-                              >
-                                <Sparkles className="w-3 h-3" />
-                                <span>Tuyển dụng</span>
-                              </button>
+                              {canSendOffer && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOfferingApp(app);
+                                    setOfferNote('');
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-bold text-[11px]"
+                                >
+                                  <Send className="w-3 h-3" />
+                                  <span>Gửi Offer</span>
+                                </button>
+                              )}
+                              {canHire && (
+                                <button
+                                  type="button"
+                                  onClick={() => setHiringApp(app)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]"
+                                >
+                                  <Sparkles className="w-3 h-3" />
+                                  <span>Tuyển dụng</span>
+                                </button>
+                              )}
                             </div>
                           ) : (
                             <span className="text-[11px] text-violet-700 font-semibold">Đạt PV • Chờ HR Offer</span>
@@ -952,7 +969,7 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                         )}
 
                         {app.currentStatus === 'OFFER' && (
-                          canCreateOrTransition ? (
+                          canHire ? (
                             <button
                               type="button"
                               onClick={() => setHiringApp(app)}
@@ -998,7 +1015,7 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
                           >
                             <Eye className="w-4 h-4" />
                           </button>
-                          {canManageHr && (
+                          {canDeleteApplication && (
                             <button
                               type="button"
                               onClick={() => handleDelete(app)}

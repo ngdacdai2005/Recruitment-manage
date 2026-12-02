@@ -106,9 +106,22 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
 
   const [businessError, setBusinessError] = useState<string | null>(null);
 
-  const canManageHr = hasAnyPermission(['application:update_status', 'application:assign_leader']);
+  const canManageHr = hasPermission('application:update_status');
+  const canAssignLeader = hasPermission('application:assign_leader');
+  const canLeaderReview = hasAnyPermission(['application:leader_review', 'application:leader_review:any']);
+  const canReviewAny = hasPermission('application:leader_review:any');
+  const canScheduleInterview = hasPermission('interview:create');
+  const canEvaluateInterview = hasAnyPermission(['interview:evaluate', 'interview:evaluate:any']);
+  const canEvaluateAny = hasPermission('interview:evaluate:any');
+  const canSendOffer = hasPermission('application:send_offer');
+  const canHire = hasPermission('application:hire');
+  const canReject = hasPermission('application:reject');
 
-  const canLeaderReview = hasPermission('application:leader_review');
+  const canReviewApp = (app: Application) =>
+    canLeaderReview && (canReviewAny || app.assignedLeader?.id === currentUser?.id);
+
+  const canEvaluateAppInterview = (inv?: Interview) =>
+    canEvaluateInterview && (canEvaluateAny || !inv?.interviewer?.id || inv.interviewer.id === currentUser?.id);
 
   // Map applicationId -> latest active or most recent interview
   const interviewByAppId = useMemo(() => {
@@ -262,7 +275,7 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
     if (!canManageHr) {
       // Leader chỉ có thể duyệt CV khi đang ở SENT_TO_LEADER
       if (
-        canLeaderReview &&
+        canReviewApp(app) &&
         (app.currentStatus === 'SENT_TO_LEADER' || app.currentStatus === 'SCREENING') &&
         (targetStatus === 'PENDING_SCHEDULE' || targetStatus === 'REJECTED')
       ) {
@@ -270,17 +283,37 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
         setLeaderReviewNote(app.leaderReviewNote || '');
         return;
       }
+      if (targetStatus === 'REJECTED' && canReject) {
+        setRejectingApp(app);
+        setRejectionReason('');
+        return;
+      }
+      if (targetStatus === 'OFFER' && canSendOffer) {
+        setOfferingApp(app);
+        setOfferSalary(app.expectedSalary ? String(app.expectedSalary) : '');
+        setOfferStartDate(app.availableDate || '');
+        setOfferNote('');
+        return;
+      }
       setBusinessError('Bạn không có quyền điều chuyển trực tiếp hồ sơ ở giai đoạn này.');
       return;
     }
 
     if (targetStatus === 'REJECTED') {
+      if (!canReject) {
+        setBusinessError('Bạn không có quyền từ chối hồ sơ (application:reject).');
+        return;
+      }
       setRejectingApp(app);
       setRejectionReason('');
       return;
     }
 
     if (app.currentStatus === 'APPLIED' && targetStatus === 'SENT_TO_LEADER') {
+      if (!canAssignLeader) {
+        setBusinessError('Bạn không có quyền gửi hồ sơ cho Leader (application:assign_leader).');
+        return;
+      }
       setAssigningApp(app);
       setAssignNote('');
       return;
@@ -290,6 +323,10 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
       (app.currentStatus === 'SENT_TO_LEADER' || app.currentStatus === 'SCREENING') &&
       targetStatus === 'PENDING_SCHEDULE'
     ) {
+      if (!canReviewApp(app)) {
+        setBusinessError('Chỉ Leader được phân công mới có quyền duyệt CV tại bước này.');
+        return;
+      }
       setReviewingApp(app);
       setLeaderReviewNote(app.leaderReviewNote || '');
       return;
@@ -298,6 +335,10 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
     if (targetStatus === 'INTERVIEW_SCHEDULED') {
       const existingInv = interviewByAppId.get(app.id);
       if (!existingInv) {
+        if (!canScheduleInterview) {
+          setBusinessError('Bạn không có quyền đặt lịch phỏng vấn (interview:create).');
+          return;
+        }
         navigate(`/admin/interviews?scheduleAppId=${app.id}`);
         return;
       }
@@ -312,6 +353,10 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
     }
 
     if (targetStatus === 'OFFER') {
+      if (!canSendOffer) {
+        setBusinessError('Bạn không có quyền gửi Offer (application:send_offer).');
+        return;
+      }
       if (app.currentStatus !== 'INTERVIEW_PASSED') {
         setBusinessError(
           'Quy tắc nghiệp vụ: Ứng viên cần đạt phỏng vấn (Đạt phỏng vấn) trước khi gửi thư mời nhận việc (Offer).'
@@ -322,6 +367,11 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
       setOfferSalary(app.expectedSalary ? String(app.expectedSalary) : '');
       setOfferStartDate(app.availableDate || '');
       setOfferNote('');
+      return;
+    }
+
+    if (targetStatus === 'HIRED' && !canHire) {
+      setBusinessError('Bạn không có quyền chốt tuyển dụng (application:hire).');
       return;
     }
 
@@ -788,8 +838,8 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
 
                           {!isTerminal && (
                             <div className="flex items-center gap-1.5 ml-auto">
-                              {/* Reject button (HR/Admin) */}
-                              {canManageHr && col.id !== 'APPLIED' && col.id !== 'SENT_TO_LEADER' && (
+                              {/* Reject button */}
+                              {canReject && col.id !== 'APPLIED' && col.id !== 'SENT_TO_LEADER' && (
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -804,7 +854,7 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
                               )}
 
                               {/* Col 1: APPLIED -> Assign Leader */}
-                              {col.id === 'APPLIED' && canManageHr && (
+                              {col.id === 'APPLIED' && canAssignLeader && (
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -820,7 +870,7 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
                               )}
 
                               {/* Col 2: SENT_TO_LEADER -> Leader Review CV */}
-                              {col.id === 'SENT_TO_LEADER' && canLeaderReview && (
+                              {col.id === 'SENT_TO_LEADER' && canReviewApp(app) && (
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -836,7 +886,7 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
                               )}
 
                               {/* Col 3: PENDING_SCHEDULE -> Schedule Interview */}
-                              {col.id === 'PENDING_SCHEDULE' && canManageHr && (
+                              {col.id === 'PENDING_SCHEDULE' && canScheduleInterview && (
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -851,7 +901,7 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
                               )}
 
                               {/* Col 4: INTERVIEW_SCHEDULED -> Evaluate Interview */}
-                              {col.id === 'INTERVIEW_SCHEDULED' && canLeaderReview && (
+                              {col.id === 'INTERVIEW_SCHEDULED' && canEvaluateAppInterview(scheduledInv) && (
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -874,7 +924,7 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
                               )}
 
                               {/* Col 5: INTERVIEW_PASSED -> Send Offer */}
-                              {col.id === 'INTERVIEW_PASSED' && canManageHr && (
+                              {col.id === 'INTERVIEW_PASSED' && canSendOffer && (
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -889,7 +939,7 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
                               )}
 
                               {/* Col 6: OFFER -> Confirm Hire */}
-                              {col.id === 'OFFER' && canManageHr && (
+                              {col.id === 'OFFER' && canHire && (
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -921,7 +971,15 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
         scheduledInterview={activeDrawerApp ? interviewByAppId.get(activeDrawerApp.id) : undefined}
         isOpen={Boolean(activeDrawerApp)}
         canManageHr={canManageHr}
-        canLeaderReview={canLeaderReview}
+        canAssignLeader={canAssignLeader}
+        canLeaderReview={Boolean(activeDrawerApp && canReviewApp(activeDrawerApp))}
+        canScheduleInterview={canScheduleInterview}
+        canEvaluateInterview={Boolean(
+          activeDrawerApp && canEvaluateAppInterview(interviewByAppId.get(activeDrawerApp.id))
+        )}
+        canSendOffer={canSendOffer}
+        canHire={canHire}
+        canReject={canReject}
         onClose={() => setDrawerApp(null)}
         onMoveCandidate={handleMoveCandidate}
         onAssignLeaderClick={(app) => {

@@ -59,13 +59,15 @@ public class ApplicationController {
     }
 
     @GetMapping("/candidate/applications/{id}/tracking")
-    @PreAuthorize("hasAnyAuthority('candidate_portal:application_manage', 'application:read')")
+    @PreAuthorize("hasAnyAuthority('candidate_portal:application_manage', 'application:read', 'application:read:all')")
     @Operation(summary = "Xem dòng thời gian tiến độ hồ sơ (Timeline Tracking)")
     public ResponseEntity<ApiResponse<List<ApplicationHistory>>> getApplicationTracking(
             @PathVariable Long id,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-        boolean isCandidate = userDetails != null && !userDetails.hasPermission("application:read");
+        boolean isCandidate = userDetails != null
+                && !userDetails.hasPermission("application:read")
+                && !userDetails.hasPermission("application:read:all");
         Long userId = userDetails != null ? userDetails.getId() : null;
         return ResponseEntity.ok(ApiResponse.ok(applicationService.getApplicationTrackingHistory(id, userId, isCandidate)));
     }
@@ -102,7 +104,7 @@ public class ApplicationController {
     // --- ADMIN / HR / LEADER PORTAL APIS ---
 
     @GetMapping("/admin/applications")
-    @PreAuthorize("hasAuthority('application:read')")
+    @PreAuthorize("hasAnyAuthority('application:read', 'application:read:all')")
     @Operation(summary = "Quản lý danh sách ứng viên theo vị trí & lọc trạng thái Pipeline (Kanban Board)")
     public ResponseEntity<ApiResponse<PageResponse<Application>>> getAdminApplications(
             @RequestParam(required = false) Long jobId,
@@ -112,19 +114,23 @@ public class ApplicationController {
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "desc") String sortDir,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "100") int size
+            @RequestParam(defaultValue = "100") int size,
+            @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
         Sort sort = "asc".equalsIgnoreCase(sortDir) ? Sort.by("createdAt").ascending() : Sort.by("createdAt").descending();
         Pageable pageable = PageRequest.of(page, size, sort);
-        PageResponse<Application> result = applicationService.getAdminApplications(jobId, status, leaderId, source, keyword, pageable);
+        PageResponse<Application> result = applicationService.getAdminApplications(jobId, status, leaderId, source, keyword, pageable, userDetails);
         return ResponseEntity.ok(ApiResponse.ok(result));
     }
 
     @GetMapping("/admin/applications/{id}")
-    @PreAuthorize("hasAuthority('application:read')")
+    @PreAuthorize("hasAnyAuthority('application:read', 'application:read:all')")
     @Operation(summary = "Xem chi tiết hồ sơ ứng tuyển theo ID")
-    public ResponseEntity<ApiResponse<Application>> getAdminApplicationById(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.ok(applicationService.getApplicationById(id)));
+    public ResponseEntity<ApiResponse<Application>> getAdminApplicationById(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(applicationService.getApplicationByIdScoped(id, userDetails)));
     }
 
     @PostMapping("/admin/applications/manual")
@@ -148,7 +154,7 @@ public class ApplicationController {
     }
 
     @GetMapping("/admin/applications/reviewers")
-    @PreAuthorize("hasAnyAuthority('application:read', 'application:assign_leader')")
+    @PreAuthorize("hasAnyAuthority('application:read', 'application:read:all', 'application:assign_leader')")
     @Operation(summary = "Lấy danh sách các Leader / Reviewer để HR chỉ định thẩm định CV")
     public ResponseEntity<ApiResponse<List<ReviewerResponse>>> getReviewers() {
         return ResponseEntity.ok(ApiResponse.ok(applicationService.getReviewers()));
@@ -170,7 +176,7 @@ public class ApplicationController {
     }
 
     @PatchMapping("/admin/applications/{id}/leader-review")
-    @PreAuthorize("hasAuthority('application:leader_review')")
+    @PreAuthorize("hasAnyAuthority('application:leader_review', 'application:leader_review:any')")
     @Operation(summary = "Leader đánh giá và duyệt CV (Đạt -> Chờ HR lập lịch, Không đạt -> Từ chối)")
     public ResponseEntity<ApiResponse<Application>> leaderReview(
             @PathVariable Long id,
@@ -179,13 +185,14 @@ public class ApplicationController {
     ) {
         boolean approved = Boolean.parseBoolean(body.get("approved").toString());
         String note = body.get("note") != null ? body.get("note").toString() : null;
+        boolean canReviewAny = userDetails != null && userDetails.hasPermission("application:leader_review:any");
         User user = userRepository.findById(userDetails.getId()).orElse(null);
-        Application updated = applicationService.leaderReview(id, approved, note, user);
+        Application updated = applicationService.leaderReview(id, approved, note, user, canReviewAny);
         return ResponseEntity.ok(ApiResponse.ok(approved ? "Đã duyệt CV thành công! Hồ sơ chuyển sang Chờ lập lịch phỏng vấn." : "Đã từ chối CV.", updated));
     }
 
     @PatchMapping("/admin/applications/{id}/status")
-    @PreAuthorize("hasAuthority('application:update_status')")
+    @PreAuthorize("hasAnyAuthority('application:update_status', 'application:send_offer', 'application:hire', 'application:reject')")
     @Operation(summary = "Chuyển giai đoạn ứng viên trong Pipeline (Kéo thả Kanban / Duyệt vòng)")
     public ResponseEntity<ApiResponse<Application>> updateApplicationStatus(
             @PathVariable Long id,
@@ -193,7 +200,7 @@ public class ApplicationController {
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
         User user = userRepository.findById(userDetails.getId()).orElse(null);
-        Application updated = applicationService.transitionStatus(id, request, user);
+        Application updated = applicationService.transitionStatus(id, request, user, userDetails);
         return ResponseEntity.ok(ApiResponse.ok("Cập nhật trạng thái ứng viên thành công", updated));
     }
 }

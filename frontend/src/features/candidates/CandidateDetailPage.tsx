@@ -46,11 +46,14 @@ const formatCurrency = (amount?: number) => {
 export const CandidateDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { hasPermission } = useAuth();
+  const { currentUser, hasPermission, hasAnyPermission } = useAuth();
 
-  const canManageHr = hasPermission('application:assign_leader');
-  const canTransitionHr = hasPermission('application:update_status');
-  const canLeaderReview = hasPermission('application:leader_review');
+  const canDeleteApplication = hasPermission('application:delete');
+  const canScheduleInterview = hasPermission('interview:create');
+  const canSendOffer = hasPermission('application:send_offer');
+  const canHire = hasPermission('application:hire');
+  const canLeaderReviewBase = hasAnyPermission(['application:leader_review', 'application:leader_review:any']);
+  const canReviewAny = hasPermission('application:leader_review:any');
 
   const [application, setApplication] = useState<Application | null>(null);
   const [interviews, setInterviews] = useState<Interview[]>([]);
@@ -267,7 +270,7 @@ export const CandidateDetailPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          {canTransitionHr && application.currentStatus === 'PENDING_SCHEDULE' && (
+          {canScheduleInterview && application.currentStatus === 'PENDING_SCHEDULE' && (
             <button
               type="button"
               onClick={() => navigate(`/admin/interviews?scheduleAppId=${application.id}`)}
@@ -277,7 +280,7 @@ export const CandidateDetailPage: React.FC = () => {
               <span>Tạo lịch phỏng vấn</span>
             </button>
           )}
-          {canTransitionHr && application.currentStatus === 'INTERVIEW_PASSED' && (
+          {canSendOffer && application.currentStatus === 'INTERVIEW_PASSED' && (
             <button
               type="button"
               disabled={submitting}
@@ -304,7 +307,7 @@ export const CandidateDetailPage: React.FC = () => {
               <span>Gửi Offer</span>
             </button>
           )}
-          {canTransitionHr && (application.currentStatus === 'INTERVIEW_PASSED' || application.currentStatus === 'OFFER') && (
+          {canHire && (application.currentStatus === 'INTERVIEW_PASSED' || application.currentStatus === 'OFFER') && (
             <button
               type="button"
               disabled={submitting}
@@ -315,7 +318,7 @@ export const CandidateDetailPage: React.FC = () => {
               <span>Tuyển dụng (Hired)</span>
             </button>
           )}
-          {canManageHr && (
+          {canDeleteApplication && (
             <button
               type="button"
               onClick={handleDelete}
@@ -536,7 +539,7 @@ export const CandidateDetailPage: React.FC = () => {
               {interviews.length === 0 ? (
                 <div className="py-8 text-center text-slate-400 space-y-2">
                   <p>Chưa có buổi phỏng vấn nào được tạo cho ứng viên này.</p>
-                  {application.currentStatus === 'PENDING_SCHEDULE' && (
+                  {canScheduleInterview && application.currentStatus === 'PENDING_SCHEDULE' && (
                     <button
                       type="button"
                       onClick={() => navigate(`/admin/interviews?scheduleAppId=${application.id}`)}
@@ -613,7 +616,9 @@ export const CandidateDetailPage: React.FC = () => {
                   </div>
                 )}
 
-                {canLeaderReview && (application.currentStatus === 'SENT_TO_LEADER' ||
+                {canLeaderReviewBase &&
+                  (canReviewAny || application.assignedLeader?.id === currentUser?.id) &&
+                  (application.currentStatus === 'SENT_TO_LEADER' ||
                   application.currentStatus === 'SCREENING') && (
                   <div className="space-y-2 pt-2 border-t border-amber-200/70">
                     <textarea

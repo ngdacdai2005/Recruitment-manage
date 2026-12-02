@@ -17,6 +17,7 @@ import com.recruitment.repository.InterviewEvaluationRepository;
 import com.recruitment.repository.InterviewRepository;
 import com.recruitment.repository.LeaderInterviewSlotRepository;
 import com.recruitment.repository.UserRepository;
+import com.recruitment.security.CustomUserDetails;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -166,8 +167,13 @@ public class InterviewService {
     }
 
     @Transactional
-    public Interview cancelInterview(Long interviewId, String reason, User currentUser) {
+    public Interview cancelInterview(Long interviewId, String reason, User currentUser, boolean canCancelAny) {
         Interview interview = getInterviewById(interviewId);
+        if (!canCancelAny && currentUser != null) {
+            if (interview.getInterviewer() == null || !interview.getInterviewer().getId().equals(currentUser.getId())) {
+                throw new AppException("Bạn chỉ có thể hủy buổi phỏng vấn do chính mình phụ trách", HttpStatus.FORBIDDEN);
+            }
+        }
         if ("COMPLETED".equals(interview.getStatus()) || "CANCELLED".equals(interview.getStatus())) {
             throw new AppException("Không thể hủy lịch phỏng vấn đã hoàn thành hoặc đã hủy trước đó.", HttpStatus.BAD_REQUEST);
         }
@@ -412,9 +418,11 @@ public class InterviewService {
         return saved;
     }
 
-    public List<Interview> getAdminInterviews(Long interviewerId, String search) {
-        List<Interview> list = interviewerId != null
-                ? interviewRepository.findByInterviewerIdOrderByScheduledAtDesc(interviewerId)
+    public List<Interview> getAdminInterviews(Long interviewerId, String search, CustomUserDetails userDetails) {
+        boolean canReadAll = userDetails != null && userDetails.hasPermission("interview:read:all");
+        Long effectiveInterviewerId = canReadAll ? interviewerId : (userDetails != null ? userDetails.getId() : null);
+        List<Interview> list = effectiveInterviewerId != null
+                ? interviewRepository.findByInterviewerIdOrderByScheduledAtDesc(effectiveInterviewerId)
                 : interviewRepository.findAllByOrderByScheduledAtDesc();
         if (!StringUtils.hasText(search)) {
             return list;
@@ -439,6 +447,17 @@ public class InterviewService {
         return interviewRepository.findByApplicationIdOrderByScheduledAtDesc(applicationId);
     }
 
+    public Interview getInterviewByIdScoped(Long id, CustomUserDetails userDetails) {
+        Interview interview = getInterviewById(id);
+        boolean canReadAll = userDetails != null && userDetails.hasPermission("interview:read:all");
+        if (!canReadAll && userDetails != null) {
+            if (interview.getInterviewer() == null || !interview.getInterviewer().getId().equals(userDetails.getId())) {
+                throw new AppException("Bạn không có quyền xem buổi phỏng vấn của người khác", HttpStatus.FORBIDDEN);
+            }
+        }
+        return interview;
+    }
+
     public Interview getInterviewById(Long id) {
         return interviewRepository.findById(id)
                 .orElseThrow(() -> new AppException("Không tìm thấy lịch phỏng vấn với ID: " + id, HttpStatus.NOT_FOUND));
@@ -449,9 +468,15 @@ public class InterviewService {
     }
 
     @Transactional
-    public InterviewEvaluation evaluateInterview(Long interviewId, EvaluationRequest req, User evaluator) {
+    public InterviewEvaluation evaluateInterview(Long interviewId, EvaluationRequest req, User evaluator, boolean canEvaluateAny) {
         Interview interview = interviewRepository.findById(interviewId)
                 .orElseThrow(() -> new AppException("Lịch phỏng vấn không tồn tại", HttpStatus.NOT_FOUND));
+
+        if (!canEvaluateAny && evaluator != null) {
+            if (interview.getInterviewer() == null || !interview.getInterviewer().getId().equals(evaluator.getId())) {
+                throw new AppException("Bạn chỉ có thể chấm điểm buổi phỏng vấn được phân công cho mình", HttpStatus.FORBIDDEN);
+            }
+        }
 
         if ("CANCELLED".equals(interview.getStatus())) {
             throw new AppException("Không thể chấm điểm cho buổi phỏng vấn đã bị hủy", HttpStatus.BAD_REQUEST);
