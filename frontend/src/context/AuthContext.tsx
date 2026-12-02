@@ -70,20 +70,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const initSession = async () => {
       const token = getToken();
-      if (token) {
-        try {
-          const me = await authApi.getCurrentUser();
-          if (me && me.id) {
-            setCurrentUser(me);
-            setActivePortal(resolvePortalType(me) === 'CANDIDATE' ? 'CANDIDATE' : 'ADMIN');
-          }
-        } catch (err: any) {
-          if (err?.status === 401 || err?.response?.status === 401) {
-            removeToken();
-            setCurrentUser(null);
-          } else {
-            console.warn('Backend tạm thời không phản hồi phiên xác thực:', err);
-          }
+      if (!token) {
+        setCurrentUser(null);
+        setActivePortal('PUBLIC');
+        setIsLoading(false);
+        return;
+      }
+      try {
+        const me = await authApi.getCurrentUser();
+        if (me && me.id) {
+          setCurrentUser(me);
+          setActivePortal(resolvePortalType(me) === 'CANDIDATE' ? 'CANDIDATE' : 'ADMIN');
+        }
+      } catch (err: any) {
+        if (err?.status === 401 || err?.response?.status === 401) {
+          removeToken();
+          setCurrentUser(null);
+          setActivePortal('PUBLIC');
+        } else {
+          console.warn('Backend tạm thời không phản hồi phiên xác thực:', err);
         }
       }
       setIsLoading(false);

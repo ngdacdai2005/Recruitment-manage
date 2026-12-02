@@ -1,12 +1,12 @@
 import { AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
-import { appConfig } from '../config/app.config';
 import { parseApiError } from './apiError';
+import { getToken, removeToken, setToken } from './client';
 
 export function setupInterceptors(axiosInstance: AxiosInstance): void {
-  // Request Interceptor: đính kèm Bearer token
+  // Request Interceptor: đính kèm Bearer token từ sessionStorage
   axiosInstance.interceptors.request.use(
     (config: InternalAxiosRequestConfig) => {
-      const token = localStorage.getItem(appConfig.storageKeys.accessToken);
+      const token = getToken();
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
       }
@@ -15,38 +15,38 @@ export function setupInterceptors(axiosInstance: AxiosInstance): void {
     (error) => Promise.reject(parseApiError(error))
   );
 
-  // Response Interceptor: unwrap data & tự động Refresh Token khi gặp lỗi 401
+  // Response Interceptor: unwrap data & chỉ Refresh Token khi phiên hiện tại đang có token
   axiosInstance.interceptors.response.use(
     (response: AxiosResponse) => {
       return response.data;
     },
     async (error) => {
       const originalRequest = error.config;
+      const hasCurrentToken = Boolean(getToken());
 
-      // Nếu lỗi 401 Unauthorized và chưa thử lại lần nào
       if (
         error.response?.status === 401 &&
+        hasCurrentToken &&
         !originalRequest._retry &&
-        !originalRequest.url?.includes('/auth/login')
+        !originalRequest.url?.includes('/auth/login') &&
+        !originalRequest.url?.includes('/auth/refresh')
       ) {
         originalRequest._retry = true;
         try {
-          // Gọi API refresh token dựa trên Cookie HttpOnly
           const refreshResponse = await axiosInstance.post('/auth/refresh', {});
           const newAccessToken =
             (refreshResponse as any)?.accessToken ||
             (refreshResponse as any)?.data?.accessToken;
 
           if (newAccessToken) {
-            localStorage.setItem(appConfig.storageKeys.accessToken, newAccessToken);
+            setToken(newAccessToken);
             if (originalRequest.headers) {
               originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
             }
             return axiosInstance(originalRequest);
           }
-        } catch (refreshErr) {
-          localStorage.removeItem(appConfig.storageKeys.accessToken);
-          localStorage.removeItem(appConfig.storageKeys.userData);
+        } catch {
+          removeToken();
         }
       }
 

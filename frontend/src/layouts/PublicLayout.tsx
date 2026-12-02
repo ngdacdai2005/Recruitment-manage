@@ -64,7 +64,7 @@ export const PublicLayout: React.FC<{ onApplyClick?: (job: any) => void }> = ({ 
           <div className="flex items-center gap-3">
             {currentUser ? (
               <div className="flex items-center gap-2.5">
-                {currentUser.role === 'ROLE_CANDIDATE' ? (
+                {currentUser.portalType === 'CANDIDATE' || currentUser.role === 'ROLE_CANDIDATE' ? (
                   <Link
                     to={appConfig.routes.candidate.dashboard}
                     className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold transition-colors"
@@ -83,7 +83,11 @@ export const PublicLayout: React.FC<{ onApplyClick?: (job: any) => void }> = ({ 
                 )}
 
                 <Link
-                  to={currentUser.role === 'ROLE_CANDIDATE' ? '/candidate/profile' : '/admin/profile'}
+                  to={
+                    currentUser.portalType === 'CANDIDATE' || currentUser.role === 'ROLE_CANDIDATE'
+                      ? '/candidate/profile'
+                      : '/admin/profile'
+                  }
                   title="Nhấn để xem hồ sơ cá nhân của tôi (Profile Me)"
                   className="flex items-center gap-2 pl-2 border-l border-slate-200 hover:opacity-80 transition-all cursor-pointer group"
                 >

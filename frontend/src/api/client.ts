@@ -21,21 +21,44 @@ export class ApiError extends Error {
 
 const LEGACY_TOKEN_KEY = 'rms_jwt_token';
 
+const clearLegacyPersistentTokens = (): void => {
+  try {
+    localStorage.removeItem(appConfig.storageKeys.accessToken);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
+    localStorage.removeItem(appConfig.storageKeys.userData);
+  } catch {
+    // ignore storage errors
+  }
+};
+
+// Dọn sạch token phiên cũ từng lưu ở localStorage để tránh tự đăng nhập lại sau khi thoát trình duyệt
+clearLegacyPersistentTokens();
+
 export const getToken = (): string | null => {
-  return (
-    localStorage.getItem(appConfig.storageKeys.accessToken) ||
-    localStorage.getItem(LEGACY_TOKEN_KEY)
-  );
+  try {
+    return (
+      sessionStorage.getItem(appConfig.storageKeys.accessToken) ||
+      sessionStorage.getItem(LEGACY_TOKEN_KEY)
+    );
+  } catch {
+    return null;
+  }
 };
 
 export const setToken = (token: string): void => {
-  localStorage.setItem(appConfig.storageKeys.accessToken, token);
-  localStorage.setItem(LEGACY_TOKEN_KEY, token);
+  clearLegacyPersistentTokens();
+  sessionStorage.setItem(appConfig.storageKeys.accessToken, token);
+  sessionStorage.setItem(LEGACY_TOKEN_KEY, token);
 };
 
 export const removeToken = (): void => {
-  localStorage.removeItem(appConfig.storageKeys.accessToken);
-  localStorage.removeItem(LEGACY_TOKEN_KEY);
+  clearLegacyPersistentTokens();
+  try {
+    sessionStorage.removeItem(appConfig.storageKeys.accessToken);
+    sessionStorage.removeItem(LEGACY_TOKEN_KEY);
+  } catch {
+    // ignore storage errors
+  }
 };
 
 interface RequestOptions extends RequestInit {
@@ -46,6 +69,9 @@ interface RequestOptions extends RequestInit {
 let refreshPromise: Promise<string | null> | null = null;
 
 export async function tryRefreshAccessToken(): Promise<string | null> {
+  if (!getToken()) {
+    return null;
+  }
   if (!refreshPromise) {
     refreshPromise = fetch(`${API_BASE_URL}/auth/refresh`, {
       method: 'POST',
@@ -112,6 +138,7 @@ export async function request<T>(endpoint: string, options: RequestOptions = {})
 
   if (
     response.status === 401 &&
+    Boolean(token) &&
     !_retry &&
     !endpoint.includes('/auth/login') &&
     !endpoint.includes('/auth/register') &&

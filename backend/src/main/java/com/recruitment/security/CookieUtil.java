@@ -18,18 +18,27 @@ public class CookieUtil {
     }
 
     /**
-     * Ghi Refresh Token vào Cookie HttpOnly
+     * Ghi Refresh Token dạng Session Cookie (tự hủy khi đóng trình duyệt)
+     */
+    public static void addRefreshTokenSessionCookie(HttpServletResponse response, String refreshToken) {
+        addRefreshTokenCookie(response, refreshToken, -1);
+    }
+
+    /**
+     * Ghi Refresh Token vào Cookie HttpOnly (maxAgeSeconds < 0 => Session Cookie)
      */
     public static void addRefreshTokenCookie(HttpServletResponse response, String refreshToken, long maxAgeSeconds) {
-        ResponseCookie cookie = ResponseCookie.from(REFRESH_TOKEN_COOKIE_NAME, refreshToken)
+        ResponseCookie.ResponseCookieBuilder builder = ResponseCookie.from(REFRESH_TOKEN_COOKIE_NAME, refreshToken)
                 .httpOnly(true)
                 .secure(false) // Trong môi trường production HTTPS đổi thành true
                 .path(COOKIE_PATH)
-                .maxAge(maxAgeSeconds)
-                .sameSite("Lax")
-                .build();
+                .sameSite("Lax");
 
-        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+        if (maxAgeSeconds >= 0) {
+            builder.maxAge(maxAgeSeconds);
+        }
+
+        response.addHeader(HttpHeaders.SET_COOKIE, builder.build().toString());
     }
 
     /**

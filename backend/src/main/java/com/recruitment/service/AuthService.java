@@ -87,9 +87,8 @@ public class AuthService {
         user.setRefreshTokenHash(hashedRefreshToken);
         userRepository.save(user);
 
-        // Thiết lập Cookie HttpOnly cho Refresh Token (thời hạn 7 ngày)
-        long refreshExpirySeconds = jwtTokenService.getRefreshExpirationMs() / 1000;
-        CookieUtil.addRefreshTokenCookie(response, refreshToken, refreshExpirySeconds);
+        // Thiết lập Session Cookie HttpOnly cho Refresh Token (tự hủy khi đóng trình duyệt)
+        CookieUtil.addRefreshTokenSessionCookie(response, refreshToken);
 
         return buildAuthResponse(accessToken, user);
     }
@@ -148,9 +147,8 @@ public class AuthService {
         user.setRefreshTokenHash(TokenHashUtil.hashToken(newRefreshToken));
         userRepository.save(user);
 
-        // 5. Cập nhật lại Cookie HttpOnly mới
-        long refreshExpirySeconds = jwtTokenService.getRefreshExpirationMs() / 1000;
-        CookieUtil.addRefreshTokenCookie(response, newRefreshToken, refreshExpirySeconds);
+        // 5. Cập nhật lại Session Cookie HttpOnly mới
+        CookieUtil.addRefreshTokenSessionCookie(response, newRefreshToken);
 
         return buildAuthResponse(newAccessToken, user);
     }
@@ -385,8 +383,7 @@ public class AuthService {
         user.setRefreshTokenHash(TokenHashUtil.hashToken(newRefreshToken));
         userRepository.save(user);
 
-        long refreshExpirySeconds = jwtTokenService.getRefreshExpirationMs() / 1000;
-        CookieUtil.addRefreshTokenCookie(response, newRefreshToken, refreshExpirySeconds);
+        CookieUtil.addRefreshTokenSessionCookie(response, newRefreshToken);
 
         return buildAuthResponse(newAccessToken, user);
     }
