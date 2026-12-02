@@ -35,7 +35,7 @@ public class CandidateController {
     private final UserRepository userRepository;
 
     @GetMapping("/candidate/profile")
-    @PreAuthorize("hasAuthority('ROLE_CANDIDATE')")
+    @PreAuthorize("hasAuthority('candidate_portal:profile')")
     @Operation(summary = "Lấy thông tin hồ sơ của ứng viên hiện tại")
     public ResponseEntity<ApiResponse<Candidate>> getMyProfile(@AuthenticationPrincipal CustomUserDetails userDetails) {
         Candidate candidate = candidateRepository.findByUserId(userDetails.getId())
@@ -44,7 +44,7 @@ public class CandidateController {
     }
 
     @PutMapping("/candidate/profile")
-    @PreAuthorize("hasAuthority('ROLE_CANDIDATE')")
+    @PreAuthorize("hasAuthority('candidate_portal:profile')")
     @Transactional
     @Operation(summary = "Cập nhật thông tin cá nhân và kỹ năng của ứng viên")
     public ResponseEntity<ApiResponse<Candidate>> updateProfile(
@@ -93,7 +93,7 @@ public class CandidateController {
     }
 
     @PostMapping("/candidate/cv-url")
-    @PreAuthorize("hasAuthority('ROLE_CANDIDATE')")
+    @PreAuthorize("hasAuthority('candidate_portal:profile')")
     @Operation(summary = "Lưu đường dẫn CV mặc định của ứng viên")
     public ResponseEntity<ApiResponse<Candidate>> updateCvUrl(
             @RequestBody Map<String, String> body,
@@ -112,7 +112,7 @@ public class CandidateController {
     }
 
     @GetMapping("/admin/candidates")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD', 'ROLE_TALENT_SOURCER')")
+    @PreAuthorize("hasAuthority('candidate:read')")
     @Operation(summary = "Xem danh sách hồ sơ ứng viên (Admin/HR)")
     public ResponseEntity<ApiResponse<PageResponse<Candidate>>> getAllCandidates(
             @RequestParam(defaultValue = "0") int page,
@@ -123,7 +123,7 @@ public class CandidateController {
     }
 
     @GetMapping("/admin/candidates/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER')")
+    @PreAuthorize("hasAnyAuthority('candidate:read:detail', 'candidate:read')")
     @Operation(summary = "Xem hồ sơ chi tiết một ứng viên (Admin/HR)")
     public ResponseEntity<ApiResponse<Candidate>> getCandidateById(@PathVariable Long id) {
         Candidate candidate = candidateRepository.findById(id)

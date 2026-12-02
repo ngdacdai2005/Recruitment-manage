@@ -37,9 +37,9 @@ const formatTimeRange = (scheduledAt?: string, durationMinutes?: number) => {
 export const InterviewDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { currentRole } = useAuth();
-  const canCancelInterview = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_LEADER'].includes(currentRole || '');
-  const canEvaluate = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER', 'ROLE_LEADER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER'].includes(currentRole || '');
+  const { hasPermission } = useAuth();
+  const canCancelInterview = hasPermission('interview:cancel');
+  const canEvaluate = hasPermission('interview:evaluate');
 
   const [interview, setInterview] = useState<Interview | null>(null);
   const [loading, setLoading] = useState(true);

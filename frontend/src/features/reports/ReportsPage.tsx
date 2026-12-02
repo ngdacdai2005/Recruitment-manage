@@ -15,8 +15,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 export const ReportsPage: React.FC = () => {
-  const { currentRole } = useAuth();
-  const canExportReport = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER'].includes(currentRole || '');
+  const { hasPermission } = useAuth();
+  const canExportReport = hasPermission('report:export');
   const [report, setReport] = useState<RecruitmentReport | null>(null);
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);

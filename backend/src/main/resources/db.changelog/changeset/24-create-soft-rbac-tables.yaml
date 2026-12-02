@@ -1,0 +1,227 @@
+databaseChangeLog:
+  - changeSet:
+      id: 24-create-soft-rbac-tables
+      author: recruitment-team
+      validCheckSum:
+        - "1:any"
+      changes:
+        - sql:
+            splitStatements: true
+            endDelimiter: ";"
+            sql: |
+              -- 1. Mở rộng bảng roles phục vụ phân quyền mềm (Role Groups)
+              ALTER TABLE roles ADD COLUMN IF NOT EXISTS code VARCHAR(20);
+              ALTER TABLE roles ADD COLUMN IF NOT EXISTS display_name VARCHAR(100);
+              ALTER TABLE roles ADD COLUMN IF NOT EXISTS portal_type VARCHAR(20) NOT NULL DEFAULT 'ADMIN';
+              ALTER TABLE roles ADD COLUMN IF NOT EXISTS is_system BOOLEAN NOT NULL DEFAULT FALSE;
+              ALTER TABLE roles ADD COLUMN IF NOT EXISTS created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+              ALTER TABLE roles ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+
+              UPDATE roles SET code = 'NQ01', display_name = 'ADMIN', portal_type = 'ADMIN', is_system = TRUE WHERE name = 'ROLE_ADMIN';
+              UPDATE roles SET code = 'NQ02', display_name = 'HR', portal_type = 'ADMIN', is_system = TRUE WHERE name = 'ROLE_HR';
+              UPDATE roles SET code = 'NQ03', display_name = 'LEADER', portal_type = 'ADMIN', is_system = TRUE WHERE name = 'ROLE_LEADER';
+              UPDATE roles SET code = 'NQ04', display_name = 'CANDIDATE', portal_type = 'CANDIDATE', is_system = TRUE WHERE name = 'ROLE_CANDIDATE';
+
+              -- Fallback cho các role chưa có code/display_name (nếu có)
+              UPDATE roles SET code = CONCAT('NQ', LPAD(id::text, 2, '0')) WHERE code IS NULL;
+              UPDATE roles SET display_name = REPLACE(name, 'ROLE_', '') WHERE display_name IS NULL;
+
+              ALTER TABLE roles ALTER COLUMN code SET NOT NULL;
+              ALTER TABLE roles ALTER COLUMN display_name SET NOT NULL;
+              CREATE UNIQUE INDEX IF NOT EXISTS uq_roles_code ON roles(code);
+
+              -- 2. Bảng permission_modules (Quản lý nhóm quyền / Module)
+              CREATE TABLE IF NOT EXISTS permission_modules (
+                  id BIGSERIAL PRIMARY KEY,
+                  code VARCHAR(50) UNIQUE NOT NULL,
+                  name_vi VARCHAR(100) NOT NULL,
+                  name_en VARCHAR(100) NOT NULL,
+                  color VARCHAR(30) DEFAULT 'indigo',
+                  sort_order INT NOT NULL DEFAULT 0,
+                  is_system BOOLEAN NOT NULL DEFAULT FALSE,
+                  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+              );
+
+              -- 3. Bảng permissions (Quản lý quyền chi tiết)
+              CREATE TABLE IF NOT EXISTS permissions (
+                  id BIGSERIAL PRIMARY KEY,
+                  module_id BIGINT NOT NULL REFERENCES permission_modules(id) ON DELETE CASCADE,
+                  code VARCHAR(100) UNIQUE NOT NULL,
+                  name_vi VARCHAR(150) NOT NULL,
+                  name_en VARCHAR(150) NOT NULL,
+                  description VARCHAR(255),
+                  is_system BOOLEAN NOT NULL DEFAULT FALSE,
+                  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+              );
+
+              -- 4. Bảng role_permissions (Gán quyền cho nhóm quyền)
+              CREATE TABLE IF NOT EXISTS role_permissions (
+                  role_id INT NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+                  permission_id BIGINT NOT NULL REFERENCES permissions(id) ON DELETE CASCADE,
+                  PRIMARY KEY (role_id, permission_id)
+              );
+
+              CREATE INDEX IF NOT EXISTS idx_permissions_module_id ON permissions(module_id);
+              CREATE INDEX IF NOT EXISTS idx_role_permissions_role_id ON role_permissions(role_id);
+
+              -- 5. Seed 13 Module chuẩn của hệ thống Recruitment Manage
+              INSERT INTO permission_modules (code, name_vi, name_en, color, sort_order, is_system) VALUES
+              ('dashboard', 'Tổng quan', 'Dashboard', 'indigo', 1, TRUE),
+              ('job', 'Yêu cầu tuyển dụng', 'Job', 'blue', 2, TRUE),
+              ('application', 'Hồ sơ ứng tuyển', 'Application', 'cyan', 3, TRUE),
+              ('candidate', 'Ứng viên', 'Candidate', 'teal', 4, TRUE),
+              ('interview', 'Lịch phỏng vấn', 'Interview', 'purple', 5, TRUE),
+              ('leader_slot', 'Thời gian phỏng vấn', 'Leader Slot', 'violet', 6, TRUE),
+              ('report', 'Báo cáo', 'Report', 'amber', 7, TRUE),
+              ('employee', 'Nhân viên', 'Employee', 'emerald', 8, TRUE),
+              ('department', 'Phòng ban', 'Department', 'sky', 9, TRUE),
+              ('position', 'Chức vụ', 'Position', 'orange', 10, TRUE),
+              ('user', 'Người dùng', 'User', 'slate', 11, TRUE),
+              ('role_group', 'Nhóm quyền', 'Role Group', 'rose', 12, TRUE),
+              ('candidate_portal', 'Cổng ứng viên', 'Candidate Portal', 'pink', 13, TRUE)
+              ON CONFLICT (code) DO NOTHING;
+
+              -- 6. Seed danh sách Quyền chuẩn theo từng Module
+              INSERT INTO permissions (module_id, code, name_vi, name_en, description, is_system) VALUES
+              -- Dashboard
+              ((SELECT id FROM permission_modules WHERE code = 'dashboard'), 'dashboard:read', 'Xem bảng tổng quan', 'Read dashboard', 'Xem thống kê tổng quan tuyển dụng', TRUE),
+
+              -- Job
+              ((SELECT id FROM permission_modules WHERE code = 'job'), 'job:read', 'Xem yêu cầu tuyển dụng', 'Read jobs', 'Xem danh sách và chi tiết yêu cầu tuyển dụng', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'job'), 'job:create', 'Tạo yêu cầu tuyển dụng', 'Create job', 'Tạo mới yêu cầu tuyển dụng', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'job'), 'job:update', 'Cập nhật yêu cầu tuyển dụng', 'Update job', 'Chỉnh sửa nội dung yêu cầu tuyển dụng', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'job'), 'job:approve', 'Duyệt / Đổi trạng thái tin', 'Approve job status', 'Xuất bản, đóng hoặc thay đổi trạng thái yêu cầu tuyển dụng', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'job'), 'job:delete', 'Xóa yêu cầu tuyển dụng', 'Delete job', 'Xóa yêu cầu tuyển dụng', TRUE),
+
+              -- Application
+              ((SELECT id FROM permission_modules WHERE code = 'application'), 'application:read', 'Xem hồ sơ ứng tuyển', 'Read applications', 'Xem danh sách hồ sơ, Kanban pipeline và lịch sử ứng tuyển', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'application'), 'application:create', 'Thêm hồ sơ thủ công', 'Create manual application', 'Nhập hồ sơ ứng viên thủ công vào hệ thống', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'application'), 'application:update_status', 'Chuyển trạng thái hồ sơ', 'Update application status', 'Kéo thả Kanban và cập nhật vòng tuyển dụng', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'application'), 'application:assign_leader', 'Gửi Leader duyệt CV', 'Assign leader review', 'Chỉ định Leader chuyên môn thẩm định hồ sơ', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'application'), 'application:leader_review', 'Thẩm định CV (Leader)', 'Leader review CV', 'Duyệt hoặc từ chối CV ở bước thẩm định chuyên môn', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'application'), 'application:delete', 'Xóa hồ sơ ứng tuyển', 'Delete application', 'Xóa hồ sơ ứng tuyển khỏi hệ thống', TRUE),
+
+              -- Candidate
+              ((SELECT id FROM permission_modules WHERE code = 'candidate'), 'candidate:read', 'Xem danh sách ứng viên', 'Read candidates', 'Xem danh sách hồ sơ ứng viên', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'candidate'), 'candidate:read:detail', 'Xem chi tiết ứng viên', 'Read candidate detail', 'Xem thông tin CV, kỹ năng và kinh nghiệm chi tiết', TRUE),
+
+              -- Interview
+              ((SELECT id FROM permission_modules WHERE code = 'interview'), 'interview:read', 'Xem lịch phỏng vấn', 'Read interviews', 'Xem danh sách và chi tiết lịch phỏng vấn', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'interview'), 'interview:create', 'Đặt lịch phỏng vấn', 'Schedule interview', 'Tạo lịch phỏng vấn mới cho ứng viên', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'interview'), 'interview:update', 'Đổi lịch phỏng vấn', 'Reschedule interview', 'Cập nhật thời gian hoặc thông tin phỏng vấn', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'interview'), 'interview:cancel', 'Hủy lịch phỏng vấn', 'Cancel interview', 'Hủy buổi phỏng vấn đã lên lịch', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'interview'), 'interview:evaluate', 'Chấm điểm phỏng vấn', 'Evaluate interview', 'Đánh giá và chấm điểm ứng viên sau phỏng vấn', TRUE),
+
+              -- Leader Slot
+              ((SELECT id FROM permission_modules WHERE code = 'leader_slot'), 'leader_slot:read:my', 'Xem khung giờ của tôi', 'Read my slots', 'Xem danh sách khung giờ rảnh đã đăng ký', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'leader_slot'), 'leader_slot:read:available', 'Xem khung giờ Leader trống', 'Read available slots', 'Xem các khung giờ trống của Leader để xếp lịch', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'leader_slot'), 'leader_slot:create', 'Đăng ký khung giờ rảnh', 'Create leader slot', 'Tạo mới khung giờ phỏng vấn', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'leader_slot'), 'leader_slot:delete', 'Xóa khung giờ rảnh', 'Delete leader slot', 'Hủy bỏ khung giờ phỏng vấn đã đăng ký', TRUE),
+
+              -- Report
+              ((SELECT id FROM permission_modules WHERE code = 'report'), 'report:read', 'Xem báo cáo tuyển dụng', 'Read recruitment report', 'Xem số liệu phân tích hiệu quả tuyển dụng', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'report'), 'report:export', 'Xuất báo cáo Excel', 'Export report', 'Xuất file Excel báo cáo tuyển dụng', TRUE),
+
+              -- Employee
+              ((SELECT id FROM permission_modules WHERE code = 'employee'), 'employee:read', 'Xem danh sách nhân viên', 'Read employees', 'Xem thông tin nhân viên nội bộ', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'employee'), 'employee:create', 'Thêm mới nhân viên', 'Create employee', 'Tạo hồ sơ nhân viên và tài khoản nội bộ', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'employee'), 'employee:update', 'Cập nhật nhân viên', 'Update employee', 'Chỉnh sửa hồ sơ nhân viên', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'employee'), 'employee:delete', 'Xóa nhân viên', 'Delete employee', 'Xóa hoặc vô hiệu hóa hồ sơ nhân viên', TRUE),
+
+              -- Department
+              ((SELECT id FROM permission_modules WHERE code = 'department'), 'department:read', 'Xem phòng ban', 'Read departments', 'Xem cơ cấu phòng ban trong cổng quản trị', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'department'), 'department:create', 'Tạo phòng ban', 'Create department', 'Thêm mới phòng ban', TRUE),
+
+              -- Position
+              ((SELECT id FROM permission_modules WHERE code = 'position'), 'position:read', 'Xem chức vụ', 'Read positions', 'Xem danh mục chức vụ trong cổng quản trị', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'position'), 'position:create', 'Tạo chức vụ', 'Create position', 'Thêm mới chức vụ', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'position'), 'position:update', 'Cập nhật chức vụ', 'Update position', 'Chỉnh sửa thông tin chức vụ', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'position'), 'position:toggle_active', 'Bật/Tắt trạng thái chức vụ', 'Toggle position status', 'Kích hoạt hoặc tạm ngưng chức vụ', TRUE),
+
+              -- User
+              ((SELECT id FROM permission_modules WHERE code = 'user'), 'user:read', 'Xem danh sách tài khoản', 'Read users', 'Xem danh sách tài khoản người dùng trong hệ thống', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'user'), 'user:update_role', 'Phân quyền vai trò tài khoản', 'Update user role', 'Thay đổi nhóm quyền cho người dùng', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'user'), 'user:toggle_active', 'Khóa / Mở khóa tài khoản', 'Toggle user active', 'Khóa hoặc mở khóa tài khoản người dùng', TRUE),
+
+              -- Role Group & Permissions
+              ((SELECT id FROM permission_modules WHERE code = 'role_group'), 'role_group:read', 'Xem nhóm quyền', 'Read role groups', 'Xem danh sách nhóm quyền và quyền thuộc nhóm', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'role_group'), 'role_group:create', 'Tạo nhóm quyền mới', 'Create role group', 'Thêm nhóm quyền (vai trò động) mới', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'role_group'), 'role_group:update', 'Cập nhật nhóm quyền & gán quyền', 'Update role group', 'Chỉnh sửa thông tin nhóm quyền và lưu danh sách quyền thuộc nhóm', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'role_group'), 'role_group:delete', 'Xóa nhóm quyền', 'Delete role group', 'Xóa nhóm quyền tùy chỉnh', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'role_group'), 'permission:read', 'Xem danh sách quyền', 'Read permissions', 'Xem tất cả mã quyền trong hệ thống', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'role_group'), 'permission:create', 'Thêm quyền mới', 'Create permission', 'Tạo mới một mã quyền vào module', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'role_group'), 'permission:update', 'Cập nhật quyền', 'Update permission', 'Chỉnh sửa thông tin mã quyền', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'role_group'), 'permission:delete', 'Xóa quyền tùy chỉnh', 'Delete permission', 'Xóa quyền không còn sử dụng', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'role_group'), 'permission:sync', 'Đồng bộ quyền hệ thống', 'Sync permissions', 'Đồng bộ danh sách quyền chuẩn từ hệ thống', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'role_group'), 'permission_module:manage', 'Quản lý nhóm quyền (Module)', 'Manage permission modules', 'Thêm, sửa, xóa các module phân quyền', TRUE),
+
+              -- Candidate Portal
+              ((SELECT id FROM permission_modules WHERE code = 'candidate_portal'), 'candidate_portal:dashboard', 'Tổng quan cổng ứng viên', 'Candidate dashboard', 'Truy cập trang tổng quan ứng viên', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'candidate_portal'), 'candidate_portal:profile', 'Quản lý hồ sơ & CV cá nhân', 'Candidate profile', 'Xem và cập nhật hồ sơ cá nhân, tải CV', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'candidate_portal'), 'candidate_portal:apply', 'Nộp đơn ứng tuyển', 'Apply job', 'Nộp hồ sơ ứng tuyển vào tin tuyển dụng', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'candidate_portal'), 'candidate_portal:application_manage', 'Quản lý hồ sơ đã nộp', 'Manage my applications', 'Xem tiến độ, rút hồ sơ và phản hồi offer', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'candidate_portal'), 'candidate_portal:interview', 'Lịch phỏng vấn ứng viên', 'Candidate interviews', 'Xem, xác nhận hoặc xin đổi lịch phỏng vấn', TRUE),
+              ((SELECT id FROM permission_modules WHERE code = 'candidate_portal'), 'candidate_portal:saved_job', 'Việc làm đã lưu', 'Saved jobs', 'Lưu hoặc bỏ lưu tin tuyển dụng quan tâm', TRUE)
+              ON CONFLICT (code) DO NOTHING;
+
+              -- 7. Seed phân quyền mặc định cho 4 Role hiện tại
+              -- 7a. ROLE_ADMIN: Toàn bộ quyền khối ADMIN (trừ candidate_portal riêng)
+              INSERT INTO role_permissions (role_id, permission_id)
+              SELECT r.id, p.id
+              FROM roles r
+              JOIN permissions p ON p.code NOT LIKE 'candidate_portal:%'
+              WHERE r.name = 'ROLE_ADMIN'
+              ON CONFLICT DO NOTHING;
+
+              -- 7b. ROLE_HR: Quyền tuyển dụng & nhân sự đầy đủ (không bao gồm sửa role user & quản trị nhóm quyền)
+              INSERT INTO role_permissions (role_id, permission_id)
+              SELECT r.id, p.id
+              FROM roles r
+              JOIN permissions p ON p.code IN (
+                  'dashboard:read',
+                  'job:read', 'job:create', 'job:update', 'job:approve', 'job:delete',
+                  'application:read', 'application:create', 'application:update_status', 'application:assign_leader', 'application:leader_review', 'application:delete',
+                  'candidate:read', 'candidate:read:detail',
+                  'interview:read', 'interview:create', 'interview:update', 'interview:cancel', 'interview:evaluate',
+                  'leader_slot:read:my', 'leader_slot:read:available', 'leader_slot:create', 'leader_slot:delete',
+                  'report:read', 'report:export',
+                  'employee:read', 'employee:create', 'employee:update', 'employee:delete',
+                  'department:read', 'department:create',
+                  'position:read', 'position:create', 'position:update', 'position:toggle_active',
+                  'user:read', 'user:toggle_active'
+              )
+              WHERE r.name = 'ROLE_HR'
+              ON CONFLICT DO NOTHING;
+
+              -- 7c. ROLE_LEADER: Xem job/ứng viên/pipeline/báo cáo, duyệt CV, đặt khung giờ phỏng vấn và chấm điểm
+              INSERT INTO role_permissions (role_id, permission_id)
+              SELECT r.id, p.id
+              FROM roles r
+              JOIN permissions p ON p.code IN (
+                  'dashboard:read',
+                  'job:read',
+                  'application:read', 'application:leader_review',
+                  'candidate:read', 'candidate:read:detail',
+                  'interview:read', 'interview:cancel', 'interview:evaluate',
+                  'leader_slot:read:my', 'leader_slot:read:available', 'leader_slot:create', 'leader_slot:delete',
+                  'report:read',
+                  'employee:read',
+                  'department:read',
+                  'position:read'
+              )
+              WHERE r.name = 'ROLE_LEADER'
+              ON CONFLICT DO NOTHING;
+
+              -- 7d. ROLE_CANDIDATE: Toàn bộ quyền cổng ứng viên
+              INSERT INTO role_permissions (role_id, permission_id)
+              SELECT r.id, p.id
+              FROM roles r
+              JOIN permissions p ON p.code LIKE 'candidate_portal:%'
+              WHERE r.name = 'ROLE_CANDIDATE'
+              ON CONFLICT DO NOTHING;
+
+              SELECT setval('roles_id_seq', (SELECT COALESCE(MAX(id), 1) FROM roles));
+              SELECT setval('permission_modules_id_seq', (SELECT COALESCE(MAX(id), 1) FROM permission_modules));
+              SELECT setval('permissions_id_seq', (SELECT COALESCE(MAX(id), 1) FROM permissions));

@@ -22,7 +22,7 @@ export const AuthPage: React.FC = () => {
           : null;
       if (safeRedirect) {
         navigate(safeRedirect, { replace: true });
-      } else if (currentUser.role === 'ROLE_CANDIDATE') {
+      } else if (currentUser.portalType === 'CANDIDATE' || currentUser.role === 'ROLE_CANDIDATE') {
         navigate('/candidate/dashboard', { replace: true });
       } else {
         navigate('/admin/dashboard', { replace: true });

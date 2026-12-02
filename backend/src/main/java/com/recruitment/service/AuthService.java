@@ -62,7 +62,7 @@ public class AuthService {
         );
 
         CustomUserDetails userPrincipal = (CustomUserDetails) authentication.getPrincipal();
-        User user = userRepository.findByEmail(userPrincipal.getUsername())
+        User user = userRepository.findWithRoleAndPermissionsByEmail(userPrincipal.getUsername())
                 .orElseThrow(() -> new AppException("Tài khoản người dùng không tồn tại", HttpStatus.NOT_FOUND));
 
         if (Boolean.FALSE.equals(user.getIsActive())) {
@@ -71,7 +71,7 @@ public class AuthService {
 
         // Tạo Access Token và Refresh Token có gắn kèm tokenVersion hiện tại
         int tokenVersion = user.getTokenVersion() != null ? user.getTokenVersion() : 0;
-        String role = userPrincipal.getAuthorities().iterator().next().getAuthority();
+        String role = user.getRole() != null ? user.getRole().getName() : "ROLE_CANDIDATE";
 
         String accessToken = jwtTokenService.generateAccessToken(
                 user.getId(),
@@ -91,13 +91,7 @@ public class AuthService {
         long refreshExpirySeconds = jwtTokenService.getRefreshExpirationMs() / 1000;
         CookieUtil.addRefreshTokenCookie(response, refreshToken, refreshExpirySeconds);
 
-        return AuthResponse.builder()
-                .accessToken(accessToken)
-                .userId(user.getId())
-                .email(user.getEmail())
-                .fullName(user.getFullName())
-                .role(role)
-                .build();
+        return buildAuthResponse(accessToken, user);
     }
 
     /**
@@ -119,7 +113,7 @@ public class AuthService {
         String email = jwtTokenService.getEmailFromToken(refreshToken);
         Integer tokenVersionInToken = jwtTokenService.getTokenVersionFromToken(refreshToken);
 
-        User user = userRepository.findByEmail(email)
+        User user = userRepository.findWithRoleAndPermissionsByEmail(email)
                 .orElseThrow(() -> new AppException("Tài khoản không tồn tại", HttpStatus.UNAUTHORIZED));
 
         if (Boolean.FALSE.equals(user.getIsActive())) {
@@ -158,13 +152,7 @@ public class AuthService {
         long refreshExpirySeconds = jwtTokenService.getRefreshExpirationMs() / 1000;
         CookieUtil.addRefreshTokenCookie(response, newRefreshToken, refreshExpirySeconds);
 
-        return AuthResponse.builder()
-                .accessToken(newAccessToken)
-                .userId(user.getId())
-                .email(user.getEmail())
-                .fullName(user.getFullName())
-                .role(role)
-                .build();
+        return buildAuthResponse(newAccessToken, user);
     }
 
     /**
@@ -286,9 +274,13 @@ public class AuthService {
     /**
      * Lấy thông tin chi tiết của người dùng đang đăng nhập (bao gồm cả hồ sơ nhân sự công ty nếu có)
      */
+    @Transactional(readOnly = true)
     public java.util.Map<String, Object> getProfile(Long userId) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findWithRoleAndPermissionsById(userId)
                 .orElseThrow(() -> new AppException("Người dùng không tồn tại", HttpStatus.NOT_FOUND));
+
+        Role role = user.getRole();
+        java.util.List<String> permissions = extractPermissionCodes(role);
 
         java.util.Map<String, Object> data = new java.util.HashMap<>();
         data.put("id", user.getId());
@@ -296,8 +288,12 @@ public class AuthService {
         data.put("fullName", user.getFullName());
         data.put("phone", user.getPhone() != null ? user.getPhone() : "");
         data.put("avatarUrl", user.getAvatarUrl() != null ? user.getAvatarUrl() : "");
-        data.put("role", user.getRole() != null ? user.getRole().getName() : "ROLE_CANDIDATE");
-        data.put("roleDescription", user.getRole() != null ? user.getRole().getDescription() : "");
+        data.put("role", role != null ? role.getName() : "ROLE_CANDIDATE");
+        data.put("roleCode", role != null ? role.getCode() : "NQ04");
+        data.put("roleDisplayName", role != null ? role.getDisplayName() : "CANDIDATE");
+        data.put("portalType", role != null && role.getPortalType() != null ? role.getPortalType() : "CANDIDATE");
+        data.put("permissions", permissions);
+        data.put("roleDescription", role != null ? role.getDescription() : "");
         data.put("isActive", user.getIsActive() != null ? user.getIsActive() : true);
         data.put("createdAt", user.getCreatedAt() != null ? user.getCreatedAt().toString() : "");
 
@@ -363,7 +359,7 @@ public class AuthService {
      */
     @Transactional
     public AuthResponse changePassword(Long userId, String oldPassword, String newPassword, HttpServletResponse response) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findWithRoleAndPermissionsById(userId)
                 .orElseThrow(() -> new AppException("Người dùng không tồn tại", HttpStatus.NOT_FOUND));
 
         if (!passwordEncoder.matches(oldPassword, user.getPasswordHash())) {
@@ -392,12 +388,31 @@ public class AuthService {
         long refreshExpirySeconds = jwtTokenService.getRefreshExpirationMs() / 1000;
         CookieUtil.addRefreshTokenCookie(response, newRefreshToken, refreshExpirySeconds);
 
+        return buildAuthResponse(newAccessToken, user);
+    }
+
+    private AuthResponse buildAuthResponse(String accessToken, User user) {
+        Role role = user.getRole();
         return AuthResponse.builder()
-                .accessToken(newAccessToken)
+                .accessToken(accessToken)
                 .userId(user.getId())
                 .email(user.getEmail())
                 .fullName(user.getFullName())
-                .role(role)
+                .role(role != null ? role.getName() : "ROLE_CANDIDATE")
+                .roleCode(role != null ? role.getCode() : null)
+                .roleDisplayName(role != null ? role.getDisplayName() : null)
+                .portalType(role != null && role.getPortalType() != null ? role.getPortalType() : "ADMIN")
+                .permissions(extractPermissionCodes(role))
                 .build();
+    }
+
+    private java.util.List<String> extractPermissionCodes(Role role) {
+        if (role == null || role.getPermissions() == null) {
+            return java.util.List.of();
+        }
+        return role.getPermissions().stream()
+                .map(com.recruitment.entity.Permission::getCode)
+                .sorted()
+                .toList();
     }
 }

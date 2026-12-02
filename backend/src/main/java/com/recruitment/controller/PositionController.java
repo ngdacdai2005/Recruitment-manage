@@ -39,7 +39,7 @@ public class PositionController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('position:create')")
     @Operation(summary = "Tạo mới vị trí chức danh")
     public ResponseEntity<ApiResponse<PositionResponse>> createPosition(
             @RequestParam String name,
@@ -52,7 +52,7 @@ public class PositionController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('position:update')")
     @Operation(summary = "Cập nhật vị trí chức danh")
     public ResponseEntity<ApiResponse<PositionResponse>> updatePosition(
             @PathVariable Long id,
@@ -66,7 +66,7 @@ public class PositionController {
     }
 
     @PatchMapping("/{id}/toggle-active")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('position:toggle_active')")
     @Operation(summary = "Bật/tắt trạng thái áp dụng của chức danh")
     public ResponseEntity<ApiResponse<PositionResponse>> togglePositionActive(@PathVariable Long id) {
         PositionResponse response = positionService.togglePositionActive(id);

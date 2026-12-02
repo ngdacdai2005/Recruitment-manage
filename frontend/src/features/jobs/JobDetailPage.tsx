@@ -34,8 +34,8 @@ const formatSalary = (job: Job) => {
 export const JobDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { currentRole } = useAuth();
-  const canApproveOrCloseJob = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER'].includes(currentRole || '');
+  const { hasPermission } = useAuth();
+  const canApproveOrCloseJob = hasPermission('job:approve');
 
   const [job, setJob] = useState<Job | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);

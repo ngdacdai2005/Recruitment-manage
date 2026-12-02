@@ -54,7 +54,7 @@ public class JobController {
     }
 
     @GetMapping("/admin/list")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD', 'ROLE_TALENT_SOURCER')")
+    @PreAuthorize("hasAuthority('job:read')")
     @Operation(summary = "Quản lý danh sách toàn bộ tin tuyển dụng (Admin/HR)")
     public ResponseEntity<ApiResponse<PageResponse<Job>>> getAdminJobs(
             @RequestParam(required = false) String keyword,
@@ -70,14 +70,14 @@ public class JobController {
     }
 
     @GetMapping("/admin/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD', 'ROLE_TALENT_SOURCER')")
+    @PreAuthorize("hasAuthority('job:read')")
     @Operation(summary = "Xem chi tiết yêu cầu tuyển dụng theo ID (Admin/HR)")
     public ResponseEntity<ApiResponse<Job>> getAdminJobById(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok(jobService.getJobById(id)));
     }
 
     @PostMapping("/admin")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
+    @PreAuthorize("hasAuthority('job:create')")
     @Operation(summary = "Tạo tin tuyển dụng mới (Admin/HR)")
     public ResponseEntity<ApiResponse<Job>> createJob(
             @RequestBody Job job,
@@ -91,7 +91,7 @@ public class JobController {
     }
 
     @PutMapping("/admin/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
+    @PreAuthorize("hasAuthority('job:update')")
     @Operation(summary = "Cập nhật thông tin yêu cầu tuyển dụng")
     public ResponseEntity<ApiResponse<Job>> updateJob(
             @PathVariable Long id,
@@ -104,7 +104,7 @@ public class JobController {
     }
 
     @PatchMapping("/admin/{id}/status")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('job:approve')")
     @Operation(summary = "Thay đổi trạng thái tin tuyển dụng: DRAFT, PENDING_APPROVAL, PUBLISHED, REJECTED, CLOSED")
     public ResponseEntity<ApiResponse<Job>> updateJobStatus(
             @PathVariable Long id,
@@ -115,7 +115,7 @@ public class JobController {
     }
 
     @DeleteMapping("/admin/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('job:delete')")
     @Operation(summary = "Xóa yêu cầu tuyển dụng (khi chưa có hồ sơ ứng viên)")
     public ResponseEntity<ApiResponse<Void>> deleteJob(@PathVariable Long id) {
         jobService.deleteJob(id);

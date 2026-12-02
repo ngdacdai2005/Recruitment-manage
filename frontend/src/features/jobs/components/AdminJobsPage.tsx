@@ -24,9 +24,9 @@ const formatDate = (val?: string) => {
 
 export const AdminJobsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { currentRole } = useAuth();
-  const canCreateOrEdit = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER'].includes(currentRole || '');
-  const canDeleteJob = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER'].includes(currentRole || '');
+  const { hasAnyPermission, hasPermission } = useAuth();
+  const canCreateOrEdit = hasAnyPermission(['job:create', 'job:update']);
+  const canDeleteJob = hasPermission('job:delete');
   const [jobs, setJobs] = useState<Job[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [positions, setPositions] = useState<Position[]>([]);
@@ -203,7 +203,7 @@ export const AdminJobsPage: React.FC = () => {
       description: newDesc,
       requirements: newReq,
       benefits: newBen,
-      ...(editingJob ? {} : { status: currentRole === 'ROLE_RECRUITER' ? 'PENDING_APPROVAL' : 'PUBLISHED' }),
+      ...(editingJob ? {} : { status: hasPermission('job:approve') ? 'PUBLISHED' : 'PENDING_APPROVAL' }),
     };
 
     try {

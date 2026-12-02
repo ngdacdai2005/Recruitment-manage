@@ -24,7 +24,7 @@ public class SavedJobController {
     private final SavedJobService savedJobService;
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('candidate_portal:saved_job')")
     @Operation(summary = "Lấy danh sách việc làm đã lưu")
     public ResponseEntity<ApiResponse<List<SavedJob>>> getSavedJobs(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
@@ -33,7 +33,7 @@ public class SavedJobController {
     }
 
     @PostMapping("/{jobId}/toggle")
-    @PreAuthorize("hasAnyAuthority('ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('candidate_portal:saved_job')")
     @Operation(summary = "Lưu hoặc bỏ lưu việc làm")
     public ResponseEntity<ApiResponse<Map<String, Object>>> toggleSavedJob(
             @PathVariable Long jobId,

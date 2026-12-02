@@ -25,13 +25,13 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/admin/employees")
 @RequiredArgsConstructor
 @Tag(name = "Employees", description = "Quản lý Hồ sơ nhân sự và Nhân viên nội bộ")
-@PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
 public class EmployeeController {
 
     private final EmployeeService employeeService;
     private final UserRepository userRepository;
 
     @GetMapping
+    @PreAuthorize("hasAuthority('employee:read')")
     @Operation(summary = "Tìm kiếm và phân trang danh sách nhân viên")
     public ResponseEntity<ApiResponse<PageResponse<EmployeeResponse>>> getEmployees(
             @RequestParam(required = false) String keyword,
@@ -50,19 +50,21 @@ public class EmployeeController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('employee:read')")
     @Operation(summary = "Lấy chi tiết hồ sơ nhân sự theo ID")
     public ResponseEntity<ApiResponse<EmployeeResponse>> getEmployeeById(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok(employeeService.getEmployeeById(id)));
     }
 
     @GetMapping("/by-user/{userId}")
+    @PreAuthorize("hasAuthority('employee:read')")
     @Operation(summary = "Lấy hồ sơ nhân sự theo User ID")
     public ResponseEntity<ApiResponse<EmployeeResponse>> getEmployeeByUserId(@PathVariable Long userId) {
         return ResponseEntity.ok(ApiResponse.ok(employeeService.getEmployeeByUserId(userId)));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('employee:create')")
     @Operation(summary = "Tạo mới nhân viên và khởi tạo tài khoản đăng nhập")
     public ResponseEntity<ApiResponse<EmployeeResponse>> createEmployee(
             @Valid @RequestBody CreateEmployeeRequest request,
@@ -74,7 +76,7 @@ public class EmployeeController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('employee:update')")
     @Operation(summary = "Cập nhật hồ sơ nhân viên")
     public ResponseEntity<ApiResponse<EmployeeResponse>> updateEmployee(
             @PathVariable Long id,
@@ -87,7 +89,7 @@ public class EmployeeController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('employee:delete')")
     @Operation(summary = "Xóa mềm hồ sơ nhân sự và vô hiệu hóa tài khoản")
     public ResponseEntity<ApiResponse<Void>> deleteEmployee(
             @PathVariable Long id,

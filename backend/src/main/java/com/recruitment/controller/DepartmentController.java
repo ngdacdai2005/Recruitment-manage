@@ -32,7 +32,7 @@ public class DepartmentController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('department:create')")
     @Operation(summary = "Tạo phòng ban mới (Admin / HR)")
     public ResponseEntity<ApiResponse<Department>> createDepartment(@RequestBody Department department) {
         if (!StringUtils.hasText(department.getName()) || !StringUtils.hasText(department.getCode())) {

@@ -621,7 +621,7 @@ public class InterviewService {
     }
 
     private void notifyHrTeam(String title, String content, String linkUrl) {
-        List<User> hrUsers = userRepository.findByRoleNameIn(List.of("ROLE_HR", "ROLE_ADMIN"));
+        List<User> hrUsers = userRepository.findActiveUsersByPermissionCodes(List.of("interview:create", "application:assign_leader"));
         for (User u : hrUsers) {
             notificationService.createNotification(u, title, content, "INTERVIEW", linkUrl);
         }

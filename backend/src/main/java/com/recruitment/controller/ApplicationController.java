@@ -39,7 +39,7 @@ public class ApplicationController {
     // --- CANDIDATE PORTAL APIS ---
 
     @PostMapping("/candidate/applications/apply")
-    @PreAuthorize("hasAuthority('ROLE_CANDIDATE')")
+    @PreAuthorize("hasAuthority('candidate_portal:apply')")
     @Operation(summary = "Ứng viên nộp hồ sơ vào vị trí tuyển dụng")
     public ResponseEntity<ApiResponse<Application>> applyJob(
             @Valid @RequestBody ApplyJobRequest request,
@@ -50,7 +50,7 @@ public class ApplicationController {
     }
 
     @GetMapping("/candidate/applications/my-applications")
-    @PreAuthorize("hasAuthority('ROLE_CANDIDATE')")
+    @PreAuthorize("hasAuthority('candidate_portal:application_manage')")
     @Operation(summary = "Xem danh sách các đơn đã ứng tuyển của ứng viên đang đăng nhập")
     public ResponseEntity<ApiResponse<List<Application>>> getMyApplications(
             @AuthenticationPrincipal CustomUserDetails userDetails
@@ -59,20 +59,19 @@ public class ApplicationController {
     }
 
     @GetMapping("/candidate/applications/{id}/tracking")
-    @PreAuthorize("hasAnyAuthority('ROLE_CANDIDATE', 'ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAnyAuthority('candidate_portal:application_manage', 'application:read')")
     @Operation(summary = "Xem dòng thời gian tiến độ hồ sơ (Timeline Tracking)")
     public ResponseEntity<ApiResponse<List<ApplicationHistory>>> getApplicationTracking(
             @PathVariable Long id,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-        boolean isCandidate = userDetails != null && userDetails.getAuthorities().stream()
-                .anyMatch(a -> "ROLE_CANDIDATE".equals(a.getAuthority()));
+        boolean isCandidate = userDetails != null && !userDetails.hasPermission("application:read");
         Long userId = userDetails != null ? userDetails.getId() : null;
         return ResponseEntity.ok(ApiResponse.ok(applicationService.getApplicationTrackingHistory(id, userId, isCandidate)));
     }
 
     @PostMapping("/candidate/applications/{id}/withdraw")
-    @PreAuthorize("hasAuthority('ROLE_CANDIDATE')")
+    @PreAuthorize("hasAuthority('candidate_portal:application_manage')")
     @Operation(summary = "Ứng viên chủ động rút hồ sơ ứng tuyển")
     public ResponseEntity<ApiResponse<Application>> withdrawApplication(
             @PathVariable Long id,
@@ -85,7 +84,7 @@ public class ApplicationController {
     }
 
     @PostMapping("/candidate/applications/{id}/offer-response")
-    @PreAuthorize("hasAuthority('ROLE_CANDIDATE')")
+    @PreAuthorize("hasAuthority('candidate_portal:application_manage')")
     @Operation(summary = "Ứng viên chấp nhận hoặc từ chối thư mời nhận việc (Offer)")
     public ResponseEntity<ApiResponse<Application>> respondOffer(
             @PathVariable Long id,
@@ -103,7 +102,7 @@ public class ApplicationController {
     // --- ADMIN / HR / LEADER PORTAL APIS ---
 
     @GetMapping("/admin/applications")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD', 'ROLE_TALENT_SOURCER')")
+    @PreAuthorize("hasAuthority('application:read')")
     @Operation(summary = "Quản lý danh sách ứng viên theo vị trí & lọc trạng thái Pipeline (Kanban Board)")
     public ResponseEntity<ApiResponse<PageResponse<Application>>> getAdminApplications(
             @RequestParam(required = false) Long jobId,
@@ -122,14 +121,14 @@ public class ApplicationController {
     }
 
     @GetMapping("/admin/applications/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD', 'ROLE_TALENT_SOURCER')")
+    @PreAuthorize("hasAuthority('application:read')")
     @Operation(summary = "Xem chi tiết hồ sơ ứng tuyển theo ID")
     public ResponseEntity<ApiResponse<Application>> getAdminApplicationById(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok(applicationService.getApplicationById(id)));
     }
 
     @PostMapping("/admin/applications/manual")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
+    @PreAuthorize("hasAuthority('application:create')")
     @Operation(summary = "HR thêm mới hồ sơ ứng viên thủ công")
     public ResponseEntity<ApiResponse<Application>> createManualApplication(
             @Valid @RequestBody ManualApplicationRequest request,
@@ -141,7 +140,7 @@ public class ApplicationController {
     }
 
     @DeleteMapping("/admin/applications/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('application:delete')")
     @Operation(summary = "Xóa hồ sơ ứng viên")
     public ResponseEntity<ApiResponse<Void>> deleteApplication(@PathVariable Long id) {
         applicationService.deleteApplication(id);
@@ -149,14 +148,14 @@ public class ApplicationController {
     }
 
     @GetMapping("/admin/applications/reviewers")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
+    @PreAuthorize("hasAnyAuthority('application:read', 'application:assign_leader')")
     @Operation(summary = "Lấy danh sách các Leader / Reviewer để HR chỉ định thẩm định CV")
     public ResponseEntity<ApiResponse<List<ReviewerResponse>>> getReviewers() {
         return ResponseEntity.ok(ApiResponse.ok(applicationService.getReviewers()));
     }
 
     @PatchMapping("/admin/applications/{id}/assign-leader")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('application:assign_leader')")
     @Operation(summary = "HR chỉ định Leader phụ trách thẩm định hồ sơ ứng viên")
     public ResponseEntity<ApiResponse<Application>> assignLeader(
             @PathVariable Long id,
@@ -171,7 +170,7 @@ public class ApplicationController {
     }
 
     @PatchMapping("/admin/applications/{id}/leader-review")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('application:leader_review')")
     @Operation(summary = "Leader đánh giá và duyệt CV (Đạt -> Chờ HR lập lịch, Không đạt -> Từ chối)")
     public ResponseEntity<ApiResponse<Application>> leaderReview(
             @PathVariable Long id,
@@ -186,7 +185,7 @@ public class ApplicationController {
     }
 
     @PatchMapping("/admin/applications/{id}/status")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
+    @PreAuthorize("hasAuthority('application:update_status')")
     @Operation(summary = "Chuyển giai đoạn ứng viên trong Pipeline (Kéo thả Kanban / Duyệt vòng)")
     public ResponseEntity<ApiResponse<Application>> updateApplicationStatus(
             @PathVariable Long id,

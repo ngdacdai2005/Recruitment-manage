@@ -65,24 +65,10 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
   onSaveEvaluation,
 }) => {
   const navigate = useNavigate();
-  const { currentRole } = useAuth();
-  const canManageSchedule = [
-    'ROLE_ADMIN',
-    'ROLE_SUPER_ADMIN',
-    'ROLE_HR',
-    'ROLE_HR_MANAGER',
-    'ROLE_RECRUITER',
-  ].includes(currentRole || '');
-  const canCancelInterview = canManageSchedule || currentRole === 'ROLE_LEADER';
-  const canEvaluate = [
-    'ROLE_ADMIN',
-    'ROLE_SUPER_ADMIN',
-    'ROLE_HR',
-    'ROLE_HR_MANAGER',
-    'ROLE_LEADER',
-    'ROLE_RECRUITER',
-    'ROLE_INTERVIEWER',
-  ].includes(currentRole || '');
+  const { hasAnyPermission, hasPermission } = useAuth();
+  const canManageSchedule = hasAnyPermission(['interview:create', 'interview:update']);
+  const canCancelInterview = hasPermission('interview:cancel');
+  const canEvaluate = hasPermission('interview:evaluate');
 
   const [searchKeyword, setSearchKeyword] = useState(initialSearch);
   const [scheduleModalOpen, setScheduleModalOpen] = useState(Boolean(initialScheduleAppId));

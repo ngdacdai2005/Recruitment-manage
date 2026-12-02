@@ -40,7 +40,7 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onSwitchToRegister }) => {
         const redirect = getSafeRedirect(searchParams.get('redirect'));
         if (redirect) {
           navigate(redirect, { replace: true });
-        } else if (loggedUser.role === 'ROLE_CANDIDATE') {
+        } else if (loggedUser.portalType === 'CANDIDATE' || loggedUser.role === 'ROLE_CANDIDATE') {
           navigate(appConfig.routes.candidate.dashboard);
         } else {
           navigate(appConfig.routes.admin.dashboard);

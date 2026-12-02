@@ -24,20 +24,21 @@ import {
   MapPin,
   RefreshCw
 } from 'lucide-react';
-import { Employee, Position, Department, Gender, ContractType } from '@/types';
+import { Employee, Position, Department, Gender, ContractType, RoleGroup } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { useRealtimeEvent } from '@/context/RealtimeContext';
-import { employeeApi, positionApi, departmentApi } from '@/api';
+import { employeeApi, positionApi, departmentApi, roleGroupApi } from '@/api';
 
 export const AdminEmployeesPage: React.FC = () => {
   const navigate = useNavigate();
-  const { currentRole, isBackendOnline } = useAuth();
-  const canManageEmployees = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER'].includes(currentRole || '');
+  const { hasAnyPermission, isBackendOnline } = useAuth();
+  const canManageEmployees = hasAnyPermission(['employee:create', 'employee:update', 'employee:delete']);
 
   // Data states
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [positions, setPositions] = useState<Position[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
+  const [roleGroups, setRoleGroups] = useState<RoleGroup[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
@@ -91,7 +92,7 @@ export const AdminEmployeesPage: React.FC = () => {
     if (!isBackendOnline) return;
     if (showSpinner) setLoading(true);
     try {
-      const [empRes, posRes, deptRes] = await Promise.all([
+      const [empRes, posRes, deptRes, rgRes] = await Promise.all([
         employeeApi.getEmployees({ size: 100 }).catch(err => {
           console.warn('Could not fetch employees:', err);
           return null;
@@ -103,7 +104,8 @@ export const AdminEmployeesPage: React.FC = () => {
         departmentApi.getDepartments().catch(err => {
           console.warn('Could not fetch departments:', err);
           return null;
-        })
+        }),
+        roleGroupApi.getAllRoleGroups().catch(() => null)
       ]);
 
       if (empRes && empRes.content) {
@@ -120,6 +122,9 @@ export const AdminEmployeesPage: React.FC = () => {
         setDepartments(deptRes);
       } else if (showSpinner) {
         setDepartments([]);
+      }
+      if (rgRes && Array.isArray(rgRes)) {
+        setRoleGroups(rgRes);
       }
     } finally {
       if (showSpinner) setLoading(false);
@@ -965,10 +970,20 @@ export const AdminEmployeesPage: React.FC = () => {
                             onChange={(e) => setFormData({ ...formData, roleName: e.target.value })}
                             className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-medium"
                           >
-                            <option value="ROLE_ADMIN">Super Admin (Quản trị viên toàn quyền)</option>
-                            <option value="ROLE_HR">HR (Nhân sự & Tuyển dụng)</option>
-                            <option value="ROLE_LEADER">Leader (Trưởng bộ phận / Phỏng vấn)</option>
-                            <option value="ROLE_CANDIDATE">Candidate (Ứng viên)</option>
+                            {roleGroups.length > 0 ? (
+                              roleGroups.map((rg) => (
+                                <option key={rg.id} value={rg.name}>
+                                  {rg.code} - {rg.displayName}{rg.description ? ` (${rg.description})` : ''}
+                                </option>
+                              ))
+                            ) : (
+                              <>
+                                <option value="ROLE_ADMIN">Super Admin (Quản trị viên toàn quyền)</option>
+                                <option value="ROLE_HR">HR (Nhân sự & Tuyển dụng)</option>
+                                <option value="ROLE_LEADER">Leader (Trưởng bộ phận / Phỏng vấn)</option>
+                                <option value="ROLE_CANDIDATE">Candidate (Ứng viên)</option>
+                              </>
+                            )}
                           </select>
                         </div>
                       </div>

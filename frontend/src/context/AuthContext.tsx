@@ -1,13 +1,18 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { User, UserRole } from '../types';
 import { authApi, checkBackendHealth, savedJobApi, getToken, removeToken, RegisterRequest } from '../api';
 
 interface AuthContextType {
   currentUser: User | null;
   currentRole: UserRole | null;
+  permissions: string[];
+  portalType: 'ADMIN' | 'CANDIDATE';
   activePortal: 'PUBLIC' | 'CANDIDATE' | 'ADMIN';
   isBackendOnline: boolean;
   isLoading: boolean;
+  hasPermission: (required: string | string[]) => boolean;
+  hasAnyPermission: (required: string[]) => boolean;
+  refreshCurrentUser: () => Promise<void>;
   setActivePortal: (portal: 'PUBLIC' | 'CANDIDATE' | 'ADMIN') => void;
   setCurrentUser: React.Dispatch<React.SetStateAction<User | null>>;
   loginAs: (role: UserRole) => Promise<void> | void;
@@ -20,6 +25,14 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+const resolvePortalType = (user: User | null): 'ADMIN' | 'CANDIDATE' => {
+  if (!user) return 'CANDIDATE';
+  if (user.portalType === 'CANDIDATE' || user.portalType === 'ADMIN') {
+    return user.portalType;
+  }
+  return user.role === 'ROLE_CANDIDATE' ? 'CANDIDATE' : 'ADMIN';
+};
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -34,11 +47,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return isOnline;
   };
 
+  const refreshCurrentUser = useCallback(async () => {
+    const token = getToken();
+    if (!token) return;
+    try {
+      const me = await authApi.getCurrentUser();
+      if (me && me.id) {
+        setCurrentUser(me);
+        setActivePortal(resolvePortalType(me) === 'CANDIDATE' ? 'CANDIDATE' : 'ADMIN');
+      }
+    } catch (err: any) {
+      if (err?.status === 401 || err?.response?.status === 401) {
+        removeToken();
+        setCurrentUser(null);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     checkConnection();
     const interval = setInterval(checkConnection, 10000);
 
-    // Tự động khôi phục phiên nếu đã có token JWT trong localStorage
     const initSession = async () => {
       const token = getToken();
       if (token) {
@@ -46,7 +75,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const me = await authApi.getCurrentUser();
           if (me && me.id) {
             setCurrentUser(me);
-            setActivePortal(me.role === 'ROLE_CANDIDATE' ? 'CANDIDATE' : 'ADMIN');
+            setActivePortal(resolvePortalType(me) === 'CANDIDATE' ? 'CANDIDATE' : 'ADMIN');
           }
         } catch (err: any) {
           if (err?.status === 401 || err?.response?.status === 401) {
@@ -64,9 +93,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => clearInterval(interval);
   }, []);
 
-  // Tự động tải danh sách việc làm đã lưu thật từ DB nếu là ứng viên
+  const permissions = useMemo(() => currentUser?.permissions ?? [], [currentUser?.permissions]);
+  const portalType = useMemo(() => resolvePortalType(currentUser), [currentUser]);
+
+  const hasPermission = useCallback(
+    (required: string | string[]): boolean => {
+      if (!currentUser) return false;
+      const list = Array.isArray(required) ? required : [required];
+      if (list.length === 0) return true;
+      return list.every((code) => permissions.includes(code));
+    },
+    [currentUser, permissions]
+  );
+
+  const hasAnyPermission = useCallback(
+    (required: string[]): boolean => {
+      if (!currentUser) return false;
+      if (required.length === 0) return true;
+      return required.some((code) => permissions.includes(code));
+    },
+    [currentUser, permissions]
+  );
+
   useEffect(() => {
-    if (currentUser?.role === 'ROLE_CANDIDATE' && isBackendOnline) {
+    if (currentUser && portalType === 'CANDIDATE' && isBackendOnline && permissions.includes('candidate_portal:saved_job')) {
       savedJobApi.getSavedJobs()
         .then(saved => {
           if (saved && Array.isArray(saved)) {
@@ -77,7 +127,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } else if (!currentUser) {
       setSavedJobIds([]);
     }
-  }, [currentUser?.id, currentUser?.role, isBackendOnline]);
+  }, [currentUser?.id, portalType, isBackendOnline, permissions]);
 
   const loginAs = async (role: UserRole) => {
     const roleEmailMap: Record<string, string> = {
@@ -92,7 +142,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const targetEmail = roleEmailMap[role] || 'admin@recruitment.com';
 
-    // Đăng nhập thật vào Backend để lấy JWT Token chính danh
     const res = await authApi.login({ email: targetEmail, password: 'password123' });
     if (res && res.accessToken) {
       const user: User = {
@@ -100,9 +149,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         email: res.email,
         fullName: res.fullName,
         role: res.role as UserRole,
+        roleCode: res.roleCode,
+        roleDisplayName: res.roleDisplayName,
+        portalType: res.portalType,
+        permissions: res.permissions ?? [],
       };
       setCurrentUser(user);
-      setActivePortal(role === 'ROLE_CANDIDATE' ? 'CANDIDATE' : 'ADMIN');
+      setActivePortal(resolvePortalType(user) === 'CANDIDATE' ? 'CANDIDATE' : 'ADMIN');
     }
   };
 
@@ -114,9 +167,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         email: res.email,
         fullName: res.fullName,
         role: res.role as UserRole,
+        roleCode: res.roleCode,
+        roleDisplayName: res.roleDisplayName,
+        portalType: res.portalType,
+        permissions: res.permissions ?? [],
       };
       setCurrentUser(user);
-      setActivePortal(user.role === 'ROLE_CANDIDATE' ? 'CANDIDATE' : 'ADMIN');
+      setActivePortal(resolvePortalType(user) === 'CANDIDATE' ? 'CANDIDATE' : 'ADMIN');
       return user;
     }
     return null;
@@ -130,6 +187,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         email: res.email,
         fullName: res.fullName,
         role: res.role as UserRole,
+        roleCode: res.roleCode,
+        roleDisplayName: res.roleDisplayName,
+        portalType: res.portalType,
+        permissions: res.permissions ?? [],
       };
       setCurrentUser(user);
       setActivePortal('CANDIDATE');
@@ -151,8 +212,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       alert('Vui lòng đăng nhập với tài khoản Ứng viên để lưu việc làm này vào danh sách theo dõi.');
       return;
     }
-    if (currentUser.role !== 'ROLE_CANDIDATE') {
-      alert('Tính năng lưu việc làm chỉ dành riêng cho tài khoản Ứng viên.');
+    if (!hasPermission('candidate_portal:saved_job')) {
+      alert('Tính năng lưu việc làm chỉ dành riêng cho tài khoản Ứng viên hoặc tài khoản được cấp quyền.');
       return;
     }
 
@@ -173,9 +234,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <AuthContext.Provider value={{
       currentUser,
       currentRole: currentUser?.role || null,
+      permissions,
+      portalType,
       activePortal,
       isBackendOnline,
       isLoading,
+      hasPermission,
+      hasAnyPermission,
+      refreshCurrentUser,
       setActivePortal,
       setCurrentUser,
       loginAs,

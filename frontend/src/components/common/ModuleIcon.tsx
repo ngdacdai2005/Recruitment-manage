@@ -18,6 +18,8 @@ import {
   BadgeCheck,
   CalendarClock,
   FileText,
+  Shield,
+  Bookmark,
   LucideProps
 } from 'lucide-react';
 
@@ -43,6 +45,8 @@ const iconMap: Record<string, React.FC<LucideProps>> = {
   BadgeCheck,
   CalendarClock,
   FileText,
+  Shield,
+  Bookmark,
 };
 
 export const ModuleIcon: React.FC<ModuleIconProps> = ({ name, ...props }) => {

@@ -23,10 +23,10 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { authApi } from '@/api';
-import { APP_MODULES } from '@/config/modules';
+import { getModulesByUser } from '@/config/modules';
 
 export const UserProfilePage: React.FC = () => {
-  const { currentUser, currentRole, setCurrentUser } = useAuth();
+  const { currentUser, currentRole, permissions, portalType, setCurrentUser } = useAuth();
 
   const [activeTab, setActiveTab] = useState<'INFO' | 'EMPLOYEE' | 'PERMISSIONS' | 'PASSWORD'>('INFO');
   const [employeeInfo, setEmployeeInfo] = useState<any>(null);
@@ -173,6 +173,9 @@ export const UserProfilePage: React.FC = () => {
   };
 
   const getRoleDisplayName = (role: string | null | undefined) => {
+    if (currentUser?.roleDisplayName) {
+      return `${currentUser.roleDisplayName}${currentUser.roleCode ? ` (${currentUser.roleCode})` : ''}`;
+    }
     switch (role) {
       case 'ROLE_ADMIN':
       case 'ROLE_SUPER_ADMIN': return 'Quản trị viên (Admin)';
@@ -185,7 +188,7 @@ export const UserProfilePage: React.FC = () => {
     }
   };
 
-  const authorizedModules = APP_MODULES.filter(m => currentRole && m.allowedRoles.includes(currentRole));
+  const authorizedModules = getModulesByUser(currentRole, permissions, undefined, portalType);
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">

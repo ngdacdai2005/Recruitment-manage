@@ -122,12 +122,14 @@ const JobDetailRouteWrapper: React.FC = () => {
 };
 
 export const PublicLayoutContainer: React.FC = () => {
-  const { isBackendOnline, currentUser } = useAuth();
+  const { isBackendOnline, currentUser, hasPermission } = useAuth();
   const [selectedJobToApply, setSelectedJobToApply] = useState<Job | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
 
+  const canManageCandidateApps = hasPermission('candidate_portal:application_manage');
+
   const loadCandidateApplications = useCallback(() => {
-    if (isBackendOnline && currentUser?.role === 'ROLE_CANDIDATE') {
+    if (isBackendOnline && canManageCandidateApps) {
       applicationApi.getMyApplications()
         .then(res => {
           setApplications(res || []);
@@ -136,7 +138,7 @@ export const PublicLayoutContainer: React.FC = () => {
     } else {
       setApplications([]);
     }
-  }, [isBackendOnline, currentUser?.role]);
+  }, [isBackendOnline, canManageCandidateApps]);
 
   useEffect(() => {
     loadCandidateApplications();

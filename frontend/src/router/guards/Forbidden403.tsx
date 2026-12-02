@@ -6,15 +6,20 @@ import { Button } from '../../components/ui/Button';
 
 export interface Forbidden403Props {
   requiredRoles?: string[];
+  requiredPermissions?: string[];
   moduleName?: string;
 }
 
-export const Forbidden403: React.FC<Forbidden403Props> = ({ requiredRoles, moduleName }) => {
-  const { currentRole } = useAuth();
+export const Forbidden403: React.FC<Forbidden403Props> = ({
+  requiredRoles,
+  requiredPermissions,
+  moduleName,
+}) => {
+  const { currentUser, currentRole, portalType } = useAuth();
   const navigate = useNavigate();
 
   const handleGoBack = () => {
-    if (currentRole === 'ROLE_CANDIDATE') {
+    if (portalType === 'CANDIDATE') {
       navigate('/candidate/dashboard');
     } else {
       navigate('/admin/dashboard');
@@ -34,11 +39,32 @@ export const Forbidden403: React.FC<Forbidden403Props> = ({ requiredRoles, modul
           </span>
           <h2 className="text-xl font-black text-slate-900">Truy Cập Bị Giới Hạn</h2>
           <p className="text-xs text-slate-500 leading-relaxed">
-            Tài khoản vai trò <span className="font-bold text-slate-800">{currentRole}</span> của bạn không được phân quyền truy cập {moduleName ? `phân hệ "${moduleName}"` : 'tài nguyên này'}.
+            Nhóm quyền{' '}
+            <span className="font-bold text-slate-800">
+              {currentUser?.roleDisplayName || currentRole}
+            </span>{' '}
+            của bạn chưa được cấp quyền truy cập{' '}
+            {moduleName ? `phân hệ "${moduleName}"` : 'tài nguyên này'}.
           </p>
         </div>
 
-        {requiredRoles && requiredRoles.length > 0 && (
+        {requiredPermissions && requiredPermissions.length > 0 && (
+          <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl text-[11px] text-slate-600">
+            <span className="text-slate-400 block mb-1">Yêu cầu quyền hệ thống:</span>
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              {requiredPermissions.map((p) => (
+                <span
+                  key={p}
+                  className="px-2 py-0.5 rounded bg-white border border-slate-300 font-mono text-[10px] font-semibold text-slate-700"
+                >
+                  {p}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!requiredPermissions?.length && requiredRoles && requiredRoles.length > 0 && (
           <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl text-[11px] text-slate-600">
             <span className="text-slate-400 block mb-1">Yêu cầu một trong các vai trò:</span>
             <div className="flex flex-wrap items-center justify-center gap-1.5">

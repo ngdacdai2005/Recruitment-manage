@@ -9,6 +9,11 @@ export interface User {
   phone?: string;
   avatarUrl?: string;
   role: UserRole;
+  roleCode?: string;
+  roleDisplayName?: string;
+  portalType?: 'ADMIN' | 'CANDIDATE';
+  permissions?: string[];
+  isActive?: boolean;
 }
 
 export interface Department {
@@ -314,5 +319,42 @@ export interface Employee {
   isDelete: boolean;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface RoleGroup {
+  id: number;
+  code: string;
+  name: string;
+  displayName: string;
+  portalType: 'ADMIN' | 'CANDIDATE';
+  description?: string;
+  isSystem: boolean;
+  userCount: number;
+  permissionIds: number[];
+  permissionCodes: string[];
+}
+
+export interface PermissionItem {
+  id: number;
+  moduleId: number;
+  moduleCode: string;
+  moduleNameVi: string;
+  moduleNameEn: string;
+  code: string;
+  nameVi: string;
+  nameEn: string;
+  description?: string;
+  isSystem: boolean;
+}
+
+export interface PermissionModuleItem {
+  id: number;
+  code: string;
+  nameVi: string;
+  nameEn: string;
+  color: string;
+  sortOrder: number;
+  isSystem: boolean;
+  permissionCount: number;
 }
 

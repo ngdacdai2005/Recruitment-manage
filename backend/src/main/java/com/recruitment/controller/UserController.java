@@ -9,7 +9,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -25,14 +24,14 @@ public class UserController {
     private final UserService userService;
 
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('user:read')")
     @Operation(summary = "Lấy danh sách tất cả người dùng trong hệ thống")
     public ResponseEntity<ApiResponse<List<User>>> getAllUsers() {
         return ResponseEntity.ok(ApiResponse.ok(userService.getAllUsers()));
     }
 
     @PatchMapping("/{id}/role")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')")
+    @PreAuthorize("hasAuthority('user:update_role')")
     @Operation(summary = "Cập nhật vai trò (Role) của người dùng")
     public ResponseEntity<ApiResponse<User>> updateUserRole(
             @PathVariable Long id,
@@ -45,15 +44,17 @@ public class UserController {
     }
 
     @PatchMapping("/{id}/toggle-active")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER')")
+    @PreAuthorize("hasAuthority('user:toggle_active')")
     @Operation(summary = "Khóa hoặc mở khóa tài khoản")
     public ResponseEntity<ApiResponse<User>> toggleActive(
             @PathVariable Long id,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         Long currentUserId = userDetails != null ? userDetails.getId() : null;
-        boolean isAdminCaller = userDetails != null && userDetails.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(a -> "ROLE_ADMIN".equals(a) || "ROLE_SUPER_ADMIN".equals(a));
+        boolean isAdminCaller = userDetails != null && (
+                "ROLE_ADMIN".equals(userDetails.getRoleName())
+                        || "ROLE_SUPER_ADMIN".equals(userDetails.getRoleName())
+                        || userDetails.hasPermission("role_group:update")
+        );
         User updated = userService.toggleUserActive(id, currentUserId, isAdminCaller);
         return ResponseEntity.ok(ApiResponse.ok("Cập nhật trạng thái tài khoản thành công", updated));
     }

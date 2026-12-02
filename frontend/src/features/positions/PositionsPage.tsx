@@ -7,8 +7,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 export const PositionsPage: React.FC = () => {
-  const { currentRole } = useAuth();
-  const canManagePosition = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER'].includes(currentRole || '');
+  const { hasAnyPermission } = useAuth();
+  const canManagePosition = hasAnyPermission(['position:create', 'position:update', 'position:toggle_active']);
   const [positions, setPositions] = useState<Position[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);

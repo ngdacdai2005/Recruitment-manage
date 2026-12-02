@@ -1,5 +1,7 @@
 package com.recruitment.realtime;
 
+import com.recruitment.entity.Role;
+import com.recruitment.repository.RoleRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -27,6 +29,7 @@ public class RealtimePublisher {
     );
 
     private final ApplicationEventPublisher eventPublisher;
+    private final RoleRepository roleRepository;
 
     public void publishToUsers(String eventType, Long entityId, String status, String message, Long actorUserId, Collection<Long> userIds) {
         List<Long> cleanIds = userIds == null ? List.of() : userIds.stream().filter(Objects::nonNull).distinct().toList();
@@ -52,7 +55,24 @@ public class RealtimePublisher {
     }
 
     public void publishToStaff(String eventType, Long entityId, String status, String message, Long actorUserId, Collection<Long> extraUserIds) {
-        publishToRoles(eventType, entityId, status, message, actorUserId, ALL_STAFF_ROLES, extraUserIds);
+        List<String> adminRoles = roleRepository.findByPortalType("ADMIN").stream()
+                .map(Role::getName)
+                .toList();
+        Collection<String> targets = adminRoles.isEmpty() ? ALL_STAFF_ROLES : adminRoles;
+        publishToRoles(eventType, entityId, status, message, actorUserId, targets, extraUserIds);
+    }
+
+    public void publishRolePermissionsUpdated(String roleName, Long actorUserId) {
+        if (roleName == null) return;
+        publishToRoles(
+                "ROLE_PERMISSIONS_UPDATED",
+                null,
+                roleName,
+                "Quyền hạn của nhóm quyền đã được cập nhật",
+                actorUserId,
+                List.of(roleName),
+                null
+        );
     }
 
     public void publishToAll(String eventType, Long entityId, String status, String message, Long actorUserId) {

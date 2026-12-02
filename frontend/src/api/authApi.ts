@@ -21,6 +21,10 @@ export interface AuthResponse {
   email: string;
   fullName: string;
   role: string;
+  roleCode?: string;
+  roleDisplayName?: string;
+  portalType?: 'ADMIN' | 'CANDIDATE';
+  permissions?: string[];
 }
 
 export const authApi = {

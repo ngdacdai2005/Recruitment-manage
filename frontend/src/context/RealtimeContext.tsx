@@ -24,6 +24,7 @@ export type RealtimeEventType =
   | 'EMPLOYEE_UPDATED'
   | 'MASTER_DATA_UPDATED'
   | 'USER_UPDATED'
+  | 'ROLE_PERMISSIONS_UPDATED'
   | 'FORCE_LOGOUT'
   | 'VISIBILITY_SYNC'
   | '*';
@@ -63,7 +64,7 @@ interface RealtimeContextType {
 const RealtimeContext = createContext<RealtimeContextType | undefined>(undefined);
 
 export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { currentUser, isBackendOnline, logout } = useAuth();
+  const { currentUser, isBackendOnline, logout, refreshCurrentUser } = useAuth();
   const [isRealtimeConnected, setIsRealtimeConnected] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loadingNotifications, setLoadingNotifications] = useState(false);
@@ -75,6 +76,9 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const logoutRef = useRef(logout);
   logoutRef.current = logout;
+
+  const refreshCurrentUserRef = useRef(refreshCurrentUser);
+  refreshCurrentUserRef.current = refreshCurrentUser;
 
   const pushToast = useCallback((title: string, message: string) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -171,6 +175,10 @@ export const RealtimeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           alert(parsed.message);
         }
         return;
+      }
+
+      if (eventType === 'ROLE_PERMISSIONS_UPDATED') {
+        void refreshCurrentUserRef.current();
       }
 
       if (eventType === 'NOTIFICATION_CREATED' || eventType === 'NOTIFICATION_READ') {

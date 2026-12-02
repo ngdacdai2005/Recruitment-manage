@@ -13,7 +13,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useRealtime } from '../context/RealtimeContext';
 import { Footer } from './Footer';
-import { getModulesByRole } from '../config/modules';
+import { getModulesByUser } from '../config/modules';
 import { ModuleIcon } from '../components/common/ModuleIcon';
 import { brandConfig } from '../config/brand';
 
@@ -22,7 +22,7 @@ interface PortalSidebarLayoutProps {
 }
 
 export const PortalSidebarLayout: React.FC<PortalSidebarLayoutProps> = ({ portal }) => {
-  const { currentUser, currentRole, logout } = useAuth();
+  const { currentUser, currentRole, permissions, portalType, logout } = useAuth();
   const { unreadCount, isRealtimeConnected } = useRealtime();
   const navigate = useNavigate();
 
@@ -30,8 +30,8 @@ export const PortalSidebarLayout: React.FC<PortalSidebarLayoutProps> = ({ portal
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const authorizedModules = useMemo(() => {
-    return getModulesByRole(currentRole, portal);
-  }, [currentRole, portal]);
+    return getModulesByUser(currentRole, permissions, portal, portalType);
+  }, [currentRole, permissions, portal, portalType]);
 
   const primaryModules = useMemo(
     () => authorizedModules.filter((m) => m.group === 'ATS' || m.group === 'CANDIDATE'),
@@ -52,6 +52,9 @@ export const PortalSidebarLayout: React.FC<PortalSidebarLayoutProps> = ({ portal
   const publicLinkLabel = portal === 'CANDIDATE' ? 'Tìm việc mới' : 'Trang tin tuyển dụng';
 
   const getRoleDisplayName = (role: string | null) => {
+    if (currentUser?.roleDisplayName) {
+      return currentUser.roleDisplayName;
+    }
     switch (role) {
       case 'ROLE_ADMIN':
       case 'ROLE_SUPER_ADMIN':

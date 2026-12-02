@@ -15,4 +15,5 @@ export * from './notificationApi';
 export * from './userApi';
 export * from './departmentApi';
 export * from './employeeApi';
+export * from './roleGroupApi';
 

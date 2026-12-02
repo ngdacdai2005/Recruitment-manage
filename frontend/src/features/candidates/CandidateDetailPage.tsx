@@ -46,15 +46,11 @@ const formatCurrency = (amount?: number) => {
 export const CandidateDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { currentRole } = useAuth();
+  const { hasPermission } = useAuth();
 
-  const canManageHr = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER'].includes(currentRole || '');
-  const canTransitionHr = canManageHr || currentRole === 'ROLE_RECRUITER';
-  const canLeaderReview =
-    canManageHr ||
-    currentRole === 'ROLE_LEADER' ||
-    currentRole === 'ROLE_INTERVIEWER' ||
-    currentRole === 'ROLE_DEPARTMENT_HEAD';
+  const canManageHr = hasPermission('application:assign_leader');
+  const canTransitionHr = hasPermission('application:update_status');
+  const canLeaderReview = hasPermission('application:leader_review');
 
   const [application, setApplication] = useState<Application | null>(null);
   const [interviews, setInterviews] = useState<Interview[]>([]);

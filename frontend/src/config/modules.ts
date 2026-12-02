@@ -10,12 +10,14 @@ export interface AppModule {
   group: 'ATS' | 'HRM' | 'SYSTEM' | 'CANDIDATE';
   groupLabel: string;
   allowedRoles: UserRole[];
+  requiredPermissions?: string[];
+  matchAnyPermission?: boolean;
   badge?: string;
 }
 
 export const APP_MODULES: AppModule[] = [
   // ==========================================
-  // CỔNG QUẢN TRỊ TUYỂN DỤNG (ADMIN / HR / LEADER)
+  // CỔNG QUẢN TRỊ TUYỂN DỤNG (ADMIN / HR / LEADER / CUSTOM)
   // ==========================================
   {
     key: 'dashboard',
@@ -26,19 +28,8 @@ export const APP_MODULES: AppModule[] = [
     icon: 'LayoutDashboard',
     group: 'ATS',
     groupLabel: 'Tuyển dụng',
-    allowedRoles: [
-      'ROLE_ADMIN',
-      'ROLE_HR',
-      'ROLE_LEADER',
-      'ROLE_SUPER_ADMIN',
-      'ROLE_HR_MANAGER',
-      'ROLE_RECRUITER',
-      'ROLE_INTERVIEWER',
-      'ROLE_DEPARTMENT_HEAD',
-      'ROLE_TALENT_SOURCER',
-      'ROLE_HR_ASSISTANT',
-      'ROLE_SYSTEM_AUDITOR',
-    ],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER'],
+    requiredPermissions: ['dashboard:read'],
   },
   {
     key: 'jobs',
@@ -49,16 +40,8 @@ export const APP_MODULES: AppModule[] = [
     icon: 'Briefcase',
     group: 'ATS',
     groupLabel: 'Tuyển dụng',
-    allowedRoles: [
-      'ROLE_ADMIN',
-      'ROLE_HR',
-      'ROLE_LEADER',
-      'ROLE_SUPER_ADMIN',
-      'ROLE_HR_MANAGER',
-      'ROLE_RECRUITER',
-      'ROLE_DEPARTMENT_HEAD',
-      'ROLE_TALENT_SOURCER',
-    ],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER'],
+    requiredPermissions: ['job:read'],
   },
   {
     key: 'candidates',
@@ -69,18 +52,9 @@ export const APP_MODULES: AppModule[] = [
     icon: 'UserCheck',
     group: 'ATS',
     groupLabel: 'Tuyển dụng',
-    allowedRoles: [
-      'ROLE_ADMIN',
-      'ROLE_HR',
-      'ROLE_LEADER',
-      'ROLE_SUPER_ADMIN',
-      'ROLE_HR_MANAGER',
-      'ROLE_RECRUITER',
-      'ROLE_INTERVIEWER',
-      'ROLE_DEPARTMENT_HEAD',
-      'ROLE_TALENT_SOURCER',
-      'ROLE_HR_ASSISTANT',
-    ],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER'],
+    requiredPermissions: ['application:read', 'candidate:read'],
+    matchAnyPermission: true,
   },
   {
     key: 'pipeline',
@@ -91,15 +65,8 @@ export const APP_MODULES: AppModule[] = [
     icon: 'Kanban',
     group: 'ATS',
     groupLabel: 'Tuyển dụng',
-    allowedRoles: [
-      'ROLE_ADMIN',
-      'ROLE_HR',
-      'ROLE_LEADER',
-      'ROLE_SUPER_ADMIN',
-      'ROLE_HR_MANAGER',
-      'ROLE_RECRUITER',
-      'ROLE_TALENT_SOURCER',
-    ],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER'],
+    requiredPermissions: ['application:read'],
   },
   {
     key: 'leader-slots',
@@ -110,15 +77,9 @@ export const APP_MODULES: AppModule[] = [
     icon: 'CalendarClock',
     group: 'ATS',
     groupLabel: 'Tuyển dụng',
-    allowedRoles: [
-      'ROLE_ADMIN',
-      'ROLE_HR',
-      'ROLE_LEADER',
-      'ROLE_SUPER_ADMIN',
-      'ROLE_HR_MANAGER',
-      'ROLE_INTERVIEWER',
-      'ROLE_DEPARTMENT_HEAD',
-    ],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER'],
+    requiredPermissions: ['leader_slot:read:my', 'leader_slot:read:available'],
+    matchAnyPermission: true,
   },
   {
     key: 'interviews',
@@ -129,17 +90,8 @@ export const APP_MODULES: AppModule[] = [
     icon: 'Calendar',
     group: 'ATS',
     groupLabel: 'Tuyển dụng',
-    allowedRoles: [
-      'ROLE_ADMIN',
-      'ROLE_HR',
-      'ROLE_LEADER',
-      'ROLE_SUPER_ADMIN',
-      'ROLE_HR_MANAGER',
-      'ROLE_RECRUITER',
-      'ROLE_INTERVIEWER',
-      'ROLE_DEPARTMENT_HEAD',
-      'ROLE_HR_ASSISTANT',
-    ],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER'],
+    requiredPermissions: ['interview:read'],
   },
   {
     key: 'reports',
@@ -150,15 +102,8 @@ export const APP_MODULES: AppModule[] = [
     icon: 'BarChart3',
     group: 'ATS',
     groupLabel: 'Tuyển dụng',
-    allowedRoles: [
-      'ROLE_ADMIN',
-      'ROLE_HR',
-      'ROLE_LEADER',
-      'ROLE_SUPER_ADMIN',
-      'ROLE_HR_MANAGER',
-      'ROLE_RECRUITER',
-      'ROLE_SYSTEM_AUDITOR',
-    ],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER'],
+    requiredPermissions: ['report:read'],
   },
   {
     key: 'notifications',
@@ -169,18 +114,8 @@ export const APP_MODULES: AppModule[] = [
     icon: 'Bell',
     group: 'ATS',
     groupLabel: 'Tuyển dụng',
-    allowedRoles: [
-      'ROLE_ADMIN',
-      'ROLE_HR',
-      'ROLE_LEADER',
-      'ROLE_SUPER_ADMIN',
-      'ROLE_HR_MANAGER',
-      'ROLE_RECRUITER',
-      'ROLE_INTERVIEWER',
-      'ROLE_DEPARTMENT_HEAD',
-      'ROLE_TALENT_SOURCER',
-      'ROLE_HR_ASSISTANT',
-    ],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER'],
+    requiredPermissions: [],
   },
 
   // ==========================================
@@ -195,7 +130,8 @@ export const APP_MODULES: AppModule[] = [
     icon: 'Users',
     group: 'HRM',
     groupLabel: 'Nhân sự',
-    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER'],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER'],
+    requiredPermissions: ['employee:read'],
   },
   {
     key: 'departments',
@@ -206,7 +142,8 @@ export const APP_MODULES: AppModule[] = [
     icon: 'Building2',
     group: 'HRM',
     groupLabel: 'Nhân sự',
-    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_DEPARTMENT_HEAD'],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER'],
+    requiredPermissions: ['department:read'],
   },
   {
     key: 'positions',
@@ -217,22 +154,36 @@ export const APP_MODULES: AppModule[] = [
     icon: 'BadgeCheck',
     group: 'HRM',
     groupLabel: 'Nhân sự',
-    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_DEPARTMENT_HEAD'],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER'],
+    requiredPermissions: ['position:read'],
   },
 
   // ==========================================
   // HỆ THỐNG & PHÂN QUYỀN
   // ==========================================
   {
+    key: 'role-groups',
+    portal: 'ADMIN',
+    path: '/admin/role-groups',
+    label: 'Nhóm quyền',
+    description: 'Phân quyền mềm: quản lý nhóm quyền, quyền chi tiết và module hệ thống',
+    icon: 'Shield',
+    group: 'SYSTEM',
+    groupLabel: 'Hệ thống',
+    allowedRoles: ['ROLE_ADMIN'],
+    requiredPermissions: ['role_group:read'],
+  },
+  {
     key: 'users',
     portal: 'ADMIN',
     path: '/admin/users',
-    label: 'Phân quyền',
-    description: 'Quản lý tài khoản người dùng, phân quyền vai trò và trạng thái hoạt động',
+    label: 'Tài khoản & Vai trò',
+    description: 'Quản lý tài khoản người dùng, gán nhóm quyền và trạng thái hoạt động',
     icon: 'ShieldCheck',
     group: 'SYSTEM',
     groupLabel: 'Hệ thống',
-    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER'],
+    allowedRoles: ['ROLE_ADMIN', 'ROLE_HR'],
+    requiredPermissions: ['user:read'],
   },
 
   // ==========================================
@@ -248,6 +199,7 @@ export const APP_MODULES: AppModule[] = [
     group: 'CANDIDATE',
     groupLabel: 'Ứng tuyển',
     allowedRoles: ['ROLE_CANDIDATE'],
+    requiredPermissions: ['candidate_portal:dashboard'],
   },
   {
     key: 'candidate-applications',
@@ -259,6 +211,7 @@ export const APP_MODULES: AppModule[] = [
     group: 'CANDIDATE',
     groupLabel: 'Ứng tuyển',
     allowedRoles: ['ROLE_CANDIDATE'],
+    requiredPermissions: ['candidate_portal:application_manage'],
   },
   {
     key: 'candidate-interviews',
@@ -270,6 +223,7 @@ export const APP_MODULES: AppModule[] = [
     group: 'CANDIDATE',
     groupLabel: 'Ứng tuyển',
     allowedRoles: ['ROLE_CANDIDATE'],
+    requiredPermissions: ['candidate_portal:interview'],
   },
   {
     key: 'candidate-saved-jobs',
@@ -281,6 +235,7 @@ export const APP_MODULES: AppModule[] = [
     group: 'CANDIDATE',
     groupLabel: 'Ứng tuyển',
     allowedRoles: ['ROLE_CANDIDATE'],
+    requiredPermissions: ['candidate_portal:saved_job'],
   },
   {
     key: 'candidate-profile',
@@ -292,6 +247,7 @@ export const APP_MODULES: AppModule[] = [
     group: 'CANDIDATE',
     groupLabel: 'Ứng tuyển',
     allowedRoles: ['ROLE_CANDIDATE'],
+    requiredPermissions: ['candidate_portal:profile'],
   },
   {
     key: 'candidate-notifications',
@@ -303,8 +259,30 @@ export const APP_MODULES: AppModule[] = [
     group: 'CANDIDATE',
     groupLabel: 'Ứng tuyển',
     allowedRoles: ['ROLE_CANDIDATE'],
+    requiredPermissions: [],
   },
 ];
+
+export const getModulesByUser = (
+  role?: UserRole | null,
+  permissions?: string[],
+  portal?: 'ADMIN' | 'CANDIDATE',
+  userPortalType?: 'ADMIN' | 'CANDIDATE'
+): AppModule[] => {
+  if (!role) return [];
+  const hasDynamicPerms = Array.isArray(permissions);
+  return APP_MODULES.filter((m) => {
+    if (portal && m.portal !== portal) return false;
+    if (userPortalType && portal && userPortalType !== portal) return false;
+    if (hasDynamicPerms) {
+      if (!m.requiredPermissions || m.requiredPermissions.length === 0) return true;
+      return m.matchAnyPermission
+        ? m.requiredPermissions.some((p) => permissions.includes(p))
+        : m.requiredPermissions.every((p) => permissions.includes(p));
+    }
+    return m.allowedRoles.includes(role);
+  });
+};
 
 export const getModulesByRole = (
   role?: UserRole | null,

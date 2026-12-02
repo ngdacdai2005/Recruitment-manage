@@ -17,6 +17,7 @@ import { DepartmentsPage } from '../features/departments/DepartmentsPage';
 import { PositionsPage } from '../features/positions/PositionsPage';
 import { ApplicationsPage } from '../features/applications/ApplicationsPage';
 import { UsersPage } from '../features/users/UsersPage';
+import { RoleGroupsPage } from '../features/role-groups/RoleGroupsPage';
 import { UserProfilePage } from '../features/profile/UserProfilePage';
 import { ProtectedRoute } from './guards/ProtectedRoute';
 
@@ -24,48 +25,31 @@ export const adminRoutes: RouteObject[] = [
   {
     path: '/admin',
     element: (
-      <ProtectedRoute
-        allowedRoles={[
-          'ROLE_ADMIN',
-          'ROLE_HR',
-          'ROLE_LEADER',
-          'ROLE_SUPER_ADMIN',
-          'ROLE_HR_MANAGER',
-          'ROLE_RECRUITER',
-          'ROLE_INTERVIEWER',
-          'ROLE_DEPARTMENT_HEAD',
-          'ROLE_TALENT_SOURCER',
-          'ROLE_HR_ASSISTANT',
-          'ROLE_SYSTEM_AUDITOR',
-        ]}
-      >
+      <ProtectedRoute allowedPortalType="ADMIN" moduleName="Cổng Quản trị">
         <AdminLayout />
       </ProtectedRoute>
     ),
     children: [
       {
         index: true,
-        element: <DashboardPage />,
+        element: (
+          <ProtectedRoute requiredPermissions={['dashboard:read']} moduleName="Tổng quan">
+            <DashboardPage />
+          </ProtectedRoute>
+        ),
       },
       {
         path: 'dashboard',
-        element: <DashboardPage />,
+        element: (
+          <ProtectedRoute requiredPermissions={['dashboard:read']} moduleName="Tổng quan">
+            <DashboardPage />
+          </ProtectedRoute>
+        ),
       },
       {
         path: 'pipeline',
         element: (
-          <ProtectedRoute
-            allowedRoles={[
-              'ROLE_ADMIN',
-              'ROLE_HR',
-              'ROLE_LEADER',
-              'ROLE_SUPER_ADMIN',
-              'ROLE_HR_MANAGER',
-              'ROLE_RECRUITER',
-              'ROLE_TALENT_SOURCER',
-            ]}
-            moduleName="Kanban Pipeline"
-          >
+          <ProtectedRoute requiredPermissions={['application:read']} moduleName="Kanban Pipeline">
             <ApplicationsPage />
           </ProtectedRoute>
         ),
@@ -73,19 +57,7 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'jobs',
         element: (
-          <ProtectedRoute
-            allowedRoles={[
-              'ROLE_ADMIN',
-              'ROLE_HR',
-              'ROLE_LEADER',
-              'ROLE_SUPER_ADMIN',
-              'ROLE_HR_MANAGER',
-              'ROLE_RECRUITER',
-              'ROLE_DEPARTMENT_HEAD',
-              'ROLE_TALENT_SOURCER',
-            ]}
-            moduleName="Yêu cầu tuyển dụng"
-          >
+          <ProtectedRoute requiredPermissions={['job:read']} moduleName="Yêu cầu tuyển dụng">
             <JobsPage />
           </ProtectedRoute>
         ),
@@ -93,19 +65,7 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'jobs/:id',
         element: (
-          <ProtectedRoute
-            allowedRoles={[
-              'ROLE_ADMIN',
-              'ROLE_HR',
-              'ROLE_LEADER',
-              'ROLE_SUPER_ADMIN',
-              'ROLE_HR_MANAGER',
-              'ROLE_RECRUITER',
-              'ROLE_DEPARTMENT_HEAD',
-              'ROLE_TALENT_SOURCER',
-            ]}
-            moduleName="Chi tiết yêu cầu tuyển dụng"
-          >
+          <ProtectedRoute requiredPermissions={['job:read']} moduleName="Chi tiết yêu cầu tuyển dụng">
             <JobDetailPage />
           </ProtectedRoute>
         ),
@@ -114,18 +74,8 @@ export const adminRoutes: RouteObject[] = [
         path: 'candidates',
         element: (
           <ProtectedRoute
-            allowedRoles={[
-              'ROLE_ADMIN',
-              'ROLE_HR',
-              'ROLE_LEADER',
-              'ROLE_SUPER_ADMIN',
-              'ROLE_HR_MANAGER',
-              'ROLE_RECRUITER',
-              'ROLE_INTERVIEWER',
-              'ROLE_DEPARTMENT_HEAD',
-              'ROLE_TALENT_SOURCER',
-              'ROLE_HR_ASSISTANT',
-            ]}
+            requiredPermissions={['application:read', 'candidate:read']}
+            matchAnyPermission
             moduleName="Ứng viên"
           >
             <CandidatesPage />
@@ -136,18 +86,8 @@ export const adminRoutes: RouteObject[] = [
         path: 'candidates/:id',
         element: (
           <ProtectedRoute
-            allowedRoles={[
-              'ROLE_ADMIN',
-              'ROLE_HR',
-              'ROLE_LEADER',
-              'ROLE_SUPER_ADMIN',
-              'ROLE_HR_MANAGER',
-              'ROLE_RECRUITER',
-              'ROLE_INTERVIEWER',
-              'ROLE_DEPARTMENT_HEAD',
-              'ROLE_TALENT_SOURCER',
-              'ROLE_HR_ASSISTANT',
-            ]}
+            requiredPermissions={['application:read', 'candidate:read:detail']}
+            matchAnyPermission
             moduleName="Chi tiết ứng viên"
           >
             <CandidateDetailPage />
@@ -158,15 +98,8 @@ export const adminRoutes: RouteObject[] = [
         path: 'leader-slots',
         element: (
           <ProtectedRoute
-            allowedRoles={[
-              'ROLE_ADMIN',
-              'ROLE_HR',
-              'ROLE_LEADER',
-              'ROLE_SUPER_ADMIN',
-              'ROLE_HR_MANAGER',
-              'ROLE_INTERVIEWER',
-              'ROLE_DEPARTMENT_HEAD',
-            ]}
+            requiredPermissions={['leader_slot:read:my', 'leader_slot:read:available']}
+            matchAnyPermission
             moduleName="Thời gian phỏng vấn"
           >
             <LeaderSlotsPage />
@@ -176,20 +109,7 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'interviews',
         element: (
-          <ProtectedRoute
-            allowedRoles={[
-              'ROLE_ADMIN',
-              'ROLE_HR',
-              'ROLE_LEADER',
-              'ROLE_SUPER_ADMIN',
-              'ROLE_HR_MANAGER',
-              'ROLE_RECRUITER',
-              'ROLE_INTERVIEWER',
-              'ROLE_DEPARTMENT_HEAD',
-              'ROLE_HR_ASSISTANT',
-            ]}
-            moduleName="Lịch phỏng vấn"
-          >
+          <ProtectedRoute requiredPermissions={['interview:read']} moduleName="Lịch phỏng vấn">
             <InterviewsPage />
           </ProtectedRoute>
         ),
@@ -197,20 +117,7 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'interviews/:id',
         element: (
-          <ProtectedRoute
-            allowedRoles={[
-              'ROLE_ADMIN',
-              'ROLE_HR',
-              'ROLE_LEADER',
-              'ROLE_SUPER_ADMIN',
-              'ROLE_HR_MANAGER',
-              'ROLE_RECRUITER',
-              'ROLE_INTERVIEWER',
-              'ROLE_DEPARTMENT_HEAD',
-              'ROLE_HR_ASSISTANT',
-            ]}
-            moduleName="Chi tiết lịch phỏng vấn"
-          >
+          <ProtectedRoute requiredPermissions={['interview:read']} moduleName="Chi tiết lịch phỏng vấn">
             <InterviewDetailPage />
           </ProtectedRoute>
         ),
@@ -218,18 +125,7 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'reports',
         element: (
-          <ProtectedRoute
-            allowedRoles={[
-              'ROLE_ADMIN',
-              'ROLE_HR',
-              'ROLE_LEADER',
-              'ROLE_SUPER_ADMIN',
-              'ROLE_HR_MANAGER',
-              'ROLE_RECRUITER',
-              'ROLE_SYSTEM_AUDITOR',
-            ]}
-            moduleName="Báo cáo tuyển dụng"
-          >
+          <ProtectedRoute requiredPermissions={['report:read']} moduleName="Báo cáo tuyển dụng">
             <ReportsPage />
           </ProtectedRoute>
         ),
@@ -241,16 +137,7 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'employees',
         element: (
-          <ProtectedRoute
-            allowedRoles={[
-              'ROLE_ADMIN',
-              'ROLE_HR',
-              'ROLE_SUPER_ADMIN',
-              'ROLE_HR_MANAGER',
-              'ROLE_RECRUITER',
-            ]}
-            moduleName="Nhân viên"
-          >
+          <ProtectedRoute requiredPermissions={['employee:read']} moduleName="Nhân viên">
             <EmployeesPage />
           </ProtectedRoute>
         ),
@@ -258,16 +145,7 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'employees/:id',
         element: (
-          <ProtectedRoute
-            allowedRoles={[
-              'ROLE_ADMIN',
-              'ROLE_HR',
-              'ROLE_SUPER_ADMIN',
-              'ROLE_HR_MANAGER',
-              'ROLE_RECRUITER',
-            ]}
-            moduleName="Chi tiết nhân viên"
-          >
+          <ProtectedRoute requiredPermissions={['employee:read']} moduleName="Chi tiết nhân viên">
             <EmployeeDetailPage />
           </ProtectedRoute>
         ),
@@ -275,17 +153,7 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'departments',
         element: (
-          <ProtectedRoute
-            allowedRoles={[
-              'ROLE_ADMIN',
-              'ROLE_HR',
-              'ROLE_LEADER',
-              'ROLE_SUPER_ADMIN',
-              'ROLE_HR_MANAGER',
-              'ROLE_DEPARTMENT_HEAD',
-            ]}
-            moduleName="Phòng ban"
-          >
+          <ProtectedRoute requiredPermissions={['department:read']} moduleName="Phòng ban">
             <DepartmentsPage />
           </ProtectedRoute>
         ),
@@ -293,28 +161,23 @@ export const adminRoutes: RouteObject[] = [
       {
         path: 'positions',
         element: (
-          <ProtectedRoute
-            allowedRoles={[
-              'ROLE_ADMIN',
-              'ROLE_HR',
-              'ROLE_LEADER',
-              'ROLE_SUPER_ADMIN',
-              'ROLE_HR_MANAGER',
-              'ROLE_DEPARTMENT_HEAD',
-            ]}
-            moduleName="Chức vụ"
-          >
+          <ProtectedRoute requiredPermissions={['position:read']} moduleName="Chức vụ">
             <PositionsPage />
+          </ProtectedRoute>
+        ),
+      },
+      {
+        path: 'role-groups',
+        element: (
+          <ProtectedRoute requiredPermissions={['role_group:read']} moduleName="Nhóm quyền">
+            <RoleGroupsPage />
           </ProtectedRoute>
         ),
       },
       {
         path: 'users',
         element: (
-          <ProtectedRoute
-            allowedRoles={['ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER']}
-            moduleName="Phân quyền & Tài khoản"
-          >
+          <ProtectedRoute requiredPermissions={['user:read']} moduleName="Tài khoản & Vai trò">
             <UsersPage />
           </ProtectedRoute>
         ),

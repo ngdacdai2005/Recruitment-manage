@@ -12,7 +12,6 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -27,21 +26,20 @@ public class LeaderSlotController {
     private final LeaderSlotService leaderSlotService;
 
     @GetMapping("/my")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD')")
+    @PreAuthorize("hasAnyAuthority('leader_slot:read:my', 'leader_slot:read:available')")
     @Operation(summary = "Lấy danh sách khung giờ phỏng vấn đã đăng ký của Leader hiện tại")
     public ResponseEntity<ApiResponse<LeaderSlotSummaryResponse>> getMySlots(
             @RequestParam(required = false) Long leaderId,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-        boolean isAdminOrHr = userDetails.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(a -> a.equals("ROLE_ADMIN") || a.equals("ROLE_HR") || a.equals("ROLE_SUPER_ADMIN") || a.equals("ROLE_HR_MANAGER"));
-        Long targetId = (leaderId != null && isAdminOrHr) ? leaderId : userDetails.getId();
+        boolean canViewOthers = userDetails.hasPermission("leader_slot:read:available")
+                || userDetails.hasPermission("interview:create");
+        Long targetId = (leaderId != null && canViewOthers) ? leaderId : userDetails.getId();
         return ResponseEntity.ok(ApiResponse.ok(leaderSlotService.getMySlots(targetId)));
     }
 
     @GetMapping("/available")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
+    @PreAuthorize("hasAuthority('leader_slot:read:available')")
     @Operation(summary = "Lấy các khung giờ còn trống của một Leader để HR đặt lịch phỏng vấn")
     public ResponseEntity<ApiResponse<List<LeaderInterviewSlot>>> getAvailableSlots(
             @RequestParam Long leaderId
@@ -50,7 +48,7 @@ public class LeaderSlotController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD')")
+    @PreAuthorize("hasAuthority('leader_slot:create')")
     @Operation(summary = "Đăng ký khung giờ phỏng vấn mới (trong 2 tuần tới)")
     public ResponseEntity<ApiResponse<LeaderInterviewSlot>> createSlot(
             @Valid @RequestBody LeaderSlotRequest request,
@@ -61,15 +59,16 @@ public class LeaderSlotController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD')")
+    @PreAuthorize("hasAuthority('leader_slot:delete')")
     @Operation(summary = "Xóa khung giờ phỏng vấn chưa đặt lịch")
     public ResponseEntity<ApiResponse<Void>> deleteSlot(
             @PathVariable Long id,
             @AuthenticationPrincipal CustomUserDetails userDetails
     ) {
-        boolean isAdminOrHr = userDetails.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(a -> a.equals("ROLE_ADMIN") || a.equals("ROLE_HR") || a.equals("ROLE_SUPER_ADMIN") || a.equals("ROLE_HR_MANAGER"));
+        boolean isAdminOrHr = userDetails.hasPermission("interview:create")
+                || userDetails.hasPermission("role_group:update")
+                || "ROLE_ADMIN".equals(userDetails.getRoleName())
+                || "ROLE_HR".equals(userDetails.getRoleName());
         leaderSlotService.deleteSlot(id, userDetails.getId(), isAdminOrHr);
         return ResponseEntity.ok(ApiResponse.ok("Đã xóa khung giờ phỏng vấn", null));
     }

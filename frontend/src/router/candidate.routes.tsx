@@ -50,8 +50,8 @@ export const candidateRoutes: RouteObject[] = [
   {
     path: '/candidate',
     element: (
-      <ProtectedRoute>
-        <RoleGuard allowedRoles={['ROLE_CANDIDATE']}>
+      <ProtectedRoute allowedPortalType="CANDIDATE">
+        <RoleGuard allowedPortalType="CANDIDATE">
           <CandidateLayout />
         </RoleGuard>
       </ProtectedRoute>
@@ -59,27 +59,51 @@ export const candidateRoutes: RouteObject[] = [
     children: [
       {
         index: true,
-        element: <CandidateDashboardPage />,
+        element: (
+          <ProtectedRoute requiredPermissions={['candidate_portal:dashboard']} moduleName="Tổng quan ứng viên">
+            <CandidateDashboardPage />
+          </ProtectedRoute>
+        ),
       },
       {
         path: 'dashboard',
-        element: <CandidateDashboardPage />,
+        element: (
+          <ProtectedRoute requiredPermissions={['candidate_portal:dashboard']} moduleName="Tổng quan ứng viên">
+            <CandidateDashboardPage />
+          </ProtectedRoute>
+        ),
       },
       {
         path: 'profile',
-        element: <ProfilePage />,
+        element: (
+          <ProtectedRoute requiredPermissions={['candidate_portal:profile']} moduleName="Hồ sơ & CV của tôi">
+            <ProfilePage />
+          </ProtectedRoute>
+        ),
       },
       {
         path: 'applications',
-        element: <MyApplicationsPage />,
+        element: (
+          <ProtectedRoute requiredPermissions={['candidate_portal:application_manage']} moduleName="Hồ sơ đã nộp">
+            <MyApplicationsPage />
+          </ProtectedRoute>
+        ),
       },
       {
         path: 'interviews',
-        element: <CandidateInterviewsWrapper />,
+        element: (
+          <ProtectedRoute requiredPermissions={['candidate_portal:interview']} moduleName="Lịch phỏng vấn">
+            <CandidateInterviewsWrapper />
+          </ProtectedRoute>
+        ),
       },
       {
         path: 'saved-jobs',
-        element: <SavedJobsPage />,
+        element: (
+          <ProtectedRoute requiredPermissions={['candidate_portal:saved_job']} moduleName="Việc làm đã lưu">
+            <SavedJobsPage />
+          </ProtectedRoute>
+        ),
       },
       {
         path: 'notifications',
@@ -87,7 +111,11 @@ export const candidateRoutes: RouteObject[] = [
       },
       {
         path: 'cv',
-        element: <MyCVPage />,
+        element: (
+          <ProtectedRoute requiredPermissions={['candidate_portal:profile']} moduleName="CV của tôi">
+            <MyCVPage />
+          </ProtectedRoute>
+        ),
       },
     ],
   },

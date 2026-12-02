@@ -7,8 +7,8 @@ import { useAuth } from '@/context/AuthContext';
 import { useRealtimeEvent } from '@/context/RealtimeContext';
 
 export const DepartmentManagementPage: React.FC = () => {
-  const { currentRole } = useAuth();
-  const canCreateDepartment = ['ROLE_ADMIN', 'ROLE_SUPER_ADMIN', 'ROLE_HR', 'ROLE_HR_MANAGER'].includes(currentRole || '');
+  const { hasPermission } = useAuth();
+  const canCreateDepartment = hasPermission('department:create');
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [keyword, setKeyword] = useState('');

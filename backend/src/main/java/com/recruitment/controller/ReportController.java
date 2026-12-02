@@ -46,7 +46,7 @@ public class ReportController {
     private final InterviewRepository interviewRepository;
 
     @GetMapping("/dashboard")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_INTERVIEWER', 'ROLE_DEPARTMENT_HEAD', 'ROLE_TALENT_SOURCER', 'ROLE_HR_ASSISTANT', 'ROLE_SYSTEM_AUDITOR')")
+    @PreAuthorize("hasAuthority('dashboard:read')")
     @Operation(summary = "Lấy dữ liệu thống kê tổng quan cho Admin Dashboard")
     public ResponseEntity<ApiResponse<DashboardStatsResponse>> getDashboardOverview() {
         List<Job> allJobs = jobRepository.findAll();
@@ -131,7 +131,7 @@ public class ReportController {
     }
 
     @GetMapping("/recruitment")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_LEADER', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER', 'ROLE_SYSTEM_AUDITOR')")
+    @PreAuthorize("hasAuthority('report:read')")
     @Operation(summary = "Lấy báo cáo hiệu quả tuyển dụng theo thời gian và vị trí")
     public ResponseEntity<ApiResponse<RecruitmentReportResponse>> getRecruitmentReport(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
@@ -142,7 +142,7 @@ public class ReportController {
     }
 
     @GetMapping("/recruitment/export")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_HR', 'ROLE_SUPER_ADMIN', 'ROLE_HR_MANAGER', 'ROLE_RECRUITER')")
+    @PreAuthorize("hasAuthority('report:export')")
     @Operation(summary = "Xuất báo cáo tuyển dụng dạng CSV/Excel")
     public ResponseEntity<byte[]> exportRecruitmentReport(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,

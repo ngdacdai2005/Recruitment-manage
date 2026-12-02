@@ -61,20 +61,11 @@ export const AdminCandidatesPage: React.FC<AdminCandidatesPageProps> = ({
   onDeleteApplication,
 }) => {
   const navigate = useNavigate();
-  const { currentRole } = useAuth();
+  const { hasPermission } = useAuth();
 
-  const canManageHr = [
-    'ROLE_ADMIN',
-    'ROLE_SUPER_ADMIN',
-    'ROLE_HR',
-    'ROLE_HR_MANAGER',
-  ].includes(currentRole || '');
-  const canCreateOrTransition = canManageHr || currentRole === 'ROLE_RECRUITER';
-  const canLeaderReview =
-    canManageHr ||
-    currentRole === 'ROLE_LEADER' ||
-    currentRole === 'ROLE_INTERVIEWER' ||
-    currentRole === 'ROLE_DEPARTMENT_HEAD';
+  const canManageHr = hasPermission('application:assign_leader');
+  const canCreateOrTransition = hasPermission('application:update_status') || hasPermission('application:create');
+  const canLeaderReview = hasPermission('application:leader_review');
 
   // Filters & sorting
   const [keyword, setKeyword] = useState('');

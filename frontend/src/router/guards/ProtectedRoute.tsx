@@ -7,18 +7,23 @@ import { Forbidden403 } from './Forbidden403';
 interface ProtectedRouteProps {
   children: React.ReactElement;
   allowedRoles?: UserRole[];
+  allowedPortalType?: 'ADMIN' | 'CANDIDATE';
+  requiredPermissions?: string[];
+  matchAnyPermission?: boolean;
   moduleName?: string;
 }
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
   allowedRoles,
+  allowedPortalType,
+  requiredPermissions,
+  matchAnyPermission = false,
   moduleName,
 }) => {
-  const { currentUser, currentRole, isLoading } = useAuth();
+  const { currentUser, currentRole, permissions, portalType, isLoading } = useAuth();
   const location = useLocation();
 
-  // Tầng 0: Chờ hoàn tất khôi phục phiên xác thực từ Token
   if (isLoading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 space-y-3">
@@ -28,13 +33,28 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     );
   }
 
-  // Tầng 1: Kiểm tra đăng nhập (Authentication)
   if (!currentUser) {
     return <Navigate to="/auth" state={{ from: location }} replace />;
   }
 
-  // Tầng 2: Kiểm tra quyền hạn theo vai trò (RBAC Authorization)
-  if (allowedRoles && allowedRoles.length > 0) {
+  // Kiểm tra Portal Type (ADMIN vs CANDIDATE)
+  if (allowedPortalType && portalType !== allowedPortalType) {
+    return <Forbidden403 requiredPermissions={requiredPermissions} moduleName={moduleName} />;
+  }
+
+  // Kiểm tra danh sách quyền động (ưu tiên phân quyền mềm)
+  if (requiredPermissions && requiredPermissions.length > 0) {
+    const allowed = matchAnyPermission
+      ? requiredPermissions.some((p) => permissions.includes(p))
+      : requiredPermissions.every((p) => permissions.includes(p));
+    if (!allowed) {
+      return <Forbidden403 requiredPermissions={requiredPermissions} moduleName={moduleName} />;
+    }
+    return children;
+  }
+
+  // Fallback nếu route chỉ truyền allowedRoles và không truyền allowedPortalType
+  if (allowedRoles && allowedRoles.length > 0 && !allowedPortalType) {
     if (!currentRole || !allowedRoles.includes(currentRole)) {
       return <Forbidden403 requiredRoles={allowedRoles} moduleName={moduleName} />;
     }

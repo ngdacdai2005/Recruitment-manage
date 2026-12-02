@@ -64,7 +64,7 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
   onAssignLeader,
   onLeaderReview,
 }) => {
-  const { currentUser, currentRole } = useAuth();
+  const { currentUser, hasAnyPermission, hasPermission } = useAuth();
   const navigate = useNavigate();
 
   const [searchKeyword, setSearchKeyword] = useState('');
@@ -106,19 +106,9 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
 
   const [businessError, setBusinessError] = useState<string | null>(null);
 
-  const canManageHr = [
-    'ROLE_ADMIN',
-    'ROLE_SUPER_ADMIN',
-    'ROLE_HR',
-    'ROLE_HR_MANAGER',
-    'ROLE_RECRUITER',
-  ].includes(currentRole || '');
+  const canManageHr = hasAnyPermission(['application:update_status', 'application:assign_leader']);
 
-  const canLeaderReview =
-    canManageHr ||
-    currentRole === 'ROLE_LEADER' ||
-    currentRole === 'ROLE_INTERVIEWER' ||
-    currentRole === 'ROLE_DEPARTMENT_HEAD';
+  const canLeaderReview = hasPermission('application:leader_review');
 
   // Map applicationId -> latest active or most recent interview
   const interviewByAppId = useMemo(() => {
@@ -540,9 +530,7 @@ export const AdminKanbanPage: React.FC<AdminKanbanPageProps> = ({
           </div>
 
           {/* Leader Quick Filter */}
-          {(currentRole === 'ROLE_LEADER' ||
-            currentRole === 'ROLE_ADMIN' ||
-            currentRole === 'ROLE_INTERVIEWER') && (
+          {canLeaderReview && (
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">
                 Phân công:

@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.List;
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -18,5 +20,8 @@ public class AuthResponse {
     private String email;
     private String fullName;
     private String role;
+    private String roleCode;
+    private String roleDisplayName;
+    private String portalType;
+    private List<String> permissions;
 }
-

@@ -1,38 +1,41 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { User, UserRole } from '@/types';
-import { userApi } from '@/api';
+import { RoleGroup, User, UserRole } from '@/types';
+import { roleGroupApi, userApi } from '@/api';
 import { Search, Mail, Lock, Unlock } from 'lucide-react';
 import { Table, Column } from '@/components/ui/Table';
 import { useAuth } from '@/context/AuthContext';
 import { useRealtimeEvent } from '@/context/RealtimeContext';
 
-const ROLE_OPTIONS: { value: UserRole; label: string }[] = [
-  { value: 'ROLE_ADMIN', label: 'Admin' },
-  { value: 'ROLE_HR', label: 'HR' },
-  { value: 'ROLE_LEADER', label: 'Leader' },
-  { value: 'ROLE_CANDIDATE', label: 'Ứng viên' },
+const DEFAULT_ROLE_OPTIONS: { value: UserRole; label: string }[] = [
+  { value: 'ROLE_ADMIN', label: 'ADMIN (NQ01)' },
+  { value: 'ROLE_HR', label: 'HR (NQ02)' },
+  { value: 'ROLE_LEADER', label: 'LEADER (NQ03)' },
+  { value: 'ROLE_CANDIDATE', label: 'CANDIDATE (NQ04)' },
 ];
 
 export const UserManagementTable: React.FC = () => {
-  const { currentUser, currentRole } = useAuth();
+  const { currentUser, currentRole, hasPermission } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
+  const [roleGroups, setRoleGroups] = useState<RoleGroup[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [keyword, setKeyword] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
 
-  const isAdmin = currentRole === 'ROLE_ADMIN' || currentRole === 'ROLE_SUPER_ADMIN';
-  const canToggleActive = isAdmin || currentRole === 'ROLE_HR' || currentRole === 'ROLE_HR_MANAGER';
+  const canUpdateRole = hasPermission('user:update_role') || currentRole === 'ROLE_ADMIN';
+  const canToggleActive = hasPermission('user:toggle_active');
+  const isAdminCaller = currentRole === 'ROLE_ADMIN' || hasPermission('role_group:update');
 
-  const loadUsers = useCallback((showSpinner = true) => {
+  const loadData = useCallback((showSpinner = true) => {
     if (showSpinner) setLoading(true);
-    userApi
-      .getAllUsers()
-      .then((res) => {
-        setUsers(res || []);
-      })
-      .catch((err) => {
-        console.warn('Could not load users:', err);
-        if (showSpinner) setUsers([]);
+    Promise.all([
+      userApi.getAllUsers().catch(() => null),
+      roleGroupApi.getAllRoleGroups().catch(() => null),
+    ])
+      .then(([usersRes, groupsRes]) => {
+        if (usersRes) setUsers(usersRes);
+        else if (showSpinner) setUsers([]);
+
+        if (groupsRes) setRoleGroups(groupsRes);
       })
       .finally(() => {
         if (showSpinner) setLoading(false);
@@ -40,16 +43,25 @@ export const UserManagementTable: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadUsers(true);
-  }, [loadUsers]);
+    loadData(true);
+  }, [loadData]);
 
   useRealtimeEvent(
-    ['USER_UPDATED', 'EMPLOYEE_UPDATED', 'VISIBILITY_SYNC'],
-    () => loadUsers(false)
+    ['USER_UPDATED', 'EMPLOYEE_UPDATED', 'ROLE_PERMISSIONS_UPDATED', 'VISIBILITY_SYNC'],
+    () => loadData(false)
   );
+
+  const roleOptions = roleGroups.length > 0
+    ? roleGroups.map((g) => ({ value: g.name, label: `${g.code} - ${g.displayName}` }))
+    : DEFAULT_ROLE_OPTIONS;
 
   const getRoleName = (u: User): string =>
     typeof (u as any).role === 'object' ? (u as any).role?.name : String(u.role || '');
+
+  const getRoleLabel = (roleName: string): string => {
+    const found = roleGroups.find((g) => g.name === roleName);
+    return found ? `${found.code} - ${found.displayName}` : roleName || 'N/A';
+  };
 
   const handleRoleChange = async (userId: number, newRole: UserRole) => {
     try {
@@ -99,25 +111,25 @@ export const UserManagementTable: React.FC = () => {
     },
     {
       key: 'role',
-      header: 'Vai trò phân quyền',
+      header: 'Nhóm quyền / Vai trò',
       render: (u) => {
         const roleName = getRoleName(u) as UserRole;
         const isSelf = currentUser?.id === u.id;
-        return isAdmin && !isSelf ? (
+        return canUpdateRole && !isSelf ? (
           <select
             value={roleName}
             onChange={(e) => handleRoleChange(u.id, e.target.value as UserRole)}
             className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 focus:outline-none"
           >
-            {ROLE_OPTIONS.map((opt) => (
+            {roleOptions.map((opt) => (
               <option key={opt.value} value={opt.value}>
-                {opt.label} ({opt.value})
+                {opt.label}
               </option>
             ))}
           </select>
         ) : (
           <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-            {roleName || 'N/A'}
+            {getRoleLabel(roleName)}
           </span>
         );
       },
@@ -153,7 +165,7 @@ export const UserManagementTable: React.FC = () => {
         const targetRole = getRoleName(u);
         const isSelf = currentUser?.id === u.id;
         const targetIsAdmin = targetRole === 'ROLE_ADMIN' || targetRole === 'ROLE_SUPER_ADMIN';
-        const allowed = canToggleActive && !isSelf && (isAdmin || !targetIsAdmin);
+        const allowed = canToggleActive && !isSelf && (isAdminCaller || !targetIsAdmin);
         if (!allowed) {
           return <span className="text-[11px] text-slate-400">—</span>;
         }
@@ -178,10 +190,9 @@ export const UserManagementTable: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 space-y-5">
       <div>
-        <h1 className="text-2xl font-extrabold text-slate-900">Phân quyền & Tài khoản</h1>
+        <h1 className="text-2xl font-extrabold text-slate-900">Tài khoản & Vai trò</h1>
         <p className="text-xs text-slate-500 mt-1">
-          Quản lý tài khoản hệ thống, phân quyền vai trò (Admin / HR / Leader / Ứng viên) và trạng
-          thái hoạt động
+          Quản lý tài khoản hệ thống, gán nhóm quyền (Role Groups) và trạng thái hoạt động
         </p>
       </div>
 
@@ -201,8 +212,8 @@ export const UserManagementTable: React.FC = () => {
           onChange={(e) => setRoleFilter(e.target.value)}
           className="w-full sm:w-auto bg-slate-50 border border-slate-200 text-slate-700 text-xs rounded-xl px-3 py-2 focus:outline-none"
         >
-          <option value="ALL">Tất cả vai trò</option>
-          {ROLE_OPTIONS.map((opt) => (
+          <option value="ALL">Tất cả nhóm quyền</option>
+          {roleOptions.map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
             </option>

@@ -272,11 +272,12 @@ public class ApplicationService {
     }
 
     public List<ReviewerResponse> getReviewers() {
-        List<User> reviewers = userRepository.findByRoleNameIn(
-                List.of("ROLE_LEADER", "ROLE_ADMIN", "ROLE_SUPER_ADMIN", "ROLE_INTERVIEWER", "ROLE_DEPARTMENT_HEAD")
+        List<User> reviewers = userRepository.findActiveUsersByPermissionCodes(
+                List.of("application:leader_review", "interview:evaluate")
         );
         return reviewers.stream()
                 .filter(u -> Boolean.TRUE.equals(u.getIsActive()))
+                .filter(u -> u.getRole() == null || !"CANDIDATE".equalsIgnoreCase(u.getRole().getPortalType()))
                 .map(u -> {
                     Employee emp = employeeRepository.findByUserId(u.getId()).orElse(null);
                     return ReviewerResponse.builder()
@@ -309,7 +310,8 @@ public class ApplicationService {
             throw new AppException("Tài khoản Leader này đang bị khóa", HttpStatus.BAD_REQUEST);
         }
         String leaderRole = leader.getRole() != null ? leader.getRole().getName() : "";
-        if ("ROLE_CANDIDATE".equals(leaderRole) || "ROLE_GUEST".equals(leaderRole)) {
+        String leaderPortal = leader.getRole() != null ? leader.getRole().getPortalType() : "";
+        if ("ROLE_CANDIDATE".equals(leaderRole) || "ROLE_GUEST".equals(leaderRole) || "CANDIDATE".equalsIgnoreCase(leaderPortal)) {
             throw new AppException("Không thể chỉ định tài khoản Ứng viên làm Leader thẩm định", HttpStatus.BAD_REQUEST);
         }
 
@@ -363,7 +365,9 @@ public class ApplicationService {
         if (leader != null && application.getAssignedLeader() != null
                 && !application.getAssignedLeader().getId().equals(leader.getId())) {
             String roleName = leader.getRole() != null ? leader.getRole().getName() : "";
-            boolean isAdminOrHr = List.of("ROLE_ADMIN", "ROLE_SUPER_ADMIN", "ROLE_HR", "ROLE_HR_MANAGER").contains(roleName);
+            boolean isAdminOrHr = List.of("ROLE_ADMIN", "ROLE_SUPER_ADMIN", "ROLE_HR", "ROLE_HR_MANAGER").contains(roleName)
+                    || (leader.getRole() != null && leader.getRole().getPermissions() != null
+                    && leader.getRole().getPermissions().stream().anyMatch(p -> "application:assign_leader".equals(p.getCode())));
             if (!isAdminOrHr) {
                 throw new AppException("Hồ sơ này đã được phân công cho Leader khác (" + application.getAssignedLeader().getFullName() + ")", HttpStatus.FORBIDDEN);
             }
@@ -692,7 +696,7 @@ public class ApplicationService {
                     : "");
 
             Set<Long> notifiedIds = new LinkedHashSet<>();
-            for (User u : userRepository.findByRoleNameIn(List.of("ROLE_HR", "ROLE_ADMIN"))) {
+            for (User u : userRepository.findActiveUsersByPermissionCodes(List.of("application:assign_leader", "job:approve"))) {
                 if (u.getId() != null && notifiedIds.add(u.getId())) {
                     notificationService.createNotification(u, title, content, "JOB", "/admin/jobs/" + lockedJob.getId());
                 }
@@ -773,7 +777,7 @@ public class ApplicationService {
     }
 
     private void notifyHrTeam(String title, String content, String type, String linkUrl) {
-        List<User> hrUsers = userRepository.findByRoleNameIn(List.of("ROLE_HR", "ROLE_ADMIN"));
+        List<User> hrUsers = userRepository.findActiveUsersByPermissionCodes(List.of("application:assign_leader", "interview:create"));
         for (User u : hrUsers) {
             notificationService.createNotification(u, title, content, type, linkUrl);
         }
