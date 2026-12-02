@@ -12,6 +12,7 @@ import com.recruitment.repository.ApplicationRepository;
 import com.recruitment.repository.CandidateRepository;
 import com.recruitment.repository.InterviewRepository;
 import com.recruitment.repository.JobRepository;
+import com.recruitment.security.CustomUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,8 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -47,8 +50,11 @@ public class ReportController {
 
     @GetMapping("/dashboard")
     @PreAuthorize("hasAuthority('dashboard:read')")
+    @Transactional(readOnly = true)
     @Operation(summary = "Lấy dữ liệu thống kê tổng quan cho Admin Dashboard")
-    public ResponseEntity<ApiResponse<DashboardStatsResponse>> getDashboardOverview() {
+    public ResponseEntity<ApiResponse<DashboardStatsResponse>> getDashboardOverview(
+            @AuthenticationPrincipal CustomUserDetails userDetails
+    ) {
         List<Job> allJobs = jobRepository.findAll();
         List<Application> allApps = applicationRepository.findAll();
 
@@ -67,7 +73,37 @@ public class ReportController {
         long totalInterviews = interviewRepository.count();
 
         LocalDate today = LocalDate.now();
-        long interviewsToday = interviewRepository.countScheduledBetween(today.atStartOfDay(), today.plusDays(1).atStartOfDay());
+        LocalDateTime startOfDay = today.atStartOfDay();
+        LocalDateTime endOfDay = today.plusDays(1).atStartOfDay();
+
+        boolean canReadAllInterviews = userDetails != null && userDetails.hasPermission("interview:read:all");
+        boolean canReadOwnInterviews = userDetails != null && userDetails.hasPermission("interview:read");
+
+        List<Interview> todayInterviewEntities;
+        if (canReadAllInterviews) {
+            todayInterviewEntities = interviewRepository.findActiveScheduledBetween(startOfDay, endOfDay);
+        } else if (canReadOwnInterviews) {
+            todayInterviewEntities = interviewRepository.findActiveScheduledByInterviewerBetween(userDetails.getId(), startOfDay, endOfDay);
+        } else {
+            todayInterviewEntities = List.of();
+        }
+
+        long interviewsToday = todayInterviewEntities.size();
+        List<DashboardStatsResponse.TodayInterviewItem> todayInterviews = todayInterviewEntities.stream()
+                .map(i -> DashboardStatsResponse.TodayInterviewItem.builder()
+                        .id(i.getId())
+                        .applicationId(i.getApplication() != null ? i.getApplication().getId() : null)
+                        .candidateName(i.getApplication() != null && i.getApplication().getCandidate() != null
+                                ? i.getApplication().getCandidate().getFullName() : "Ứng viên")
+                        .jobTitle(i.getApplication() != null && i.getApplication().getJob() != null
+                                ? i.getApplication().getJob().getTitle() : "")
+                        .interviewerName(i.getInterviewer() != null ? i.getInterviewer().getFullName() : "")
+                        .scheduledAt(i.getScheduledAt())
+                        .durationMinutes(i.getDurationMinutes())
+                        .interviewType(i.getInterviewType())
+                        .status(i.getStatus())
+                        .build())
+                .toList();
 
         Map<String, Long> statusBreakdown = new LinkedHashMap<>();
         for (ApplicationStatus status : ApplicationStatus.values()) {
@@ -90,6 +126,38 @@ public class ReportController {
             String src = app.getSource() != null && !app.getSource().isBlank() ? app.getSource() : "Website công ty";
             sourceBreakdown.put(src, sourceBreakdown.getOrDefault(src, 0L) + 1);
         }
+
+        Map<Long, Long> appCountByJobId = allApps.stream()
+                .filter(a -> a.getJob() != null && a.getJob().getId() != null)
+                .collect(Collectors.groupingBy(a -> a.getJob().getId(), Collectors.counting()));
+
+        Map<String, long[]> positionAgg = new LinkedHashMap<>();
+        Map<String, String> positionDisplayNames = new LinkedHashMap<>();
+        for (Job j : allJobs) {
+            String rawName = (j.getPosition() != null && j.getPosition().getName() != null && !j.getPosition().getName().isBlank())
+                    ? j.getPosition().getName().trim()
+                    : (j.getTitle() != null && !j.getTitle().isBlank() ? j.getTitle().trim() : "Vị trí khác");
+            String key = rawName.toLowerCase(Locale.ROOT);
+            positionDisplayNames.putIfAbsent(key, rawName);
+            long[] acc = positionAgg.computeIfAbsent(key, k -> new long[3]);
+            long qty = j.getQuantity() != null && j.getQuantity() > 0 ? j.getQuantity() : 1L;
+            acc[0] += qty;
+            acc[1] += 1L;
+            acc[2] += appCountByJobId.getOrDefault(j.getId(), 0L);
+        }
+
+        List<DashboardStatsResponse.TopPositionItem> topPositions = positionAgg.entrySet().stream()
+                .map(entry -> DashboardStatsResponse.TopPositionItem.builder()
+                        .name(positionDisplayNames.get(entry.getKey()))
+                        .totalCount(entry.getValue()[0])
+                        .requestCount(entry.getValue()[1])
+                        .applicationCount(entry.getValue()[2])
+                        .build())
+                .sorted(Comparator
+                        .comparingLong(DashboardStatsResponse.TopPositionItem::getTotalCount).reversed()
+                        .thenComparing(Comparator.comparingLong(DashboardStatsResponse.TopPositionItem::getApplicationCount).reversed()))
+                .limit(5)
+                .toList();
 
         List<DashboardStatsResponse.RecentJobItem> recentJobs = allJobs.stream()
                 .sorted(Comparator.comparing(Job::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
@@ -124,6 +192,8 @@ public class ReportController {
                 .jobStatusBreakdown(jobStatusBreakdown)
                 .sourceBreakdown(sourceBreakdown)
                 .recentJobs(recentJobs)
+                .todayInterviews(todayInterviews)
+                .topPositions(topPositions)
                 .conversionRate(Math.round(conversionRate * 10.0) / 10.0)
                 .build();
 

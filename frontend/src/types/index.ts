@@ -229,6 +229,25 @@ export interface RecentJobItem {
   createdAt: string;
 }
 
+export interface TodayInterviewItem {
+  id: number;
+  applicationId?: number;
+  candidateName: string;
+  jobTitle?: string;
+  interviewerName?: string;
+  scheduledAt: string;
+  durationMinutes?: number;
+  interviewType?: string;
+  status: string;
+}
+
+export interface TopPositionItem {
+  name: string;
+  totalCount: number;
+  requestCount: number;
+  applicationCount: number;
+}
+
 export interface DashboardStats {
   totalJobs?: number;
   totalPublishedJobs: number;
@@ -245,6 +264,8 @@ export interface DashboardStats {
   jobStatusBreakdown?: Record<string, number>;
   sourceBreakdown?: Record<string, number>;
   recentJobs?: RecentJobItem[];
+  todayInterviews?: TodayInterviewItem[];
+  topPositions?: TopPositionItem[];
   conversionRate: number;
 }
 

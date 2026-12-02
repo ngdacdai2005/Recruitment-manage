@@ -29,6 +29,8 @@ public class DashboardStatsResponse {
     private Map<String, Long> jobStatusBreakdown;
     private Map<String, Long> sourceBreakdown;
     private List<RecentJobItem> recentJobs;
+    private List<TodayInterviewItem> todayInterviews;
+    private List<TopPositionItem> topPositions;
     private double conversionRate; // (Hired / Total Applications) * 100
 
     @Data
@@ -44,5 +46,32 @@ public class DashboardStatsResponse {
         private long hiredCount;
         private String status;
         private LocalDateTime createdAt;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class TodayInterviewItem {
+        private Long id;
+        private Long applicationId;
+        private String candidateName;
+        private String jobTitle;
+        private String interviewerName;
+        private LocalDateTime scheduledAt;
+        private Integer durationMinutes;
+        private String interviewType;
+        private String status;
+    }
+
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class TopPositionItem {
+        private String name;
+        private long totalCount;
+        private long requestCount;
+        private long applicationCount;
     }
 }

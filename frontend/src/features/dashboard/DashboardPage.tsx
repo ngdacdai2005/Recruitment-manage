@@ -23,6 +23,8 @@ const initialStats: DashboardStats = {
   jobStatusBreakdown: {},
   sourceBreakdown: {},
   recentJobs: [],
+  todayInterviews: [],
+  topPositions: [],
   conversionRate: 0,
 };
 

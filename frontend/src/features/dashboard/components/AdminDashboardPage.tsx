@@ -11,6 +11,8 @@ import {
 import { DashboardStats, Application } from '@/types';
 import { useAuth } from '@/context/AuthContext';
 import { Link } from 'react-router-dom';
+import { TodayInterviewsCard } from './TodayInterviewsCard';
+import { TopPositionsCard } from './TopPositionsCard';
 
 interface AdminDashboardPageProps {
   stats: DashboardStats;
@@ -29,37 +31,21 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   stats,
   onNavigateTab,
 }) => {
-  const { currentUser, currentRole } = useAuth();
+  const { currentUser, currentRole, hasPermission, hasAnyPermission } = useAuth();
 
-  const canAccessPipeline = [
-    'ROLE_ADMIN',
-    'ROLE_SUPER_ADMIN',
-    'ROLE_HR',
-    'ROLE_HR_MANAGER',
-    'ROLE_LEADER',
-    'ROLE_RECRUITER',
-    'ROLE_TALENT_SOURCER',
-  ].includes(currentRole || '');
-
-  const canAccessJobs = [
-    'ROLE_ADMIN',
-    'ROLE_SUPER_ADMIN',
-    'ROLE_HR',
-    'ROLE_HR_MANAGER',
-    'ROLE_LEADER',
-    'ROLE_RECRUITER',
-    'ROLE_DEPARTMENT_HEAD',
-    'ROLE_TALENT_SOURCER',
-  ].includes(currentRole || '');
+  const canAccessPipeline = hasAnyPermission(['application:read', 'application:read:all']);
+  const canAccessJobs = hasPermission('job:read');
+  const canViewInterviews = hasAnyPermission(['interview:read', 'interview:read:all']);
 
   const roleLabel =
-    currentRole === 'ROLE_ADMIN' || currentRole === 'ROLE_SUPER_ADMIN'
+    currentUser?.roleDisplayName ||
+    (currentRole === 'ROLE_ADMIN' || currentRole === 'ROLE_SUPER_ADMIN'
       ? 'Admin'
       : currentRole === 'ROLE_HR' || currentRole === 'ROLE_HR_MANAGER'
       ? 'HR'
       : currentRole === 'ROLE_LEADER' || currentRole === 'ROLE_INTERVIEWER'
       ? 'Leader'
-      : currentRole || 'Admin';
+      : currentRole || 'Admin');
 
   const totalJobs = stats.totalJobs ?? stats.totalPublishedJobs;
   const sb = stats.statusBreakdown || {};
@@ -377,6 +363,15 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Bottom 2-Column Row: Today's Interviews & Top Recruited Positions */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <TodayInterviewsCard
+          interviews={stats.todayInterviews || []}
+          canViewInterviews={canViewInterviews}
+        />
+        <TopPositionsCard positions={stats.topPositions || []} />
       </div>
     </div>
   );
