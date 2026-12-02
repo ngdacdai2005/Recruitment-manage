@@ -137,8 +137,17 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
   const handleSelectSlotChip = (slot: LeaderInterviewSlot) => {
     setSelectedSlotId(slot.id);
     setInterviewDate(slot.slotDate);
-    setStartTime(slot.startTime.slice(0, 5));
-    setEndTime(slot.endTime.slice(0, 5));
+    const startStr = slot.startTime.slice(0, 5);
+    const endStr = slot.endTime.slice(0, 5);
+    const [sh, sm] = startStr.split(':').map(Number);
+    const [eh, em] = endStr.split(':').map(Number);
+    const startTotal = sh * 60 + sm;
+    const slotEndTotal = eh * 60 + em;
+    const targetEndTotal = Math.min(startTotal + 60, slotEndTotal);
+    const nh = String(Math.floor(targetEndTotal / 60)).padStart(2, '0');
+    const nm = String(targetEndTotal % 60).padStart(2, '0');
+    setStartTime(startStr);
+    setEndTime(`${nh}:${nm}`);
   };
 
   const handleCreateInterview = async (e: React.FormEvent) => {
@@ -184,7 +193,6 @@ export const AdminInterviewsPage: React.FC<AdminInterviewsPageProps> = ({
         interviewType,
         locationOrLink: locationOrLink.trim(),
         notes: notes.trim() || undefined,
-        slotId: selectedSlotId,
       };
       if (reschedulingInterview && onRescheduleInterview) {
         await onRescheduleInterview(reschedulingInterview.id, payload);

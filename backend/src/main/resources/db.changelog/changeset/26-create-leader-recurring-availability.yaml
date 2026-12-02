@@ -1,0 +1,59 @@
+databaseChangeLog:
+  - changeSet:
+      id: 26-create-leader-recurring-availability
+      author: recruitment-team
+      validCheckSum:
+        - "1:any"
+      changes:
+        - sql:
+            splitStatements: true
+            endDelimiter: ";"
+            sql: |
+              -- 1. Bảng lịch làm việc mặc định hàng tuần của Leader (ISO: 1 = Thứ 2 ... 7 = Chủ nhật)
+              CREATE TABLE IF NOT EXISTS leader_weekly_schedules (
+                  id BIGSERIAL PRIMARY KEY,
+                  leader_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                  day_of_week INT NOT NULL CHECK (day_of_week >= 1 AND day_of_week <= 7),
+                  start_time TIME NOT NULL,
+                  end_time TIME NOT NULL,
+                  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+                  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                  updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+              );
+
+              CREATE INDEX IF NOT EXISTS idx_leader_weekly_leader_day
+                  ON leader_weekly_schedules(leader_id, day_of_week);
+
+              -- 2. Bảng ngoại lệ ngày cụ thể (AVAILABLE = bổ sung giờ rảnh, BUSY = báo bận / nghỉ phép)
+              CREATE TABLE IF NOT EXISTS leader_availability_exceptions (
+                  id BIGSERIAL PRIMARY KEY,
+                  leader_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                  exception_date DATE NOT NULL,
+                  exception_type VARCHAR(20) NOT NULL DEFAULT 'AVAILABLE',
+                  start_time TIME,
+                  end_time TIME,
+                  is_full_day BOOLEAN NOT NULL DEFAULT FALSE,
+                  reason TEXT,
+                  created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+              );
+
+              CREATE INDEX IF NOT EXISTS idx_leader_exceptions_leader_date
+                  ON leader_availability_exceptions(leader_id, exception_date);
+
+              -- 3. Di trú các khung giờ trống trong tương lai từ bảng leader_interview_slots (nếu chưa có trong bảng ngoại lệ)
+              INSERT INTO leader_availability_exceptions (leader_id, exception_date, exception_type, start_time, end_time, is_full_day, reason, created_at)
+              SELECT s.leader_id, s.slot_date, 'AVAILABLE', s.start_time, s.end_time, FALSE, s.note, COALESCE(s.created_at, CURRENT_TIMESTAMP)
+              FROM leader_interview_slots s
+              WHERE s.slot_date >= CURRENT_DATE
+                AND s.is_booked = FALSE
+                AND NOT EXISTS (
+                    SELECT 1 FROM leader_availability_exceptions e
+                    WHERE e.leader_id = s.leader_id
+                      AND e.exception_date = s.slot_date
+                      AND e.exception_type = 'AVAILABLE'
+                      AND e.start_time = s.start_time
+                      AND e.end_time = s.end_time
+                );
+
+              SELECT setval('leader_weekly_schedules_id_seq', (SELECT COALESCE(MAX(id), 1) FROM leader_weekly_schedules));
+              SELECT setval('leader_availability_exceptions_id_seq', (SELECT COALESCE(MAX(id), 1) FROM leader_availability_exceptions));

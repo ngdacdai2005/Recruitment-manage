@@ -49,4 +49,6 @@ databaseChangeLog:
       file: db.changelog/changeset/24-create-soft-rbac-tables.yaml
   - include:
       file: db.changelog/changeset/25-refine-role-permissions.yaml
+  - include:
+      file: db.changelog/changeset/26-create-leader-recurring-availability.yaml
 

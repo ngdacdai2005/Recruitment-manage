@@ -205,8 +205,9 @@ export interface LeaderInterviewSlot {
   slotDate: string;
   startTime: string;
   endTime: string;
-  isBooked: boolean;
+  isBooked?: boolean;
   interviewId?: number;
+  source?: 'WEEKLY' | 'EXTRA' | string;
   note?: string;
   createdAt?: string;
 }
@@ -216,6 +217,68 @@ export interface LeaderSlotSummary {
   totalSlots: number;
   upcomingSlots: number;
   daysWithSlots: number;
+}
+
+export interface WeeklyScheduleTimeBlock {
+  id?: number;
+  startTime: string;
+  endTime: string;
+}
+
+export interface WeeklyScheduleDay {
+  dayOfWeek: number; // 1 = Monday ... 7 = Sunday
+  enabled: boolean;
+  blocks: WeeklyScheduleTimeBlock[];
+}
+
+export interface LeaderOpenSlotItem {
+  startTime: string;
+  endTime: string;
+  source: 'WEEKLY' | 'EXTRA' | string;
+  exceptionId?: number | null;
+}
+
+export interface LeaderBookedInterviewItem {
+  interviewId: number;
+  applicationId?: number | null;
+  candidateName: string;
+  jobTitle: string;
+  scheduledAt: string;
+  startTime: string;
+  endTime: string;
+  interviewType: string;
+  status: string;
+}
+
+export interface LeaderAvailabilityExceptionItem {
+  id: number;
+  exceptionDate: string;
+  exceptionType: 'AVAILABLE' | 'BUSY';
+  startTime?: string | null;
+  endTime?: string | null;
+  isFullDay: boolean;
+  reason?: string | null;
+}
+
+export interface LeaderWeekDayColumn {
+  date: string;
+  dayOfWeek: number;
+  isToday: boolean;
+  availableSlots: LeaderOpenSlotItem[];
+  bookedInterviews: LeaderBookedInterviewItem[];
+  exceptions: LeaderAvailabilityExceptionItem[];
+}
+
+export interface LeaderWeekAvailability {
+  weekStart: string;
+  weekEnd: string;
+  totalHours: number;
+  availableSlotCount: number;
+  bookedInterviewCount: number;
+  utilizationPercent: number;
+  hasWeeklyScheduleConfigured: boolean;
+  days: LeaderWeekDayColumn[];
+  weeklySchedules: WeeklyScheduleDay[];
 }
 
 export interface RecentJobItem {

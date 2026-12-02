@@ -81,16 +81,17 @@ public class InterviewService {
         validateNoCandidateOverlap(app, req.getScheduledAt(), duration, null);
 
         LeaderInterviewSlot bookedSlot = null;
-        if (req.getSlotId() != null) {
-            bookedSlot = leaderSlotRepository.findById(req.getSlotId())
-                    .orElseThrow(() -> new AppException("Khung giờ Leader không tồn tại", HttpStatus.NOT_FOUND));
-            if (!bookedSlot.getLeader().getId().equals(interviewer.getId())) {
-                throw new AppException("Khung giờ đã chọn không thuộc về người phỏng vấn này", HttpStatus.BAD_REQUEST);
+        if (req.getSlotId() != null && req.getSlotId() > 0) {
+            bookedSlot = leaderSlotRepository.findById(req.getSlotId()).orElse(null);
+            if (bookedSlot != null) {
+                if (!bookedSlot.getLeader().getId().equals(interviewer.getId())) {
+                    throw new AppException("Khung giờ đã chọn không thuộc về người phỏng vấn này", HttpStatus.BAD_REQUEST);
+                }
+                if (Boolean.TRUE.equals(bookedSlot.getIsBooked())) {
+                    throw new AppException("Khung giờ này đã được đặt lịch trước đó", HttpStatus.CONFLICT);
+                }
+                validateTimeWithinSlot(bookedSlot, req.getScheduledAt(), duration);
             }
-            if (Boolean.TRUE.equals(bookedSlot.getIsBooked())) {
-                throw new AppException("Khung giờ này đã được đặt lịch trước đó", HttpStatus.CONFLICT);
-            }
-            validateTimeWithinSlot(bookedSlot, req.getScheduledAt(), duration);
         }
 
         Interview interview = Interview.builder()
@@ -278,19 +279,19 @@ public class InterviewService {
             }
         });
 
-        if (req.getSlotId() != null) {
-            LeaderInterviewSlot newSlot = leaderSlotRepository.findById(req.getSlotId())
-                    .orElseThrow(() -> new AppException("Khung giờ Leader không tồn tại", HttpStatus.NOT_FOUND));
-            if (!newSlot.getLeader().getId().equals(interviewer.getId())) {
-                throw new AppException("Khung giờ đã chọn không thuộc về người phỏng vấn này", HttpStatus.BAD_REQUEST);
-            }
-            if (Boolean.TRUE.equals(newSlot.getIsBooked()) && !interviewId.equals(newSlot.getInterviewId())) {
-                throw new AppException("Khung giờ này đã được đặt lịch trước đó", HttpStatus.CONFLICT);
-            }
-            validateTimeWithinSlot(newSlot, req.getScheduledAt(), duration);
-            newSlot.setIsBooked(true);
-            newSlot.setInterviewId(interviewId);
-            leaderSlotRepository.save(newSlot);
+        if (req.getSlotId() != null && req.getSlotId() > 0) {
+            leaderSlotRepository.findById(req.getSlotId()).ifPresent(newSlot -> {
+                if (!newSlot.getLeader().getId().equals(interviewer.getId())) {
+                    throw new AppException("Khung giờ đã chọn không thuộc về người phỏng vấn này", HttpStatus.BAD_REQUEST);
+                }
+                if (Boolean.TRUE.equals(newSlot.getIsBooked()) && !interviewId.equals(newSlot.getInterviewId())) {
+                    throw new AppException("Khung giờ này đã được đặt lịch trước đó", HttpStatus.CONFLICT);
+                }
+                validateTimeWithinSlot(newSlot, req.getScheduledAt(), duration);
+                newSlot.setIsBooked(true);
+                newSlot.setInterviewId(interviewId);
+                leaderSlotRepository.save(newSlot);
+            });
         }
 
         interview.setInterviewer(interviewer);
